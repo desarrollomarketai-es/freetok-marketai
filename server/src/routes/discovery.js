@@ -1,0 +1,25 @@
+import { Router } from 'express'
+import { requireApiAuth } from '../lib/auth.js'
+import { checkSources, probeAll, probeHistory, probeProvider } from '../lib/discovery.js'
+
+export const discoveryRouter = Router()
+discoveryRouter.use(requireApiAuth)
+
+discoveryRouter.get('/history', (req, res) => {
+  res.json({ probes: probeHistory(Number(req.query.limit) || 200) })
+})
+
+discoveryRouter.get('/sources', async (req, res) => {
+  res.json({
+    sources: await checkSources(),
+    note: 'Fuentes de metadatos sobre tiers gratuitos. El sondeo no crea cuentas: sólo informa y te deja el enlace de registro.',
+  })
+})
+
+discoveryRouter.post('/probe/:id', async (req, res) => {
+  res.json(await probeProvider(req.params.id, req.user.id))
+})
+
+discoveryRouter.post('/probe', async (req, res) => {
+  res.json({ results: await probeAll(req.user.id) })
+})

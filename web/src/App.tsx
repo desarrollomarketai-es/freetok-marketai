@@ -1,0 +1,40 @@
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { Layout } from './components/Layout'
+import { Spinner } from './components/ui'
+import { useAuth } from './lib/auth'
+import { Analytics } from './pages/Analytics'
+import { Chat } from './pages/Chat'
+import { Discovery } from './pages/Discovery'
+import { Login } from './pages/Login'
+import { Models } from './pages/Models'
+import { Overview } from './pages/Overview'
+import { Providers } from './pages/Providers'
+import { Tokens } from './pages/Tokens'
+
+export function App() {
+  const { user, loading } = useAuth()
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center">
+        <Spinner className="size-6 text-muted" />
+      </div>
+    )
+  }
+
+  return (
+    <Routes>
+      <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
+      <Route element={user ? <Layout /> : <Navigate to="/login" replace />}>
+        <Route index element={<Overview />} />
+        <Route path="models" element={<Models />} />
+        <Route path="models/chat" element={<Chat />} />
+        <Route path="providers" element={<Providers />} />
+        <Route path="analytics" element={<Analytics />} />
+        <Route path="discovery" element={<Discovery />} />
+        <Route path="tokens" element={<Tokens />} />
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  )
+}

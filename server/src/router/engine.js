@@ -1,0 +1,434 @@
+import { db } from '../lib/db.js'
+import { decryptSecret } from '../lib/crypto.js'
+import { parseQuotaError, parseRateLimitHeaders, recordQuota, budgetStatus, isRateLimitWindow, isPaidModelSignal, parseRetryAfter } from '../lib/quota.js'
+import {
+  activeParked, clearBackoff, isParked, noteSuccess, noteTransientFailure, parkForExhaustion, publishedLimits,
+} from '../lib/providerState.js'
+
+const COOLDOWN_MS = 60_000
+// Cuanto máximo que dejamos que un rebote por velocidad saque a un proveedor de
+// rotación. Pasado eso, un aviso corto ya no es "el agente va rápido" sino una
+// cuenta vacía que el proveedor no quiere confesar.
+const MAX_TRANSIENT_MS = 10 * 60_000
+// Hosts that route to reasoning models can take over a minute to first byte, so
+// the ceiling is generous; it exists to break hangs, not to police slow answers.
+const UPSTREAM_TIMEOUT_MS = Number(process.env.FREETOK_UPSTREAM_TIMEOUT_MS ?? 90_000)
+// A tier that started demanding credentials will not change its mind in a minute,
+// but blocking it forever would hide it if the provider ever opens it back up.
+const AUTH_BLOCK_MS = 30 * 60_000
+// A 400/404 usually means "this model is not served", not "this provider is down".
+// Blocking the provider for that would take dozens of working models offline with it.
+const modelBlocked = new Map()
+
+// Un proveedor que no manda ni las cabeceras cuesta los 90 s del plazo completo,
+// y con un enfriamiento fijo de 1 minuto el siguiente pedido volvía a pagarlos:
+// septor acumuló 0 respuestas en 3 intentos y frenaba el agente entero. La
+// espera se duplica por cada cuelgue seguido y vuelve a cero con la primera
+// respuesta buena, así que un muerto queda fuera sin tocar la base de datos.
+const colgadas = new Map()
+function castigoPorCuelgue(providerId) {
+  const n = (colgadas.get(providerId) ?? 0) + 1
+  colgadas.set(providerId, n)
+  return Math.min(COOLDOWN_MS * 2 ** (n - 1), 30 * 60_000)
+}
+
+export function healthSnapshot() {
+  const now = Date.now()
+  return {
+    providers: Object.fromEntries(activeParked().map((row) => [
+      row.provider_id,
+      {
+        status: row.status,
+        reason: row.reason,
+        strikes: row.strikes,
+        retry_in_ms: row.parked_until ? Math.max(0, row.parked_until - now) : null,
+        parked_until: row.parked_until,
+      },
+    ])),
+    models: Object.fromEntries([...modelBlocked.entries()]
+      .filter(([, until]) => until > now)
+      .map(([key, until]) => [key, { retry_in_ms: until - now }])),
+  }
+}
+
+function blockModel(providerId, modelId, ms = COOLDOWN_MS) {
+  modelBlocked.set(`${providerId}::${modelId}`, Date.now() + ms)
+}
+
+function isModelBlocked(providerId, modelId) {
+  const key = `${providerId}::${modelId}`
+  const until = modelBlocked.get(key)
+  if (!until) return false
+  if (until <= Date.now()) { modelBlocked.delete(key); return false }
+  return true
+}
+
+// A model is routable only when the upstream is reachable without a key, or the
+// user has actually stored one for that provider. On a keyless provider,
+// free_tier = 0 means the gateway itself says "this one costs" — offering it
+// would only produce a 401. OVH is the exception it marks with keyless_chat: its
+// published prices describe the paid account, and its anonymous tier answers 200
+// on chat models that the listing prices above zero (verified 2026-10-26).
+// supports_chat = 0 never routes: a model the listing says can't take a chat
+// request (embeddings, TTS, whisper) only burns an attempt and a 30-minute block.
+const routableSql = db.prepare(`
+  SELECT m.model_id AS model_id, m.label AS label, m.context_length AS context_length,
+         m.supports_tools AS supports_tools,
+         p.id AS provider_id, p.name AS provider_name, p.base_url AS base_url,
+         p.auth_header AS auth_header, p.needs_key AS needs_key, pk.id AS key_row
+  FROM models m
+  JOIN providers p ON p.id = m.provider_id AND p.enabled = 1
+  LEFT JOIN provider_keys pk ON pk.provider_id = p.id AND pk.user_id = ?
+  WHERE (m.supports_chat IS NULL OR m.supports_chat = 1)
+    AND (pk.id IS NOT NULL OR (p.needs_key = 0 AND (p.keyless_chat = 1 OR IFNULL(m.free_tier, 1) = 1)))
+  ORDER BY m.provider_id, m.model_id
+`)
+
+export function routableModels(userId) {
+  return routableSql.all(userId).map((r) => ({
+    model_id: r.model_id,
+    label: r.label,
+    context_length: r.context_length,
+    provider_id: r.provider_id,
+    provider_name: r.provider_name,
+    keyless: r.needs_key === 0,
+    ready: true,
+  }))
+}
+
+// Exact match first; a bare model name that several providers serve becomes a
+// fan-out so a 429 on one can fall through to the next.
+function candidatesFor(userId, requested, promptTokens = 0) {
+  const all = routableSql.all(userId)
+  if (requested === AUTO_MODEL) return autoCandidates(userId, all, promptTokens)
+  const exact = all.filter((r) => r.model_id === requested)
+  const matches = exact.length ? exact : all.filter((r) => r.model_id.split('/').pop() === requested.split('/').pop())
+  // Los catálogos escriben el mismo modelo de diez maneras: "deepseek-ai/DeepSeek-V4-Flash",
+  // "DeepSeek-V4-Flash", "simplellm: DeepSeek-V4-Flash". Comparar literalmente
+  // dejaba la ruta deepseek en cuatro proveedores y el resto del catálogo
+  // invisible: se agotaban esos cuatro y el router devolvía 502 con el modelo
+  // servido en otro lado. Van al final de la cola, así que el id exacto conserva
+  // la prioridad y sólo se prueba el respaldo cuando aquél no contestó.
+  const respaldo = all.filter((r) => shape(r.model_id) === shape(requested) && !matches.includes(r))
+  return [...orderByHeadroom(userId, matches), ...orderByHeadroom(userId, respaldo).slice(0, RESPALDO_TRIES)]
+}
+
+// Cuántos proveedores extra se prueban cuando el id exacto se agotó. Sin techo,
+// un modelo pedido mal escrito recorre dos docenas de upstreams en un solo pedido.
+const RESPALDO_TRIES = 4
+
+// Sufijos que no cambian de modelo: son variantes de entrega o de precio.
+const VARIANTE = /-(free|nitro|extended|online|latest)$/
+function shape(id) {
+  return String(id).split('/').pop().toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .replace(VARIANTE, '')
+    .replace(/-+$/g, '')
+}
+
+// Un id de modelo agotado en todos sus proveedores devolvía 502 y el cliente
+// tenía que elegir otro a mano. `auto` recorre la lista del catálogo en vez de
+// rendirse: un modelo por proveedor, primero los que ya contestaron con
+// herramientas, y dentro de cada grupo el de presupuesto más holgado.
+const AUTO_MODEL = 'auto'
+const AUTO_TRIES = 8
+// Un modelo que juste con el prompt no tiene dónde escribir la respuesta.
+const OUTPUT_RESERVE = 4096
+
+function autoCandidates(userId, all, promptTokens) {
+  const scores = new Map(budgetStatus(userId).map((b) => [b.provider_id, b]))
+  const byBudget = (rows) => [...rows].sort((a, b) => rank(scores.get(b.provider_id)) - rank(scores.get(a.provider_id)))
+  const onePerProvider = (rows) => {
+    const seen = new Set()
+    return rows.filter((row) => !seen.has(row.provider_id) && (seen.add(row.provider_id), true))
+  }
+  const room = all.filter((row) => !row.context_length || row.context_length >= promptTokens + OUTPUT_RESERVE)
+  const proven = byBudget(room.filter((row) => row.supports_tools === 1))
+  const rest = byBudget(room.filter((row) => row.supports_tools !== 1))
+  return [...onePerProvider(proven), ...onePerProvider(rest)].slice(0, AUTO_TRIES)
+}
+
+// Trying the emptiest provider first burns out one tier while the others sit
+// idle; spending the largest balance first keeps a working fallback in reserve.
+function orderByHeadroom(userId, matches) {
+  if (matches.length < 2) return matches
+  const scores = new Map(budgetStatus(userId).map((b) => [b.provider_id, b]))
+  return [...matches].sort((a, b) => rank(scores.get(b.provider_id)) - rank(scores.get(a.provider_id)))
+}
+
+function rank(budget) {
+  if (!budget) return 0.5
+  if (budget.exhausted === true) return -1
+  if (budget.headroom !== null) return budget.headroom
+  return 0.5
+}
+
+function secretFor(keyRow) {
+  if (!keyRow) return null
+  const row = db.prepare('SELECT secret_enc, secret_iv, secret_tag FROM provider_keys WHERE id = ?').get(keyRow)
+  return row ? decryptSecret(row) : null
+}
+
+function upstreamUrl(baseUrl) {
+  return `${String(baseUrl).replace(/\/+$/, '')}/chat/completions`
+}
+
+// Cloudflare-fronted providers answer Node's default "node" UA with a 403 HTML
+// challenge from datacenter IPs, which looks exactly like a rejected key.
+const USER_AGENT = 'FreeTok/1.0 (self-hosted router)'
+
+function buildHeaders(candidate, secret) {
+  const headers = { 'content-type': 'application/json', 'user-agent': USER_AGENT }
+  if (secret) {
+    if (candidate.auth_header === 'x-api-key') headers['x-api-key'] = secret
+    else if (candidate.auth_header === 'api-key') headers['api-key'] = secret
+    else headers.authorization = `Bearer ${secret}`
+  }
+  if (candidate.provider_id === 'openrouter') {
+    headers['HTTP-Referer'] = 'http://localhost:5173'
+    headers['X-Title'] = 'FreeTok Router'
+  }
+  return headers
+}
+
+const RETRYABLE = new Set([408, 409, 425, 429, 500, 502, 503, 504])
+
+export function estimateTokens(text) {
+  if (!text) return 0
+  return Math.max(1, Math.round(String(text).length / 4))
+}
+
+// Los agentes pagan un fijo por pedido que las messages no reflejan: el esquema
+// de las herramientas viaja en "tools" y un solo cliente de coding manda ~28 KB
+// de definiciones (~7.000 tokens). Sin contarlo, el filtro de ventana elegía un
+// modelo que después el upstream rechazaba por largo.
+export function requestTokensFrom(messages, tools) {
+  const body = promptTokensFrom(messages)
+  if (!tools) return body
+  return body + estimateTokens(JSON.stringify(tools))
+}
+
+export function promptTokensFrom(messages) {
+  return (messages ?? []).reduce((sum, m) => {
+    const content = typeof m?.content === 'string' ? m.content : JSON.stringify(m?.content ?? '')
+    let n = estimateTokens(content)
+    // tool_calls y "name" también se reenvían en cada vuelta de la conversación.
+    if (m?.tool_calls) n += estimateTokens(JSON.stringify(m.tool_calls))
+    return sum + n
+  }, 0)
+}
+
+/**
+ * Routes one chat completion, walking candidates until one answers.
+ * Returns the upstream Response so the caller can stream it; throws RouterError
+ * only when every candidate failed or none existed.
+ */
+export async function routeChatCompletion({ userId, model, messages, stream, extra = {}, signal, onAttempt }) {
+  const promptTokens = requestTokensFrom(messages, extra.tools)
+  const candidates = candidatesFor(userId, model, promptTokens)
+  if (!candidates.length) {
+    const widest = Math.max(0, ...routableSql.all(userId).map((r) => r.context_length || 0))
+    if (model === AUTO_MODEL && widest && promptTokens + OUTPUT_RESERVE > widest) {
+      throw new RouterError(
+        'context_too_large',
+        `La conversación pesa ~${promptTokens} tokens y el modelo libre más grande disponible llega a ${widest}. Compacta el historial o pide un modelo de ventana mayor.`,
+        413,
+      )
+    }
+    throw new RouterError('model_not_found', `No provider you can use serves "${model}". Add an API key for it, or check /v1/models.`, 404)
+  }
+
+  const failures = []
+  for (const candidate of candidates) {
+    if (isParked(candidate.provider_id)) {
+      failures.push({ provider: candidate.provider_id, reason: 'sin_credito_en_pausa' })
+      continue
+    }
+    if (isModelBlocked(candidate.provider_id, candidate.model_id)) {
+      failures.push({ provider: candidate.provider_id, model: candidate.model_id, reason: 'model_unavailable' })
+      continue
+    }
+    const secret = secretFor(candidate.key_row)
+    const payload = {
+      model: candidate.model_id,
+      messages,
+      stream: Boolean(stream),
+      ...extra,
+    }
+    if (stream) payload.stream_options = { include_usage: true }
+
+    const started = Date.now()
+    // El plazo cubre sólo las cabeceras. Un upstream que no las manda dejaría el
+    // pedido colgado para siempre — y con él la rotación, porque el candidato
+    // siguiente nunca se prueba. Una vez que la respuesta empezó, el stream se
+    // deja correr: cortar una generación en curso es peor que una lenta.
+    const deadline = new AbortController()
+    const timer = setTimeout(() => deadline.abort(), UPSTREAM_TIMEOUT_MS)
+    let response
+    try {
+      response = await fetch(upstreamUrl(candidate.base_url), {
+        method: 'POST',
+        headers: buildHeaders(candidate, secret),
+        body: JSON.stringify(payload),
+        signal: AbortSignal.any([signal, deadline.signal].filter(Boolean)),
+      })
+    } catch (err) {
+      if (err?.name === 'AbortError' && signal?.aborted) throw err
+      if (err?.name === 'AbortError') {
+        const castigo = castigoPorCuelgue(candidate.provider_id)
+        noteTransientFailure(candidate.provider_id, castigo, 'sin respuesta')
+        failures.push({ provider: candidate.provider_id, model: candidate.model_id, reason: `sin respuesta en ${Math.round(UPSTREAM_TIMEOUT_MS / 1000)}s, fuera ${Math.round(castigo / 1000)}s` })
+        onAttempt?.({ candidate, status: 0, latency_ms: Date.now() - started, ok: false, error: 'timeout' })
+        continue
+      }
+      const castigo = castigoPorCuelgue(candidate.provider_id)
+      noteTransientFailure(candidate.provider_id, castigo, 'error de red')
+      failures.push({ provider: candidate.provider_id, reason: `network: ${err.message}, fuera ${Math.round(castigo / 1000)}s` })
+      onAttempt?.({ candidate, status: 0, latency_ms: Date.now() - started, ok: false, error: err.message })
+      continue
+    } finally {
+      clearTimeout(timer)
+    }
+
+    const latency = Date.now() - started
+    const headerQuota = parseRateLimitHeaders(response.headers)
+    recordQuota(candidate.provider_id, headerQuota)
+
+    if (response.ok) {
+      clearBackoff(candidate.provider_id)
+      noteSuccess(candidate.provider_id)
+      colgadas.delete(candidate.provider_id)
+      onAttempt?.({ candidate, status: response.status, latency_ms: latency, ok: true })
+      return { response, candidate, latency_ms: latency }
+    }
+
+    const detail = await safeErrorBody(response)
+    const quota = parseQuotaError(response.status, detail)
+    const retryAfterMs = parseRetryAfter(response.headers)
+    // A 429 is itself the exhaustion signal; waiting for the body to say so
+    // politely would miss the providers that return an empty one.
+    const exhausted = response.status === 429 || Boolean(quota?.exhausted)
+
+    if (exhausted) {
+      if (quota) recordQuota(candidate.provider_id, quota)
+      const limits = publishedLimits(candidate.provider_id)
+      const resetsAt = quota?.resets_at ?? headerQuota?.resets_at
+        ?? (retryAfterMs !== null ? Date.now() + retryAfterMs : null)
+      if (isPaidModelSignal(detail)) {
+        // Cobra por ESTE modelo, no dice que la cuenta esté vacía: enfriar el id
+        // deja que el siguiente modelo del mismo proveedor conteste. Estacionar
+        // el proveedor costaba los cientos de modelos gratis que tiene al lado.
+        blockModel(candidate.provider_id, candidate.model_id, AUTH_BLOCK_MS)
+        failures.push({ provider: candidate.provider_id, model: candidate.model_id, reason: 'modelo de pago, requiere créditos' })
+      } else if (isRateLimitWindow({ resetsAt, detail, limits, retryAfterMs })) {
+        // Rebote corto, sin strike: un agente que va más rápido de lo permitido
+        // no agotó el saldo del día y no merece perderse el tier hasta mañana.
+        const wait = retryAfterMs ?? (resetsAt ? Math.max(0, resetsAt - Date.now()) : COOLDOWN_MS)
+        const backoff = Math.min(Math.max(wait, 5_000), MAX_TRANSIENT_MS)
+        noteTransientFailure(candidate.provider_id, backoff, 'límite de velocidad')
+        failures.push({
+          provider: candidate.provider_id, model: candidate.model_id,
+          reason: `límite de velocidad, reintento en ${Math.round(backoff / 1000)}s`,
+        })
+      } else {
+        const parked = parkForExhaustion(candidate.provider_id, { resetsAt, limits, detail })
+        failures.push({
+          provider: candidate.provider_id, model: candidate.model_id,
+          reason: `cuota agotada, en pausa hasta ${new Date(parked.parked_until).toISOString()} (${parked.basis})`,
+        })
+      }
+    } else {
+      if (response.status === 401) {
+        if (secret) {
+          noteTransientFailure(candidate.provider_id, 5 * 60_000, 'clave rechazada')
+        } else {
+          // A keyless provider that suddenly answers 401 retired *this* tier, not
+          // the whole account. Blocking the provider would take its free models
+          // offline too; blocking the model lets the next candidate answer.
+          blockModel(candidate.provider_id, candidate.model_id, AUTH_BLOCK_MS)
+        }
+      } else if (response.status === 403) {
+        // 403 casi nunca dice "esa clave no vale": dice "esa clave no puede usar
+        // ESTE modelo" — los relays reservan ciertos ids para planes pago. Medido
+        // el 2026-10-26: un 403 de ElectronHub por un modelo :free dejó 390 modelos
+        // de chat sin salir en pausa con la razón "clave rechazada". Un 403 real de
+        // credencial cuesta un intento por modelo; enfriar el proveedor cuesta todos
+        // los demás.
+        blockModel(candidate.provider_id, candidate.model_id, AUTH_BLOCK_MS)
+      } else if (RETRYABLE.has(response.status)) {
+        noteTransientFailure(candidate.provider_id, COOLDOWN_MS, `http ${response.status}`)
+      } else {
+        // 400/404/422: the model or the request is the problem, not the provider.
+        blockModel(candidate.provider_id, candidate.model_id)
+      }
+      failures.push({ provider: candidate.provider_id, model: candidate.model_id, reason: `http ${response.status}: ${detail}` })
+    }
+    onAttempt?.({ candidate, status: response.status, latency_ms: latency, ok: false, error: detail })
+  }
+
+  throw new RouterError('all_providers_failed', `Ningún proveedor respondió "${model}": ${summarizeFailures(failures)}`, 502, failures)
+}
+
+// The user's real question after a failure is "why was each one skipped", and
+// the router already knows. Without this the only signal is a bare 502.
+function summarizeFailures(failures) {
+  if (!failures.length) return 'sin candidatos'
+  const seen = new Set()
+  const lines = []
+  for (const f of failures) {
+    const reason = f.reason === 'sin_credito_en_pausa' ? 'en pausa por falta de crédito'
+      : f.reason === 'model_unavailable' ? 'modelo bloqueado tras un error previo'
+      : f.reason.length > 120 ? `${f.reason.slice(0, 120)}…` : f.reason
+    const line = `${f.provider}: ${reason}`
+    if (seen.has(line)) continue
+    seen.add(line)
+    lines.push(line)
+  }
+  const shown = lines.slice(0, 3).join(' | ')
+  return lines.length > 3 ? `${shown} | (+${lines.length - 3} más)` : shown
+}
+
+async function safeErrorBody(response) {
+  try {
+    const text = await response.text()
+    return text.slice(0, 300)
+  } catch {
+    return '<unreadable body>'
+  }
+}
+
+export class RouterError extends Error {
+  constructor(type, message, status, attempts = []) {
+    super(message)
+    this.name = 'RouterError'
+    this.type = type
+    this.status = status
+    this.attempts = attempts
+  }
+}
+
+// SSE chunks arrive split across network boundaries; this reassembles lines
+// without buffering the whole stream.
+export async function* eachSseLine(body) {
+  const decoder = new TextDecoder()
+  let buffer = ''
+  for await (const chunk of body) {
+    buffer += decoder.decode(chunk, { stream: true })
+    let idx
+    while ((idx = buffer.indexOf('\n')) >= 0) {
+      const line = buffer.slice(0, idx).replace(/\r$/, '')
+      buffer = buffer.slice(idx + 1)
+      if (line.startsWith('data:')) yield line.slice(5).trim()
+    }
+  }
+  if (buffer.startsWith('data:')) yield buffer.slice(5).trim()
+}
+
+export function logRequest({ userId, providerId, model, status, httpStatus, latencyMs, promptTokens, completionTokens, error }) {
+  db.prepare(`
+    INSERT INTO request_log (user_id, provider_id, model, status, http_status, latency_ms, prompt_tokens, completion_tokens, error, created_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(userId ?? null, providerId ?? null, model ?? null, status, httpStatus ?? null, latencyMs ?? null,
+    promptTokens ?? null, completionTokens ?? null, error ?? null, Date.now())
+}

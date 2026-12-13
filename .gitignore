@@ -1,0 +1,44 @@
+node_modules/
+dist/
+data/
+*.log
+.DS_Store
+.env
+.env.local
+logs/
+
+# Seguridad y configuraciones privadas
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Bases de datos
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+
+# Compilaciones y cachés
+coverage/
+.vite/
+web/dist/
+
+# Seguridad y configuraciones privadas
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Bases de datos
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+
+# Compilaciones y cachés
+coverage/
+.vite/
+web/dist/
