@@ -7,10 +7,12 @@ import tailwindcss from '@tailwindcss/vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   server: {
-    port: 5173,
+    host: '0.0.0.0',
+    port: 3000,
+    allowedHosts: true,
     proxy: {
-      '/api': { target: 'http://localhost:8787', changeOrigin: true },
-      '/v1': { target: 'http://localhost:8787', changeOrigin: true },
+      '/api': { target: 'http://localhost:3000', changeOrigin: true },
+      '/v1': { target: 'http://localhost:3000', changeOrigin: true },
     },
   },
   build: { outDir: 'dist', sourcemap: true },

@@ -1,9 +1,11 @@
 import { db } from '../lib/db.js'
 import { decryptSecret } from '../lib/crypto.js'
-import { parseQuotaError, parseRateLimitHeaders, recordQuota, budgetStatus, isRateLimitWindow, isPaidModelSignal, parseRetryAfter } from '../lib/quota.js'
+import { parseQuotaError, parseRateLimitHeaders, recordQuota, isRateLimitWindow, isPaidModelSignal, parseRetryAfter } from '../lib/quota.js'
 import {
-  activeParked, clearBackoff, isParked, noteSuccess, noteTransientFailure, parkForExhaustion, publishedLimits,
+  activeParked, clearBackoff, getState, isParked, noteSuccess, noteTransientFailure, parkForExhaustion, publishedLimits,
 } from '../lib/providerState.js'
+import { resolveRouteProfile } from './profiles.js'
+import { classifyCost, scoreCandidates } from './scorer.js'
 
 const COOLDOWN_MS = 60_000
 // Cuanto máximo que dejamos que un rebote por velocidad saque a un proveedor de
@@ -73,9 +75,15 @@ function isModelBlocked(providerId, modelId) {
 // request (embeddings, TTS, whisper) only burns an attempt and a 30-minute block.
 const routableSql = db.prepare(`
   SELECT m.model_id AS model_id, m.label AS label, m.context_length AS context_length,
-         m.supports_tools AS supports_tools,
+         m.free_tier AS free_tier,
+         m.supports_tools AS supports_tools, m.supports_reasoning AS supports_reasoning,
+         m.supports_vision AS supports_vision, m.supports_json AS supports_json,
+         m.cost_tier AS cost_tier, m.quality_tier AS quality_tier, m.source AS source,
+         m.rpm AS model_rpm,
          p.id AS provider_id, p.name AS provider_name, p.base_url AS base_url,
-         p.auth_header AS auth_header, p.needs_key AS needs_key, pk.id AS key_row
+         p.auth_header AS auth_header, p.needs_key AS needs_key, p.keyless_chat AS keyless_chat,
+         p.cost_tier AS provider_cost_tier, p.rpm AS provider_rpm,
+         pk.id AS key_row
   FROM models m
   JOIN providers p ON p.id = m.provider_id AND p.enabled = 1
   LEFT JOIN provider_keys pk ON pk.provider_id = p.id AND pk.user_id = ?
@@ -85,32 +93,151 @@ const routableSql = db.prepare(`
 `)
 
 export function routableModels(userId) {
-  return routableSql.all(userId).map((r) => ({
-    model_id: r.model_id,
-    label: r.label,
-    context_length: r.context_length,
-    provider_id: r.provider_id,
-    provider_name: r.provider_name,
-    keyless: r.needs_key === 0,
-    ready: true,
-  }))
+  return routableSql.all(userId).map((r) => {
+    const { cost_tier, cost_basis } = classifyCost(r)
+    return {
+      model_id: r.model_id,
+      label: r.label,
+      context_length: r.context_length,
+      provider_id: r.provider_id,
+      provider_name: r.provider_name,
+      keyless: r.needs_key === 0,
+      supports_tools: r.supports_tools === 1,
+      supports_reasoning: r.supports_reasoning === 1,
+      supports_vision: r.supports_vision === 1,
+      supports_json: r.supports_json === 1,
+      cost_tier,
+      cost_basis,
+      ready: true,
+    }
+  })
 }
+
+function isAutoModel(requested) {
+  return requested === AUTO_MODEL || (typeof requested === 'string' && requested.startsWith('auto:'))
+}
+
+function attachDecision(entry, profile) {
+  return {
+    ...entry.row,
+    _route: {
+      profile: profile.id,
+      score: entry.total_score,
+      breakdown: entry.breakdown,
+      cost_tier: entry.cost_tier,
+      cost_basis: entry.cost_basis,
+      provenance: entry.provenance,
+      rpm_limit: entry.rpm_limit,
+      capabilities: entry.capabilities,
+      observed: entry.observed,
+      status: entry.status,
+      reason: entry.reason,
+    },
+  }
+}
+
+const HARD_FILTER_STATUSES = new Set(['context_too_small', 'filtered_cost', 'missing_capability'])
 
 // Exact match first; a bare model name that several providers serve becomes a
 // fan-out so a 429 on one can fall through to the next.
-function candidatesFor(userId, requested, promptTokens = 0) {
+function candidatesFor(userId, requested, { promptTokens = 0, profile: explicitProfile, requirements = {} } = {}) {
   const all = routableSql.all(userId)
-  if (requested === AUTO_MODEL) return autoCandidates(userId, all, promptTokens)
+  const profile = resolveRouteProfile(requested, explicitProfile)
+
+  if (isAutoModel(requested)) {
+    const scored = scoreCandidates(userId, all, {
+      profile,
+      promptTokens,
+      outputReserve: OUTPUT_RESERVE,
+      requirements,
+      isProviderParked: isParked,
+      isModelBlocked,
+    })
+    const seen = new Set()
+    const picked = []
+    for (const item of scored) {
+      if (HARD_FILTER_STATUSES.has(item.status)) continue
+      if (seen.has(item.row.provider_id)) continue
+      seen.add(item.row.provider_id)
+      picked.push(attachDecision(item, profile))
+      if (picked.length >= AUTO_TRIES) break
+    }
+    return { profile, candidates: picked, scored }
+  }
+
   const exact = all.filter((r) => r.model_id === requested)
   const matches = exact.length ? exact : all.filter((r) => r.model_id.split('/').pop() === requested.split('/').pop())
-  // Los catálogos escriben el mismo modelo de diez maneras: "deepseek-ai/DeepSeek-V4-Flash",
-  // "DeepSeek-V4-Flash", "simplellm: DeepSeek-V4-Flash". Comparar literalmente
-  // dejaba la ruta deepseek en cuatro proveedores y el resto del catálogo
-  // invisible: se agotaban esos cuatro y el router devolvía 502 con el modelo
-  // servido en otro lado. Van al final de la cola, así que el id exacto conserva
-  // la prioridad y sólo se prueba el respaldo cuando aquél no contestó.
   const respaldo = all.filter((r) => shape(r.model_id) === shape(requested) && !matches.includes(r))
-  return [...orderByHeadroom(userId, matches), ...orderByHeadroom(userId, respaldo).slice(0, RESPALDO_TRIES)]
+
+  const scoredMatches = scoreCandidates(userId, matches, {
+    profile,
+    promptTokens,
+    outputReserve: OUTPUT_RESERVE,
+    requirements,
+    isProviderParked: isParked,
+    isModelBlocked,
+  })
+  const scoredRespaldo = scoreCandidates(userId, respaldo, {
+    profile,
+    promptTokens,
+    outputReserve: OUTPUT_RESERVE,
+    requirements,
+    isProviderParked: isParked,
+    isModelBlocked,
+  }).slice(0, RESPALDO_TRIES)
+
+  const candidates = [
+    ...scoredMatches.filter((item) => !HARD_FILTER_STATUSES.has(item.status)).map((item) => attachDecision(item, profile)),
+    ...scoredRespaldo.filter((item) => !HARD_FILTER_STATUSES.has(item.status)).map((item) => attachDecision(item, profile)),
+  ]
+  return { profile, candidates, scored: [...scoredMatches, ...scoredRespaldo] }
+}
+
+export function previewRouting({ userId, model = 'auto', profile: explicitProfile, promptTokens = 0, requirements = {} }) {
+  const { profile, candidates, scored } = candidatesFor(userId, model, {
+    promptTokens,
+    profile: explicitProfile,
+    requirements,
+  })
+  const selected = candidates.find((c) => c._route.status === 'ready') ?? null
+  return {
+    model,
+    profile: {
+      id: profile.id,
+      label: profile.label,
+      description: profile.description,
+      weights: profile.weights,
+    },
+    prompt_tokens: promptTokens,
+    selected: selected
+      ? {
+          provider_id: selected.provider_id,
+          provider_name: selected.provider_name,
+          model_id: selected.model_id,
+          context_length: selected.context_length,
+          ...selected._route,
+        }
+      : null,
+    ranked: scored.slice(0, 25).map((item, idx) => ({
+      rank: idx + 1,
+      provider_id: item.row.provider_id,
+      provider_name: item.row.provider_name,
+      model_id: item.row.model_id,
+      context_length: item.row.context_length,
+      available: item.available,
+      status: item.status,
+      score: item.total_score,
+      breakdown: item.breakdown,
+      cost_tier: item.cost_tier,
+      cost_basis: item.cost_basis,
+      provenance: item.provenance,
+      rpm_limit: item.rpm_limit,
+      capabilities: item.capabilities,
+      observed: item.observed,
+      headroom: item.headroom,
+      reason: item.reason,
+    })),
+  }
 }
 
 // Cuántos proveedores extra se prueban cuando el id exacto se agotó. Sin techo,
@@ -129,40 +256,12 @@ function shape(id) {
 
 // Un id de modelo agotado en todos sus proveedores devolvía 502 y el cliente
 // tenía que elegir otro a mano. `auto` recorre la lista del catálogo en vez de
-// rendirse: un modelo por proveedor, primero los que ya contestaron con
-// herramientas, y dentro de cada grupo el de presupuesto más holgado.
+// rendirse: un modelo por proveedor, ponderado por perfil de tarea, fiabilidad,
+// latencia observada, saldo y costo.
 const AUTO_MODEL = 'auto'
 const AUTO_TRIES = 8
 // Un modelo que juste con el prompt no tiene dónde escribir la respuesta.
 const OUTPUT_RESERVE = 4096
-
-function autoCandidates(userId, all, promptTokens) {
-  const scores = new Map(budgetStatus(userId).map((b) => [b.provider_id, b]))
-  const byBudget = (rows) => [...rows].sort((a, b) => rank(scores.get(b.provider_id)) - rank(scores.get(a.provider_id)))
-  const onePerProvider = (rows) => {
-    const seen = new Set()
-    return rows.filter((row) => !seen.has(row.provider_id) && (seen.add(row.provider_id), true))
-  }
-  const room = all.filter((row) => !row.context_length || row.context_length >= promptTokens + OUTPUT_RESERVE)
-  const proven = byBudget(room.filter((row) => row.supports_tools === 1))
-  const rest = byBudget(room.filter((row) => row.supports_tools !== 1))
-  return [...onePerProvider(proven), ...onePerProvider(rest)].slice(0, AUTO_TRIES)
-}
-
-// Trying the emptiest provider first burns out one tier while the others sit
-// idle; spending the largest balance first keeps a working fallback in reserve.
-function orderByHeadroom(userId, matches) {
-  if (matches.length < 2) return matches
-  const scores = new Map(budgetStatus(userId).map((b) => [b.provider_id, b]))
-  return [...matches].sort((a, b) => rank(scores.get(b.provider_id)) - rank(scores.get(a.provider_id)))
-}
-
-function rank(budget) {
-  if (!budget) return 0.5
-  if (budget.exhausted === true) return -1
-  if (budget.headroom !== null) return budget.headroom
-  return 0.5
-}
 
 function secretFor(keyRow) {
   if (!keyRow) return null
@@ -186,7 +285,7 @@ function buildHeaders(candidate, secret) {
     else headers.authorization = `Bearer ${secret}`
   }
   if (candidate.provider_id === 'openrouter') {
-    headers['HTTP-Referer'] = 'http://localhost:5173'
+    headers['HTTP-Referer'] = process.env.WEB_ORIGIN || 'http://localhost:3000'
     headers['X-Title'] = 'FreeTok Router'
   }
   return headers
@@ -224,12 +323,44 @@ export function promptTokensFrom(messages) {
  * Returns the upstream Response so the caller can stream it; throws RouterError
  * only when every candidate failed or none existed.
  */
-export async function routeChatCompletion({ userId, model, messages, stream, extra = {}, signal, onAttempt }) {
+export async function routeChatCompletion({
+  userId,
+  model,
+  messages,
+  stream,
+  extra = {},
+  profile: explicitProfile,
+  signal,
+  onAttempt,
+  allowBackoffRetry = false,
+}) {
   const promptTokens = requestTokensFrom(messages, extra.tools)
-  const candidates = candidatesFor(userId, model, promptTokens)
+  const { profile, candidates, scored } = candidatesFor(userId, model, {
+    promptTokens,
+    profile: explicitProfile,
+    requirements: {
+      requires_tools: Boolean(extra.tools),
+      requires_json: Boolean(extra.response_format),
+    },
+  })
   if (!candidates.length) {
+    if (scored.length > 0 && scored.every((item) => item.status === 'filtered_cost')) {
+      throw new RouterError(
+        'filtered_cost',
+        `El modelo "${model}" fue excluido por el perfil Solo gratis ($0) porque su costo es pago, por créditos o desconocido.`,
+        403,
+      )
+    }
+    if (scored.length > 0 && scored.every((item) => item.status === 'context_too_small')) {
+      const widestMatch = Math.max(0, ...scored.map((item) => item.row.context_length || 0))
+      throw new RouterError(
+        'context_too_large',
+        `La conversación pesa ~${promptTokens} tokens y "${model}" admite hasta ${widestMatch}. Compacta el historial o elige un modelo de mayor ventana.`,
+        413,
+      )
+    }
     const widest = Math.max(0, ...routableSql.all(userId).map((r) => r.context_length || 0))
-    if (model === AUTO_MODEL && widest && promptTokens + OUTPUT_RESERVE > widest) {
+    if (isAutoModel(model) && widest && promptTokens + OUTPUT_RESERVE > widest) {
       throw new RouterError(
         'context_too_large',
         `La conversación pesa ~${promptTokens} tokens y el modelo libre más grande disponible llega a ${widest}. Compacta el historial o pide un modelo de ventana mayor.`,
@@ -240,15 +371,9 @@ export async function routeChatCompletion({ userId, model, messages, stream, ext
   }
 
   const failures = []
-  for (const candidate of candidates) {
-    if (isParked(candidate.provider_id)) {
-      failures.push({ provider: candidate.provider_id, reason: 'sin_credito_en_pausa' })
-      continue
-    }
-    if (isModelBlocked(candidate.provider_id, candidate.model_id)) {
-      failures.push({ provider: candidate.provider_id, model: candidate.model_id, reason: 'model_unavailable' })
-      continue
-    }
+  const backoffFallbacks = []
+
+  async function tryCandidate(candidate) {
     const secret = secretFor(candidate.key_row)
     const payload = {
       model: candidate.model_id,
@@ -280,13 +405,13 @@ export async function routeChatCompletion({ userId, model, messages, stream, ext
         noteTransientFailure(candidate.provider_id, castigo, 'sin respuesta')
         failures.push({ provider: candidate.provider_id, model: candidate.model_id, reason: `sin respuesta en ${Math.round(UPSTREAM_TIMEOUT_MS / 1000)}s, fuera ${Math.round(castigo / 1000)}s` })
         onAttempt?.({ candidate, status: 0, latency_ms: Date.now() - started, ok: false, error: 'timeout' })
-        continue
+        return null
       }
       const castigo = castigoPorCuelgue(candidate.provider_id)
       noteTransientFailure(candidate.provider_id, castigo, 'error de red')
       failures.push({ provider: candidate.provider_id, reason: `network: ${err.message}, fuera ${Math.round(castigo / 1000)}s` })
       onAttempt?.({ candidate, status: 0, latency_ms: Date.now() - started, ok: false, error: err.message })
-      continue
+      return null
     } finally {
       clearTimeout(timer)
     }
@@ -300,7 +425,7 @@ export async function routeChatCompletion({ userId, model, messages, stream, ext
       noteSuccess(candidate.provider_id)
       colgadas.delete(candidate.provider_id)
       onAttempt?.({ candidate, status: response.status, latency_ms: latency, ok: true })
-      return { response, candidate, latency_ms: latency }
+      return { response, candidate, latency_ms: latency, decision: { profile: profile.id, ...candidate._route } }
     }
 
     const detail = await safeErrorBody(response)
@@ -365,6 +490,30 @@ export async function routeChatCompletion({ userId, model, messages, stream, ext
       failures.push({ provider: candidate.provider_id, model: candidate.model_id, reason: `http ${response.status}: ${detail}` })
     }
     onAttempt?.({ candidate, status: response.status, latency_ms: latency, ok: false, error: detail })
+    return null
+  }
+
+  for (const candidate of candidates) {
+    if (isParked(candidate.provider_id)) {
+      const st = getState(candidate.provider_id)
+      if (allowBackoffRetry && st?.status === 'backoff' && !isModelBlocked(candidate.provider_id, candidate.model_id)) {
+        backoffFallbacks.push(candidate)
+      } else {
+        failures.push({ provider: candidate.provider_id, reason: 'sin_credito_en_pausa' })
+      }
+      continue
+    }
+    if (isModelBlocked(candidate.provider_id, candidate.model_id)) {
+      failures.push({ provider: candidate.provider_id, model: candidate.model_id, reason: 'model_unavailable' })
+      continue
+    }
+    const res = await tryCandidate(candidate)
+    if (res) return res
+  }
+
+  for (const candidate of backoffFallbacks) {
+    const res = await tryCandidate(candidate)
+    if (res) return res
   }
 
   throw new RouterError('all_providers_failed', `Ningún proveedor respondió "${model}": ${summarizeFailures(failures)}`, 502, failures)

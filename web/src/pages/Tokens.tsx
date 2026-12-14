@@ -13,7 +13,7 @@ type TokenRow = {
 
 type Revealed = { token: string; prefix: string; name: string | null }
 
-const BASE_URL = 'http://localhost:8787/v1'
+const BASE_URL = typeof window !== 'undefined' ? `${window.location.origin}/v1` : 'http://localhost:3000/v1'
 
 function errorMessage(e: unknown) {
   return e instanceof Error ? e.message : 'Error inesperado'

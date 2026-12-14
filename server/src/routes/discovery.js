@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import { requireApiAuth } from '../lib/auth.js'
 import { checkSources, probeAll, probeHistory, probeProvider } from '../lib/discovery.js'
+import { sensitiveActionLimiter } from '../lib/rateLimit.js'
 
 export const discoveryRouter = Router()
 discoveryRouter.use(requireApiAuth)
@@ -16,10 +17,10 @@ discoveryRouter.get('/sources', async (req, res) => {
   })
 })
 
-discoveryRouter.post('/probe/:id', async (req, res) => {
+discoveryRouter.post('/probe/:id', sensitiveActionLimiter, async (req, res) => {
   res.json(await probeProvider(req.params.id, req.user.id))
 })
 
-discoveryRouter.post('/probe', async (req, res) => {
+discoveryRouter.post('/probe', sensitiveActionLimiter, async (req, res) => {
   res.json({ results: await probeAll(req.user.id) })
 })

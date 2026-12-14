@@ -2,14 +2,17 @@ import { Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { Spinner } from './components/ui'
 import { useAuth } from './lib/auth'
+import { Agents } from './pages/Agents'
 import { Analytics } from './pages/Analytics'
 import { Chat } from './pages/Chat'
 import { Discovery } from './pages/Discovery'
 import { Login } from './pages/Login'
 import { Models } from './pages/Models'
 import { Overview } from './pages/Overview'
+import { Projects } from './pages/Projects'
 import { Providers } from './pages/Providers'
 import { Tokens } from './pages/Tokens'
+import { Tools } from './pages/Tools'
 
 export function App() {
   const { user, loading } = useAuth()
@@ -27,6 +30,9 @@ export function App() {
       <Route path="/login" element={user ? <Navigate to="/" replace /> : <Login />} />
       <Route element={user ? <Layout /> : <Navigate to="/login" replace />}>
         <Route index element={<Overview />} />
+        <Route path="projects" element={<Projects />} />
+        <Route path="tools" element={<Tools />} />
+        <Route path="agents" element={<Agents />} />
         <Route path="models" element={<Models />} />
         <Route path="models/chat" element={<Chat />} />
         <Route path="providers" element={<Providers />} />

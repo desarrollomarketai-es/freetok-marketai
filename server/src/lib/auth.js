@@ -53,14 +53,21 @@ export function requireApiAuth(req, res, next) {
 
 export const SESSION_COOKIE = 'ftk_session'
 
-export function sessionCookie(token, expires_at) {
+export function isHttpsRequest(req) {
+  return Boolean(req?.secure || req?.get?.('x-forwarded-proto') === 'https')
+}
+
+export function sessionCookie(token, expires_at, secure = false) {
   return [
     `${SESSION_COOKIE}=${token}`,
-    'HttpOnly', 'SameSite=Lax', 'Path=/',
+    'HttpOnly',
+    secure ? 'SameSite=None' : 'SameSite=Lax',
+    ...(secure ? ['Secure'] : []),
+    'Path=/',
     `Max-Age=${Math.max(0, Math.floor((expires_at - Date.now()) / 1000))}`,
   ].join('; ')
 }
 
-export function clearCookie() {
-  return `${SESSION_COOKIE}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0`
+export function clearCookie(secure = false) {
+  return `${SESSION_COOKIE}=; HttpOnly; ${secure ? 'SameSite=None; Secure; ' : 'SameSite=Lax; '}Path=/; Max-Age=0`
 }

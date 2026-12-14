@@ -4,28 +4,62 @@ import cookieParser from 'cookie-parser'
 import express from 'express'
 import { config, ROOT } from './config.js'
 import { seedProviders } from './lib/seed.js'
+import { seedAgents } from './agents/registry.js'
+import { reconcileStaleExecutions } from './agents/coordinator.js'
 import { authRouter } from './routes/auth.js'
 import { providerRouter, tokenRouter } from './routes/providers.js'
 import { chatRouter } from './routes/chat.js'
 import { discoveryRouter } from './routes/discovery.js'
+import { routerApiRouter } from './routes/router.js'
+import { agentsRouter } from './routes/agents.js'
+import { approvalsRouter } from './routes/approvals.js'
+import { integrationsRouter } from './routes/integrations.js'
+import { executionsRouter, projectsRouter, tasksRouter } from './routes/projects.js'
+import { toolsRouter } from './routes/tools.js'
 import { usageRouter, v1Router } from './routes/v1.js'
 import { healthSnapshot } from './router/engine.js'
 
 const seeded = seedProviders()
+const seededAgents = seedAgents()
+reconcileStaleExecutions()
 
 const app = express()
+app.set('trust proxy', 1)
 app.disable('x-powered-by')
 app.use(express.json({ limit: '2mb' }))
 app.use(cookieParser())
 
+const allowedCorsOrigins = new Set(config.corsOrigins)
+
+function isAllowedOrigin(origin, req) {
+  const normalized = origin.trim().replace(/\/+$/, '')
+  if (allowedCorsOrigins.has(normalized)) return true
+  try {
+    const parsedOrigin = new URL(normalized)
+    const reqHost = req.get('x-forwarded-host') || req.get('host') || ''
+    if (reqHost && parsedOrigin.host === reqHost) return true
+  } catch {
+    return false
+  }
+  return false
+}
+
 app.use((req, res, next) => {
   const origin = req.get('origin')
   if (origin) {
+    res.setHeader('vary', 'origin')
+    if (!isAllowedOrigin(origin, req)) {
+      if (req.method === 'OPTIONS' || ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method)) {
+        return res.status(403).json({
+          error: { message: 'Origen no autorizado por política CORS', type: 'cors_forbidden' },
+        })
+      }
+      return next()
+    }
     res.setHeader('access-control-allow-origin', origin)
     res.setHeader('access-control-allow-credentials', 'true')
     res.setHeader('access-control-allow-headers', 'content-type,authorization')
-    res.setHeader('access-control-allow-methods', 'GET,POST,PUT,DELETE,OPTIONS')
-    res.setHeader('vary', 'origin')
+    res.setHeader('access-control-allow-methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS')
   }
   if (req.method === 'OPTIONS') return res.sendStatus(204)
   next()
@@ -36,6 +70,7 @@ app.get('/api/health', (req, res) => {
     ok: true,
     providers: seeded.providers,
     models: seeded.models,
+    agents: seededAgents,
     cooldowns: healthSnapshot(),
   })
 })
@@ -45,6 +80,14 @@ app.use('/api/providers', providerRouter)
 app.use('/api/tokens', tokenRouter)
 app.use('/api/chat', chatRouter)
 app.use('/api/discovery', discoveryRouter)
+app.use('/api/router', routerApiRouter)
+app.use('/api/agents', agentsRouter)
+app.use('/api/projects', projectsRouter)
+app.use('/api/tasks', tasksRouter)
+app.use('/api/executions', executionsRouter)
+app.use('/api/tools', toolsRouter)
+app.use('/api/approvals', approvalsRouter)
+app.use('/api/integrations', integrationsRouter)
 app.use('/v1', v1Router)
 app.use('/api/usage', usageRouter)
 
@@ -62,8 +105,8 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: { message: 'Error interno del servidor', type: 'server_error' } })
 })
 
-app.listen(config.port, () => {
-  console.log(`FreeTok API  http://localhost:${config.port}`)
+app.listen(config.port, '0.0.0.0', () => {
+  console.log(`FreeTok API  http://0.0.0.0:${config.port}`)
   console.log(`  providers: ${seeded.providers}  modelos: ${seeded.models}`)
-  console.log(`  openai-compatible endpoint: http://localhost:${config.port}/v1`)
+  console.log(`  openai-compatible endpoint: http://0.0.0.0:${config.port}/v1`)
 })

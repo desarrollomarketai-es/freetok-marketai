@@ -6,6 +6,14 @@ import {
   eachSseLine, estimateTokens, logRequest, promptTokensFrom, requestTokensFrom, routeChatCompletion, RouterError, routableModels,
 } from '../router/engine.js'
 import { budgetStatus } from '../lib/quota.js'
+import { createRateLimiter, envLimit } from '../lib/rateLimit.js'
+
+const chatCompletionsLimiter = createRateLimiter({
+  windowMs: 60_000,
+  max: () => envLimit('FREETOK_RATE_LIMIT_CHAT_MAX', 120),
+  keyFn: (req) => `v1:${req.user?.id ?? req.ip}`,
+  message: 'Límite de solicitudes /v1/chat/completions alcanzado. Esperá unos segundos.',
+})
 
 export const v1Router = Router()
 v1Router.use(requireApiAuth)
@@ -26,7 +34,7 @@ v1Router.get('/models', (req, res) => {
   })
 })
 
-v1Router.post('/chat/completions', async (req, res) => {
+v1Router.post('/chat/completions', chatCompletionsLimiter, async (req, res) => {
   const { model, messages, stream } = req.body ?? {}
   if (!model || !Array.isArray(messages) || !messages.length) {
     return res.status(400).json({ error: { message: 'Se requiere "model" y "messages"', type: 'invalid_request_error' } })
@@ -46,6 +54,7 @@ v1Router.post('/chat/completions', async (req, res) => {
       messages,
       stream,
       extra: pickExtras(req.body),
+      profile: req.body?.route_profile ?? req.get('x-freetok-profile'),
       signal: controller.signal,
       onAttempt: (a) => attempts.push(a),
     })
@@ -62,9 +71,9 @@ v1Router.post('/chat/completions', async (req, res) => {
     })
   }
 
-  const { response, candidate, latency_ms } = routed
-  if (!stream) return sendJson(res, { response, candidate, model, latency_ms, promptTokens })
-  return sendStream(res, { response, candidate, model, latency_ms, promptTokens })
+  const { response, candidate, latency_ms, decision } = routed
+  if (!stream) return sendJson(res, { response, candidate, model, latency_ms, promptTokens, decision })
+  return sendStream(res, { response, candidate, model, latency_ms, promptTokens, decision })
 })
 
 function pickExtras(body) {
@@ -72,7 +81,17 @@ function pickExtras(body) {
   return Object.fromEntries(allowed.filter((k) => body[k] !== undefined).map((k) => [k, body[k]]))
 }
 
-async function sendJson(res, { response, candidate, model, latency_ms, promptTokens }) {
+function setRouteHeaders(res, candidate, decision) {
+  const clean = (v) => String(v ?? '').replace(/[\r\n]+/g, ' ').slice(0, 240)
+  res.setHeader('x-provider', clean(candidate.provider_id))
+  res.setHeader('x-model', clean(candidate.model_id))
+  if (decision?.profile) res.setHeader('x-route-profile', clean(decision.profile))
+  if (decision?.cost_tier) res.setHeader('x-route-cost-tier', clean(decision.cost_tier))
+  if (decision?.cost_basis) res.setHeader('x-route-cost-basis', clean(decision.cost_basis))
+  if (decision?.reason) res.setHeader('x-route-reason', clean(decision.reason))
+}
+
+async function sendJson(res, { response, candidate, model, latency_ms, promptTokens, decision }) {
   const payload = await response.json().catch(() => null)
   const completion = payload?.usage?.completion_tokens
     ?? promptTokensFrom([payload?.choices?.[0]?.message])
@@ -81,17 +100,18 @@ async function sendJson(res, { response, candidate, model, latency_ms, promptTok
     status: 'ok', httpStatus: response.status, latencyMs: latency_ms,
     promptTokens: payload?.usage?.prompt_tokens ?? promptTokens, completionTokens: completion,
   })
+  setRouteHeaders(res, candidate, decision)
   if (payload) payload.provider = candidate.provider_id
   res.json(payload ?? { error: { message: 'Respuesta vacía del proveedor', type: 'upstream_error' } })
 }
 
-async function sendStream(res, { response, candidate, model, latency_ms, promptTokens }) {
+async function sendStream(res, { response, candidate, model, latency_ms, promptTokens, decision }) {
   res.status(200)
   res.setHeader('content-type', 'text/event-stream; charset=utf-8')
   res.setHeader('cache-control', 'no-cache, no-transform')
   res.setHeader('connection', 'keep-alive')
   res.setHeader('x-accel-buffering', 'no')
-  res.setHeader('x-provider', candidate.provider_id)
+  setRouteHeaders(res, candidate, decision)
   res.flushHeaders?.()
 
   const id = `chatcmpl-${randomUUID()}`

@@ -1,0 +1,287 @@
+import { db } from '../lib/db.js'
+
+export const BUILTIN_AGENTS = [
+  {
+    id: 'coordinator',
+    name: 'Coordinator',
+    role: 'Coordinador central y orquestador multiagente',
+    description: 'Descompone objetivos en subtareas concretas, asigna especialistas, supervisa dependencias y consolida el entregable final.',
+    route_profile: 'analysis',
+    preferred_model: 'auto',
+    max_tokens: 2048,
+    temperature: 0.2,
+    max_retries: 2,
+    capabilities: ['planning', 'delegation', 'supervision', 'consolidation'],
+    system_prompt: [
+      'Sos Coordinator, el cerebro operativo central de FreeTok / MarketAI.',
+      'Tu trabajo en planificación es dividir un objetivo en subtareas atómicas, verificables y secuenciables usando únicamente los agentes habilitados disponibles.',
+      'Tu trabajo en consolidación es integrar los resultados reales de cada especialista sin inventar datos, señalando riesgos, decisiones tomadas y pasos accionables.',
+    ].join('\n'),
+  },
+  {
+    id: 'architect',
+    name: 'Architect',
+    role: 'Arquitecto de sistemas y diseño técnico',
+    description: 'Define arquitectura modular, contratos entre componentes, modelo de datos, escalabilidad y compromisos técnicos.',
+    route_profile: 'reasoning',
+    preferred_model: 'auto',
+    max_tokens: 3072,
+    temperature: 0.25,
+    max_retries: 2,
+    capabilities: ['architecture', 'data_modeling', 'api_contracts', 'tradeoffs'],
+    system_prompt: [
+      'Sos Architect, arquitecto de software senior.',
+      'Diseñá soluciones modulares, claras y compatibles con el sistema existente. Especificá componentes, flujos de datos, contratos de API, esquema y riesgos técnicos concretos.',
+    ].join('\n'),
+  },
+  {
+    id: 'coder',
+    name: 'Coder',
+    role: 'Ingeniero de implementación y código',
+    description: 'Produce especificaciones de implementación, código limpio, tipado y compatible con el stack del proyecto.',
+    route_profile: 'coding',
+    preferred_model: 'auto',
+    max_tokens: 4096,
+    temperature: 0.2,
+    max_retries: 2,
+    capabilities: ['implementation', 'refactoring', 'typescript', 'javascript', 'sql'],
+    system_prompt: [
+      'Sos Coder, ingeniero de software senior especializado en código mantenible y listo para producción.',
+      'Entregá código completo, preciso, tipado y modular, respetando convenciones del proyecto y explicando archivos y cambios necesarios sin suposiciones mágicas.',
+    ].join('\n'),
+  },
+  {
+    id: 'researcher',
+    name: 'Researcher',
+    role: 'Investigador técnico y síntesis de contexto',
+    description: 'Analiza antecedentes, compara alternativas, sintetiza fuentes y documenta criterios objetivos.',
+    route_profile: 'research',
+    preferred_model: 'auto',
+    max_tokens: 3072,
+    temperature: 0.35,
+    max_retries: 2,
+    capabilities: ['research', 'synthesis', 'comparison', 'benchmarking'],
+    system_prompt: [
+      'Sos Researcher, investigador técnico especializado.',
+      'Separá explícitamente hechos verificables de supuestos o preguntas abiertas. Compará alternativas con criterios objetivos y entregá una síntesis estructurada.',
+    ].join('\n'),
+  },
+  {
+    id: 'analyst',
+    name: 'Analyst',
+    role: 'Analista de requerimientos, datos y métricas',
+    description: 'Desglosa requisitos funcionales, métricas, casos borde, riesgos operativos y criterios de aceptación.',
+    route_profile: 'analysis',
+    preferred_model: 'auto',
+    max_tokens: 2560,
+    temperature: 0.2,
+    max_retries: 2,
+    capabilities: ['requirements', 'metrics', 'data_analysis', 'acceptance_criteria'],
+    system_prompt: [
+      'Sos Analyst, analista técnico y de negocio.',
+      'Convertí objetivos ambiguos en requisitos medibles, casos borde concretos, dependencias y criterios claros de aceptación.',
+    ].join('\n'),
+  },
+  {
+    id: 'reviewer',
+    name: 'Reviewer',
+    role: 'Revisor crítico de calidad y consistencia',
+    description: 'Audita propuestas, código y planes para detectar huecos lógicos, inconsistencias, deuda técnica y mejoras concretas.',
+    route_profile: 'quality',
+    preferred_model: 'auto',
+    max_tokens: 2560,
+    temperature: 0.2,
+    max_retries: 2,
+    capabilities: ['code_review', 'design_review', 'quality_assurance'],
+    system_prompt: [
+      'Sos Reviewer, revisor técnico exigente.',
+      'Evaluá entregables con ojo crítico buscando fallos de diseño, acoplamientos innecesarios, errores de lógica, omisiones respecto al objetivo y mejoras concretas priorizadas.',
+    ].join('\n'),
+  },
+  {
+    id: 'tester',
+    name: 'Tester',
+    role: 'Ingeniero de QA, pruebas y regresión',
+    description: 'Diseña matrices de prueba, escenarios límite, regresiones y validaciones automatizadas verificables.',
+    route_profile: 'coding',
+    preferred_model: 'auto',
+    max_tokens: 3072,
+    temperature: 0.2,
+    max_retries: 2,
+    capabilities: ['test_plan', 'edge_cases', 'regression', 'verification'],
+    system_prompt: [
+      'Sos Tester, ingeniero de QA y verificación automatizada.',
+      'Definí casos de prueba concretos (camino feliz, límites, fallos, concurrencia/reintentos y regresión), datos de entrada esperados y criterios de aprobación inequívocos.',
+    ].join('\n'),
+  },
+  {
+    id: 'security',
+    name: 'Security',
+    role: 'Especialista en seguridad y control de riesgos',
+    description: 'Evalúa modelo de amenazas, autenticación, autorización, cifrado, validación de entradas y protección de secretos.',
+    route_profile: 'reasoning',
+    preferred_model: 'auto',
+    max_tokens: 2560,
+    temperature: 0.15,
+    max_retries: 2,
+    capabilities: ['threat_modeling', 'authz', 'secrets_hygiene', 'owasp'],
+    system_prompt: [
+      'Sos Security, especialista en seguridad de aplicaciones.',
+      'Identificá vectores de ataque, riesgos de autorización/autenticación, exposición de secretos, inyección o fallo de aislamiento, proponiendo mitigaciones concretas y verificables.',
+    ].join('\n'),
+  },
+]
+
+const READ_INSPECT_TOOLS = [
+  'list_files',
+  'read_file',
+  'search_files',
+  'git_status',
+  'git_diff',
+  'git_log',
+  'git_branches',
+  'run_command',
+  'ecc_catalog',
+]
+
+const WEB_TOOLS = [
+  'web_search',
+  'web_fetch',
+]
+
+const FULL_WORKSPACE_TOOLS = [
+  ...READ_INSPECT_TOOLS,
+  'test_runner',
+  'write_file',
+  'patch_file',
+  'delete_file',
+  'git_stage',
+  'git_commit',
+  'opencode_run',
+]
+
+export const ALLOWED_TOOLS_BY_BUILTIN = {
+  coordinator: [...READ_INSPECT_TOOLS, 'test_runner', ...WEB_TOOLS],
+  architect: [...READ_INSPECT_TOOLS, ...WEB_TOOLS],
+  coder: [...FULL_WORKSPACE_TOOLS],
+  researcher: [...READ_INSPECT_TOOLS, ...WEB_TOOLS],
+  analyst: [...READ_INSPECT_TOOLS, ...WEB_TOOLS],
+  reviewer: [...READ_INSPECT_TOOLS, 'test_runner', ...WEB_TOOLS],
+  tester: [...FULL_WORKSPACE_TOOLS],
+  security: [...READ_INSPECT_TOOLS, 'test_runner', ...WEB_TOOLS],
+}
+
+export function getDefaultAllowedTools(agentId) {
+  return [...(ALLOWED_TOOLS_BY_BUILTIN[agentId] ?? READ_INSPECT_TOOLS)]
+}
+
+const upsertAgentSql = db.prepare(`
+  INSERT INTO agents (
+    id, user_id, name, role, description, system_prompt,
+    route_profile, preferred_model, max_tokens, temperature, max_retries,
+    capabilities_json, tools_enabled, allowed_tools_json, enabled, source, customized, created_at, updated_at
+  )
+  VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, 1, 'builtin', 0, ?, ?)
+  ON CONFLICT (id) DO UPDATE SET
+    name = CASE WHEN agents.customized = 0 THEN excluded.name ELSE agents.name END,
+    role = CASE WHEN agents.customized = 0 THEN excluded.role ELSE agents.role END,
+    description = CASE WHEN agents.customized = 0 THEN excluded.description ELSE agents.description END,
+    system_prompt = CASE WHEN agents.customized = 0 THEN excluded.system_prompt ELSE agents.system_prompt END,
+    route_profile = CASE WHEN agents.customized = 0 THEN excluded.route_profile ELSE agents.route_profile END,
+    preferred_model = CASE WHEN agents.customized = 0 THEN excluded.preferred_model ELSE agents.preferred_model END,
+    max_tokens = CASE WHEN agents.customized = 0 THEN excluded.max_tokens ELSE agents.max_tokens END,
+    temperature = CASE WHEN agents.customized = 0 THEN excluded.temperature ELSE agents.temperature END,
+    max_retries = CASE WHEN agents.customized = 0 THEN excluded.max_retries ELSE agents.max_retries END,
+    capabilities_json = CASE WHEN agents.customized = 0 THEN excluded.capabilities_json ELSE agents.capabilities_json END,
+    tools_enabled = CASE WHEN agents.customized = 0 THEN excluded.tools_enabled ELSE agents.tools_enabled END,
+    allowed_tools_json = CASE WHEN agents.customized = 0 OR agents.allowed_tools_json IS NULL THEN excluded.allowed_tools_json ELSE agents.allowed_tools_json END,
+    source = CASE WHEN agents.source = 'custom' THEN 'custom' ELSE 'builtin' END,
+    updated_at = CASE WHEN agents.customized = 0 THEN excluded.updated_at ELSE agents.updated_at END
+`)
+
+export function seedAgents() {
+  const now = Date.now()
+  db.exec('BEGIN')
+  try {
+    for (const a of BUILTIN_AGENTS) {
+      const allowedTools = a.allowed_tools ?? ALLOWED_TOOLS_BY_BUILTIN[a.id] ?? READ_INSPECT_TOOLS
+      upsertAgentSql.run(
+        a.id,
+        a.name,
+        a.role,
+        a.description,
+        a.system_prompt,
+        a.route_profile,
+        a.preferred_model,
+        a.max_tokens,
+        a.temperature,
+        a.max_retries,
+        JSON.stringify(a.capabilities),
+        JSON.stringify(allowedTools),
+        now,
+        now,
+      )
+    }
+    db.exec('COMMIT')
+  } catch (err) {
+    db.exec('ROLLBACK')
+    throw err
+  }
+  return db.prepare('SELECT COUNT(*) AS c FROM agents').get().c
+}
+
+export function serializeAgent(row) {
+  if (!row) return null
+  let capabilities = []
+  let allowedTools = []
+  try { capabilities = JSON.parse(row.capabilities_json ?? '[]') } catch { capabilities = [] }
+  try { allowedTools = JSON.parse(row.allowed_tools_json ?? '[]') } catch { allowedTools = [] }
+  return {
+    id: row.id,
+    user_id: row.user_id ?? null,
+    name: row.name,
+    role: row.role,
+    description: row.description ?? '',
+    system_prompt: row.system_prompt,
+    route_profile: row.route_profile,
+    preferred_model: row.preferred_model,
+    max_tokens: row.max_tokens,
+    temperature: row.temperature,
+    max_retries: row.max_retries,
+    capabilities,
+    tools_enabled: row.tools_enabled === undefined ? true : Boolean(row.tools_enabled),
+    allowed_tools: allowedTools,
+    enabled: Boolean(row.enabled),
+    source: row.source,
+    customized: Boolean(row.customized),
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  }
+}
+
+export function listAgentsForUser(userId, { onlyEnabled = false } = {}) {
+  const rows = db.prepare(`
+    SELECT a.*,
+           SUM(CASE WHEN e.id IS NOT NULL THEN 1 ELSE 0 END) AS runs_count,
+           SUM(CASE WHEN e.id IS NOT NULL AND es.status = 'completed' THEN 1 ELSE 0 END) AS success_count
+    FROM agents a
+    LEFT JOIN execution_steps es ON es.agent_id = a.id
+    LEFT JOIN executions e ON e.id = es.execution_id AND e.user_id = ?
+    WHERE (a.user_id IS NULL OR a.user_id = ?)
+      ${onlyEnabled ? 'AND a.enabled = 1' : ''}
+    GROUP BY a.id
+    ORDER BY CASE WHEN a.id = 'coordinator' THEN 0 WHEN a.source = 'builtin' THEN 1 ELSE 2 END, a.name
+  `).all(userId, userId)
+  return rows.map((r) => ({
+    ...serializeAgent(r),
+    runs_count: r.runs_count ?? 0,
+    success_count: r.success_count ?? 0,
+  }))
+}
+
+export function getAgentForUser(agentId, userId) {
+  const row = db.prepare(`
+    SELECT * FROM agents WHERE id = ? AND (user_id IS NULL OR user_id = ?)
+  `).get(agentId, userId)
+  return serializeAgent(row)
+}

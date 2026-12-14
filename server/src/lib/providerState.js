@@ -144,7 +144,12 @@ export function resumeDue() {
 
 export function publishedLimits(providerId) {
   return db.prepare(`
-    SELECT MAX(rpm) AS rpm, MAX(requests_per_day) AS requests_per_day, MAX(tokens_per_day) AS tokens_per_day
-    FROM models WHERE provider_id = ?
+    SELECT COALESCE(p.rpm, MAX(m.rpm)) AS rpm,
+           COALESCE(p.requests_per_day, MAX(m.requests_per_day)) AS requests_per_day,
+           COALESCE(p.tokens_per_day, MAX(m.tokens_per_day)) AS tokens_per_day
+    FROM providers p
+    LEFT JOIN models m ON m.provider_id = p.id
+    WHERE p.id = ?
+    GROUP BY p.id
   `).get(providerId) ?? {}
 }

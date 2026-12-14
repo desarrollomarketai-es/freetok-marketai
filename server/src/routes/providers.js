@@ -2,6 +2,7 @@ import { Router } from 'express'
 import { db } from '../lib/db.js'
 import { encryptSecret, randomToken, sha256, tokenPrefix } from '../lib/crypto.js'
 import { requireAuth } from '../lib/auth.js'
+import { sensitiveActionLimiter } from '../lib/rateLimit.js'
 import { resume } from '../lib/providerState.js'
 import { applyImport, parseKeyBackup } from '../lib/keyImport.js'
 
@@ -32,7 +33,7 @@ providerRouter.get('/', (req, res) => {
   })
 })
 
-providerRouter.post('/import', (req, res) => {
+providerRouter.post('/import', sensitiveActionLimiter, (req, res) => {
   const raw = req.body?.raw ?? req.body?.backup
   if (typeof raw !== 'string' && typeof raw !== 'object') {
     return res.status(400).json({ error: { message: 'Falta el contenido del backup.', type: 'invalid_request_error' } })
@@ -58,7 +59,7 @@ providerRouter.post('/import', (req, res) => {
   })
 })
 
-providerRouter.put('/:id/key', (req, res) => {
+providerRouter.put('/:id/key', sensitiveActionLimiter, (req, res) => {
   const provider = db.prepare('SELECT id FROM providers WHERE id = ?').get(req.params.id)
   if (!provider) return res.status(404).json({ error: { message: 'Proveedor desconocido', type: 'invalid_request_error' } })
   const secret = String(req.body?.secret ?? '').trim()
@@ -106,7 +107,7 @@ tokenRouter.get('/', (req, res) => {
   res.json({ tokens: rows })
 })
 
-tokenRouter.post('/', (req, res) => {
+tokenRouter.post('/', sensitiveActionLimiter, (req, res) => {
   const raw = `ftk_${randomToken(24)}`
   const info = db.prepare('INSERT INTO api_tokens (user_id, token_hash, prefix, name, created_at) VALUES (?, ?, ?, ?, ?)')
     .run(req.user.id, sha256(raw), tokenPrefix(raw), req.body?.name ?? 'default', Date.now())

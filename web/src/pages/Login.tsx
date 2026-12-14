@@ -1,15 +1,30 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
+import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { Button, Field, Input } from '../components/ui'
+
+type AuthConfig = {
+  registration_mode: 'open' | 'first_user' | 'invite' | 'closed'
+  can_register: boolean
+  invite_required: boolean
+}
 
 export function Login() {
   const { login, register } = useAuth()
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [inviteCode, setInviteCode] = useState('')
+  const [authConfig, setAuthConfig] = useState<AuthConfig | null>(null)
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    api.get<AuthConfig>('/api/auth/config')
+      .then(setAuthConfig)
+      .catch(() => null)
+  }, [])
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault()
@@ -17,7 +32,7 @@ export function Login() {
     setBusy(true)
     try {
       if (mode === 'login') await login(email, password)
-      else await register(email, password)
+      else await register(email, password, inviteCode.trim() || undefined)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo completar la acción')
     } finally {
@@ -79,23 +94,48 @@ export function Login() {
               </div>
             </Field>
 
+            {mode === 'register' && authConfig?.invite_required && (
+              <Field label="Código de invitación">
+                <Input
+                  type="text"
+                  required
+                  placeholder="Ingresá el código de invitación"
+                  value={inviteCode}
+                  onChange={(e) => setInviteCode(e.target.value)}
+                />
+              </Field>
+            )}
+
+            {mode === 'register' && authConfig && !authConfig.can_register && (
+              <p className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-xs text-ink">
+                El registro está deshabilitado en esta instancia (modo: {authConfig.registration_mode}).
+              </p>
+            )}
+
             {error && (
               <p className="rounded-lg border border-bad/40 bg-bad/10 px-3 py-2 text-sm text-bad">{error}</p>
             )}
 
-            <Button type="submit" loading={busy} className="w-full">
+            <Button
+              type="submit"
+              loading={busy}
+              disabled={mode === 'register' && Boolean(authConfig && !authConfig.can_register)}
+              className="w-full"
+            >
               {mode === 'login' ? 'Iniciar sesión' : 'Crear cuenta'}
             </Button>
           </form>
 
-          <div className="mt-5 text-center text-sm">
-            <button
-              onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(null) }}
-              className="text-muted transition-colors hover:text-ink"
-            >
-              {mode === 'login' ? '¿No tenés cuenta? Creala' : '¿Ya tenés cuenta? Inicia sesión'}
-            </button>
-          </div>
+          {(mode === 'register' || !authConfig || authConfig.can_register) && (
+            <div className="mt-5 text-center text-sm">
+              <button
+                onClick={() => { setMode(mode === 'login' ? 'register' : 'login'); setError(null) }}
+                className="text-muted transition-colors hover:text-ink"
+              >
+                {mode === 'login' ? '¿No tenés cuenta? Creala' : '¿Ya tenés cuenta? Inicia sesión'}
+              </button>
+            </div>
+          )}
         </div>
 
         <p className="mt-6 px-1 text-center text-xs leading-relaxed text-muted">

@@ -67,14 +67,142 @@ function chatCapable(model) {
   return null
 }
 
-function extractModels(json) {
+function parsePositiveInt(val) {
+  if (val === null || val === undefined || val === '') return null
+  const n = Number(val)
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : null
+}
+
+function parseBool(val) {
+  if (typeof val === 'boolean') return val
+  if (val === 1 || val === 0) return val === 1
+  return null
+}
+
+function normalizeModalities(raw) {
+  if (!Array.isArray(raw)) return null
+  const cleaned = [...new Set(raw.map((item) => String(item ?? '').trim().toLowerCase()).filter(Boolean))]
+  return cleaned.length ? cleaned : null
+}
+
+function extractModalities(model) {
+  let input = normalizeModalities(model?.architecture?.input_modalities ?? model?.modalities?.input ?? model?.input_modalities)
+  let output = normalizeModalities(model?.architecture?.output_modalities ?? model?.modalities?.output ?? model?.output_modalities)
+  if ((!input || !output) && typeof model?.architecture?.modality === 'string' && model.architecture.modality.includes('->')) {
+    const [rawIn, rawOut] = model.architecture.modality.split('->')
+    if (!input && rawIn) input = normalizeModalities(rawIn.split('+'))
+    if (!output && rawOut) output = normalizeModalities(rawOut.split('+'))
+  }
+  return { input, output }
+}
+
+function extractContextLength(model) {
+  if (typeof model !== 'object' || model === null) return null
+  const candidates = [
+    model.context_length,
+    model.context_window,
+    model.max_model_len,
+    model.max_context_length,
+    model.input_token_limit,
+    model.top_provider?.context_length,
+  ]
+  for (const c of candidates) {
+    const n = parsePositiveInt(c)
+    if (n !== null) return n
+  }
+  return null
+}
+
+function extractSupportedParams(model) {
+  if (!Array.isArray(model?.supported_parameters)) return null
+  return new Set(model.supported_parameters.map((p) => String(p ?? '').trim().toLowerCase()).filter(Boolean))
+}
+
+function extractSupportsTools(model, params) {
+  const explicit = parseBool(
+    model?.supports_tools ?? model?.supports_tool_use ?? model?.capabilities?.tools ?? model?.capabilities?.function_calling,
+  )
+  if (explicit !== null) return explicit
+  if (params) return params.has('tools') || params.has('tool_choice')
+  return null
+}
+
+function extractSupportsReasoning(model, params) {
+  const explicit = parseBool(model?.supports_reasoning ?? model?.capabilities?.reasoning)
+  if (explicit !== null) return explicit
+  if (params) return params.has('reasoning') || params.has('include_reasoning') || params.has('thinking')
+  return null
+}
+
+function extractSupportsJson(model, params) {
+  const explicit = parseBool(
+    model?.supports_json ?? model?.supports_structured_output ?? model?.capabilities?.json ?? model?.capabilities?.structured_outputs,
+  )
+  if (explicit !== null) return explicit
+  if (params) return params.has('response_format') || params.has('structured_outputs') || params.has('json_mode')
+  return null
+}
+
+function extractSupportsVision(model, inputModalities) {
+  const explicit = parseBool(model?.supports_vision ?? model?.capabilities?.vision)
+  if (explicit !== null) return explicit
+  if (inputModalities) {
+    return inputModalities.some((m) => /image|vision|multimodal/i.test(m))
+  }
+  return null
+}
+
+function extractPricingJson(model) {
+  if (!model || typeof model.pricing !== 'object' || model.pricing === null) return null
+  const keys = Object.keys(model.pricing)
+  if (!keys.length) return null
+  try {
+    return JSON.stringify(model.pricing)
+  } catch {
+    return null
+  }
+}
+
+export function extractModels(json) {
   const list = json?.data ?? json?.models ?? json?.results ?? []
   if (!Array.isArray(list)) return []
   return list
     .map((m) => {
       const id = typeof m === 'string' ? m : (m?.id ?? m?.name ?? m?.slug)
       if (typeof id !== 'string' || !id.length) return null
-      return { id, free: freeTier(m), chat: chatCapable(m) }
+      if (typeof m !== 'object' || m === null) {
+        return {
+          id,
+          label: id,
+          free: /:free$|^free-/i.test(id) ? true : null,
+          chat: null,
+          context_length: null,
+          supports_tools: null,
+          supports_reasoning: null,
+          supports_vision: null,
+          supports_json: null,
+          input_modalities: null,
+          output_modalities: null,
+          pricing_json: null,
+        }
+      }
+      const params = extractSupportedParams(m)
+      const modalities = extractModalities(m)
+      const label = typeof m.name === 'string' && m.name.trim() ? m.name.trim() : id
+      return {
+        id,
+        label,
+        free: freeTier(m),
+        chat: chatCapable(m),
+        context_length: extractContextLength(m),
+        supports_tools: extractSupportsTools(m, params),
+        supports_reasoning: extractSupportsReasoning(m, params),
+        supports_vision: extractSupportsVision(m, modalities.input),
+        supports_json: extractSupportsJson(m, params),
+        input_modalities: modalities.input ? JSON.stringify(modalities.input) : null,
+        output_modalities: modalities.output ? JSON.stringify(modalities.output) : null,
+        pricing_json: extractPricingJson(m),
+      }
     })
     .filter(Boolean)
 }
@@ -92,6 +220,10 @@ async function fetchJson(url, headers = {}) {
   } finally {
     clearTimeout(timer)
   }
+}
+
+function toSqlBool(val) {
+  return val === null || val === undefined ? null : (val ? 1 : 0)
 }
 
 export async function probeProvider(providerId, userId) {
@@ -126,20 +258,65 @@ export async function probeProvider(providerId, userId) {
   const seen = new Map()
   for (const m of record.found) if (!seen.has(m.id)) seen.set(m.id, m)
   const discovered = [...seen.keys()].filter((id) => !known.has(id))
-  const write = db.prepare(`INSERT INTO models (provider_id, model_id, label, requires_signup, free_tier, supports_chat, verified_at)
-                            VALUES (?, ?, ?, ?, ?, ?, ?)
-                            ON CONFLICT (provider_id, model_id) DO UPDATE SET free_tier = excluded.free_tier,
-                              supports_chat = excluded.supports_chat, verified_at = excluded.verified_at`)
+  const write = db.prepare(`
+    INSERT INTO models (
+      provider_id, model_id, label, requires_signup, free_tier, supports_chat,
+      context_length, supports_tools, supports_reasoning, supports_vision, supports_json,
+      input_modalities, output_modalities, pricing_json, cost_tier, source, verified_at
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'discovered', ?)
+    ON CONFLICT (provider_id, model_id) DO UPDATE SET
+      label = CASE
+        WHEN models.label IS NULL OR models.label = models.model_id THEN COALESCE(excluded.label, models.label)
+        ELSE models.label
+      END,
+      free_tier = COALESCE(excluded.free_tier, models.free_tier),
+      supports_chat = COALESCE(excluded.supports_chat, models.supports_chat),
+      context_length = COALESCE(excluded.context_length, models.context_length),
+      supports_tools = COALESCE(excluded.supports_tools, models.supports_tools),
+      supports_reasoning = COALESCE(excluded.supports_reasoning, models.supports_reasoning),
+      supports_vision = COALESCE(excluded.supports_vision, models.supports_vision),
+      supports_json = COALESCE(excluded.supports_json, models.supports_json),
+      input_modalities = COALESCE(excluded.input_modalities, models.input_modalities),
+      output_modalities = COALESCE(excluded.output_modalities, models.output_modalities),
+      pricing_json = COALESCE(excluded.pricing_json, models.pricing_json),
+      cost_tier = CASE
+        WHEN models.source = 'custom' THEN models.cost_tier
+        ELSE COALESCE(excluded.cost_tier, models.cost_tier)
+      END,
+      source = CASE
+        WHEN models.source IN ('builtin', 'custom') THEN models.source
+        ELSE 'discovered'
+      END,
+      verified_at = excluded.verified_at
+  `)
+  const now = Date.now()
   for (const model of seen.values()) {
-    write.run(providerId, model.id, model.id, provider.needs_key,
-      model.free === null ? null : (model.free ? 1 : 0),
-      model.chat === null ? null : (model.chat ? 1 : 0), Date.now())
+    const costTier = model.free === true ? 'free' : model.free === false ? 'paid' : null
+    write.run(
+      providerId,
+      model.id,
+      model.label ?? model.id,
+      provider.needs_key,
+      toSqlBool(model.free),
+      toSqlBool(model.chat),
+      model.context_length,
+      toSqlBool(model.supports_tools),
+      toSqlBool(model.supports_reasoning),
+      toSqlBool(model.supports_vision),
+      toSqlBool(model.supports_json),
+      model.input_modalities,
+      model.output_modalities,
+      model.pricing_json,
+      costTier,
+      now,
+    )
   }
 
   db.prepare(`INSERT INTO probes (provider_id, ok, http_status, latency_ms, models_seen, new_models, error, checked_at)
               VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
     .run(providerId, record.ok ? 1 : 0, record.http_status, record.latency_ms, record.models_seen,
-      JSON.stringify(discovered.slice(0, 50)), record.error, Date.now())
+      JSON.stringify(discovered.slice(0, 50)), record.error, now)
 
   return { provider_id: providerId, ok: record.ok, http_status: record.http_status, latency_ms: record.latency_ms, models_seen: record.models_seen, new_models: discovered, error: record.error }
 }

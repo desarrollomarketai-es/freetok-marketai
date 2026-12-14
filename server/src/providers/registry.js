@@ -124,7 +124,7 @@ export const PROVIDERS = [
   {
     id: 'ollama', name: 'Ollama Cloud', base_url: 'https://ollama.com/v1',
     signup_url: 'https://ollama.com/settings/keys', docs_url: 'https://docs.ollama.com/api',
-    needs_key: 1, rpm: null, requests_per_day: null,
+    needs_key: 1, rpm: null, requests_per_day: null, cost_tier: 'credits',
     notes: 'Créditos mensuales de arranque, una petición concurrente.',
     models: [
       { model_id: 'deepseek-r1:70b', label: 'DeepSeek R1 70B', context_length: 131072 },
@@ -147,7 +147,7 @@ export const PROVIDERS = [
   {
     id: 'huggingface', name: 'HuggingFace Router', base_url: 'https://router.huggingface.co/v1',
     signup_url: 'https://huggingface.co/settings/tokens', docs_url: 'https://huggingface.co/docs/inference-providers',
-    needs_key: 1, rpm: null, requests_per_day: null,
+    needs_key: 1, rpm: null, requests_per_day: null, cost_tier: 'credits',
     notes: 'Meta-router sobre varios backends. /models es público (133 modelos) pero ninguno viene con is_free: todos descuentan del crédito mensual de la cuenta gratuita.',
     models: [],
   },
@@ -178,7 +178,7 @@ export const PROVIDERS = [
   {
     id: 'iteracompute', name: 'IteraCompute', base_url: 'https://api.iteracompute.com/v1',
     signup_url: 'https://iteracompute.com', docs_url: null,
-    needs_key: 1, rpm: null, requests_per_day: null,
+    needs_key: 1, rpm: null, requests_per_day: null, cost_tier: 'credits',
     notes: 'Tier free de 30 días, sin acumulo ni sobrecosto. De 28 modelos públicos uno solo trae is_free: qwen/qwen3.8-27b.',
     models: [
       { model_id: 'qwen/qwen3.8-27b', label: 'Qwen 3.8 27B (free)', context_length: null },

@@ -246,7 +246,11 @@ export function budgetStatus(userId) {
 
   const limits = db.prepare(`
     SELECT p.id, p.name, p.needs_key,
-           MAX(m.rpm) AS rpm, MAX(m.requests_per_day) AS requests_per_day, MAX(m.tokens_per_day) AS tokens_per_day
+           p.rpm AS provider_rpm, p.requests_per_day AS provider_rpd, p.tokens_per_day AS provider_tpd,
+           MAX(m.rpm) AS model_rpm, MAX(m.requests_per_day) AS model_rpd, MAX(m.tokens_per_day) AS model_tpd,
+           COALESCE(p.rpm, MAX(m.rpm)) AS rpm,
+           COALESCE(p.requests_per_day, MAX(m.requests_per_day)) AS requests_per_day,
+           COALESCE(p.tokens_per_day, MAX(m.tokens_per_day)) AS tokens_per_day
     FROM providers p LEFT JOIN models m ON m.provider_id = p.id
     WHERE p.enabled = 1 GROUP BY p.id ORDER BY p.name
   `).all()
@@ -285,11 +289,28 @@ export function budgetStatus(userId) {
       ? dimensions.reduce((a, b) => (b.remaining / b.limit < a.remaining / a.limit ? b : a))
       : null
 
+    const hasProviderLimits = Boolean(row.provider_rpm || row.provider_rpd || row.provider_tpd)
+    const hasModelLimits = Boolean(row.model_rpm || row.model_rpd || row.model_tpd)
+    const limitsSource = hasModelLimits ? 'declared' : (hasProviderLimits ? 'inherited' : 'unknown')
+    const hasFreshReported = Boolean(
+      reported &&
+      (reported.requests_remaining != null || reported.tokens_remaining != null) &&
+      (!reported.resets_at || reported.resets_at > now),
+    )
+    const quotaSource = hasFreshReported
+      ? 'measured'
+      : (dimensions.length > 0 ? 'estimated' : 'unknown')
+
     return {
       provider_id: row.id,
       name: row.name,
       needs_key: Boolean(row.needs_key),
       dimensions,
+      rpm_limit: row.rpm ?? null,
+      requests_per_day: row.requests_per_day ?? null,
+      tokens_per_day: row.tokens_per_day ?? null,
+      limits_source: limitsSource,
+      quota_source: quotaSource,
       // A provider's own header reading outranks our estimate whenever it exists.
       reported,
       parked: state && state.status !== 'active' && parkedUntil && parkedUntil > now

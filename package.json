@@ -8,10 +8,13 @@
     "web"
   ],
   "scripts": {
-    "dev": "node scripts/dev.mjs",
-    "dev:server": "npm run dev -w server",
-    "dev:web": "npm run dev -w web",
-    "start": "npm run start -w server"
+    "dev": "npm run build -w @freetok/web && node server/src/index.js",
+    "build": "npm run build -w @freetok/web",
+    "lint": "npm run lint -w @freetok/web",
+    "test": "node --test tests/*.test.mjs",
+    "dev:server": "npm run dev -w @freetok/server",
+    "dev:web": "npm run dev -w @freetok/web",
+    "start": "npm run start -w @freetok/server"
   },
   "allowScripts": {
     "esbuild@0.25.12": true
