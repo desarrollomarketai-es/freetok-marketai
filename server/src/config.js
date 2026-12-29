@@ -62,8 +62,6 @@ export const config = {
   workspacesDir: WORKSPACES_DIR,
   workspaceRoot: env('NEXORA_WORKSPACE_ROOT'),
   allowSelfWorkspace: env('NEXORA_ALLOW_SELF_WORKSPACE') === '1',
-  opencodeConfigDir: process.env.OPENCODE_CONFIG_DIR || '',
-  eccDir: process.env.ECC_DIR || '',
   webSearch: {
     provider: env('NEXORA_WEB_SEARCH_PROVIDER', 'duckduckgo').trim().toLowerCase(),
     baseUrl: env('NEXORA_WEB_SEARCH_BASE_URL').trim().replace(/[/]+$/, ''),
