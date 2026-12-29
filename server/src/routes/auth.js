@@ -177,7 +177,7 @@ authRouter.patch('/users/:id/role', requireAuth, requireRole('owner'), sensitive
     const currentRole = normalizeRole(target.role)
     const targetIsActive = target.status === null || target.status === 'active'
     if (currentRole === 'owner' && nextRole !== 'owner' && targetIsActive) {
-      const activeOwnersCount = db.prepare("SELECT COUNT(*) AS c FROM users WHERE organization_id = ? AND role = 'owner' AND (status IS NULL OR status = 'active')").get()?.c ?? 0
+      const activeOwnersCount = db.prepare("SELECT COUNT(*) AS c FROM users WHERE organization_id = ? AND role = 'owner' AND (status IS NULL OR status = 'active')").get(req.user.organization_id || 'marketai')?.c ?? 0
       if (activeOwnersCount <= 1) {
         db.exec('ROLLBACK')
         return res.status(409).json({
@@ -220,7 +220,7 @@ authRouter.patch('/users/:id/status', requireAuth, requireRole('owner'), sensiti
 
   db.exec('BEGIN IMMEDIATE')
   try {
-    const target = db.prepare('SELECT id, email, role, status, created_at FROM users WHERE id = ?').get(targetId)
+    const target = db.prepare('SELECT id, email, role, status, created_at FROM users WHERE id = ? AND organization_id = ?').get(targetId, req.user.organization_id || 'marketai')
     if (!target) {
       db.exec('ROLLBACK')
       return res.status(404).json({ error: { message: 'Usuario no encontrado', type: 'invalid_request_error' } })
@@ -230,7 +230,7 @@ authRouter.patch('/users/:id/status', requireAuth, requireRole('owner'), sensiti
     const currentStatus = target.status || 'active'
 
     if (nextStatus === 'disabled' && currentRole === 'owner' && currentStatus === 'active') {
-      const activeOwnersCount = db.prepare("SELECT COUNT(*) AS c FROM users WHERE role = 'owner' AND (status IS NULL OR status = 'active')").get()?.c ?? 0
+      const activeOwnersCount = db.prepare("SELECT COUNT(*) AS c FROM users WHERE organization_id = ? AND role = 'owner' AND (status IS NULL OR status = 'active')").get(req.user.organization_id || 'marketai')?.c ?? 0
       if (activeOwnersCount <= 1) {
         db.exec('ROLLBACK')
         return res.status(409).json({
