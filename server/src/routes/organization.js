@@ -31,7 +31,7 @@ function getStructure(organizationId, userId) {
            manager.assignment_title AS reports_to_title,
            manager.agent_id AS reports_to_agent_id
     FROM department_agent_assignments da
-    JOIN agents a ON a.id = da.agent_id AND (a.user_id IS NULL OR a.user_id = ?)
+    JOIN agents a ON a.id = da.agent_id AND a.user_id IS NULL AND a.source = 'builtin'
     LEFT JOIN department_agent_assignments manager
       ON manager.id = da.reports_to_assignment_id
      AND manager.organization_id = da.organization_id
@@ -140,7 +140,7 @@ organizationRouter.post('/initialize', mutate, (req, res) => {
     for (const assignment of assignmentIds.values()) {
       const agent = db.prepare(`
         SELECT id FROM agents
-        WHERE id = ? AND enabled = 1 AND (user_id IS NULL OR user_id = ?)
+        WHERE id = ? AND enabled = 1 AND user_id IS NULL AND source = 'builtin'
       `).get(assignment.agentId, req.user.id)
       if (!agent) throw new Error(`El agente base requerido "${assignment.agentId}" no está disponible`)
       db.prepare(`
@@ -248,10 +248,13 @@ organizationRouter.post('/assignments', mutate, (req, res) => {
   if (!validDepartment(organizationId, departmentId) || !agentId || !title) {
     return res.status(400).json({ error: { message: 'Departamento, agente y título de asignación son obligatorios', type: 'invalid_assignment' } })
   }
-  const agent = db.prepare('SELECT id FROM agents WHERE id = ? AND enabled = 1 AND (user_id IS NULL OR user_id = ?)').get(agentId, req.user.id)
+  const agent = db.prepare('SELECT id FROM agents WHERE id = ? AND enabled = 1 AND user_id IS NULL AND source = 'builtin'').get(agentId, req.user.id)
   if (!agent) return res.status(404).json({ error: { message: 'Agente no disponible para este usuario', type: 'agent_not_found' } })
   if (reportsToId && !validAssignment(organizationId, reportsToId)) {
     return res.status(400).json({ error: { message: 'El responsable indicado no pertenece a esta organización', type: 'invalid_reporting_line' } })
+  }
+  if (agentId === 'general_director_operativo' && (!isHead || reportsToId || validDepartment(organizationId, departmentId).code !== 'direccion-general')) {
+    return res.status(400).json({ error: { message: 'Dirección General debe ser responsable raíz del departamento direccion-general', type: 'director_assignment_invariant' } })
   }
   if (agentId === 'general_director_operativo' && db.prepare('SELECT 1 FROM department_agent_assignments WHERE organization_id = ? AND agent_id = ?').get(organizationId, agentId)) {
     return res.status(409).json({ error: { message: 'La organización ya tiene una Dirección General asignada', type: 'director_already_assigned' } })
