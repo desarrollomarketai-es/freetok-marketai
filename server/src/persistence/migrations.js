@@ -489,8 +489,6 @@ export const C1_MIGRATIONS = [
       `)
     },
   },
-,
-
   {
     version: '010_c1_director_memory_proposals',
     name: 'Reviewable proposals extracted from director conversations',
