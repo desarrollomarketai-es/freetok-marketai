@@ -25,6 +25,7 @@ export function Organization() {
   const [assignmentTitle, setAssignmentTitle] = useState('')
   const [reportsToId, setReportsToId] = useState('')
   const [assignmentIsHead, setAssignmentIsHead] = useState(false)
+  const [profileDrafts, setProfileDrafts] = useState<Record<string, { mission: string; instructions: string; responsibilities: string }>>({})
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -112,6 +113,32 @@ export function Organization() {
     }
   }
 
+  async function saveDirectorProfile(event: React.FormEvent, assignment: OrganizationStructure['departments'][number]['assignments'][number]) {
+    event.preventDefault()
+    const draft = profileDrafts[assignment.id] ?? {
+      mission: assignment.mission ?? '',
+      instructions: assignment.instructions ?? '',
+      responsibilities: (assignment.responsibilities ?? []).join('\\n'),
+    }
+    setSaving(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const result = await api.patch<OrganizationStructure>(`/api/organization/assignments/${assignment.id}/director-profile`, {
+        mission: draft.mission,
+        instructions: draft.instructions,
+        responsibilities: draft.responsibilities.split('\\n').map((item) => item.trim()).filter(Boolean),
+        delegation_policy: assignment.delegation_policy,
+      })
+      setStructure(result)
+      setNotice(`Perfil de dirección actualizado: ${assignment.assignment_title}.`)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo guardar el perfil del director')
+    } finally {
+      setSaving(false)
+    }
+  }
+
   if (loading) {
     return <div className="flex justify-center py-16"><Spinner className="size-6 text-muted" /></div>
   }
@@ -169,6 +196,24 @@ export function Organization() {
                         <p className="truncate text-xs font-medium text-ink">{assignment.assignment_title}</p>
                         <p className="text-[11px] text-muted">{assignment.agent_name} · {assignment.agent_id}</p>
                         {assignment.reports_to_title && <p className="text-[10px] text-muted">Reporta a: {assignment.reports_to_title}</p>}
+                        {assignment.is_department_head && assignment.mission && <p className="mt-1 text-[11px] text-muted">Misión: {assignment.mission}</p>}
+                        {assignment.is_department_head && !isViewer && (
+                          <details className="mt-2 rounded-lg border border-line bg-raised/30 p-2">
+                            <summary className="cursor-pointer text-[11px] font-medium text-accent">Configurar perfil de dirección</summary>
+                            <form onSubmit={(event) => saveDirectorProfile(event, assignment)} className="mt-3 space-y-2">
+                              <Field label="Misión del departamento">
+                                <textarea value={profileDrafts[assignment.id]?.mission ?? assignment.mission ?? ''} onChange={(event) => setProfileDrafts((current) => ({ ...current, [assignment.id]: { mission: event.target.value, instructions: current[assignment.id]?.instructions ?? assignment.instructions ?? '', responsibilities: current[assignment.id]?.responsibilities ?? (assignment.responsibilities ?? []).join('\\n') } }))} rows={2} className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink" required />
+                              </Field>
+                              <Field label="Instrucciones y autoridad del director">
+                                <textarea value={profileDrafts[assignment.id]?.instructions ?? assignment.instructions ?? ''} onChange={(event) => setProfileDrafts((current) => ({ ...current, [assignment.id]: { mission: current[assignment.id]?.mission ?? assignment.mission ?? '', instructions: event.target.value, responsibilities: current[assignment.id]?.responsibilities ?? (assignment.responsibilities ?? []).join('\\n') } }))} rows={5} className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink" required />
+                              </Field>
+                              <Field label="Responsabilidades (una por línea)">
+                                <textarea value={profileDrafts[assignment.id]?.responsibilities ?? (assignment.responsibilities ?? []).join('\\n')} onChange={(event) => setProfileDrafts((current) => ({ ...current, [assignment.id]: { mission: current[assignment.id]?.mission ?? assignment.mission ?? '', instructions: current[assignment.id]?.instructions ?? assignment.instructions ?? '', responsibilities: event.target.value } }))} rows={3} className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink" required />
+                              </Field>
+                              <div className="flex justify-end"><Button type="submit" loading={saving}>Guardar perfil</Button></div>
+                            </form>
+                          </details>
+                        )}
                       </div>
                       {assignment.is_department_head ? <Badge tone="info">Responsable</Badge> : null}
                     </div>
