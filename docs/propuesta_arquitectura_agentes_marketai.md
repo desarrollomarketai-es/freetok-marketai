@@ -18,12 +18,12 @@ Para evitar ambigüedades entre lo ya operativo y la hoja de ruta de las siguien
 | Capacidad / Componente | Estado | Situación Real en el Código (Cierre Etapa 2) |
 | :--- | :--- | :--- |
 | **Núcleo de enrutamiento, cuotas y failover (24 proveedores)** | **Implementado** | Operativo en `server/src/router/` y `/v1/chat/completions`. |
-| **12 agentes base integrados + agentes `custom`** | **Implementado** | `coordinator`, `planner`, `architect`, `coder`, `researcher`, `analyst`, `reviewer`, `tester`, `security`, `documentation`, `optimization`, `reporting`. |
+| **13 agentes base integrados + agentes `custom`** | **Implementado** | Se conservan los 12 especialistas originales y se incorpora `general_director_operativo` como instancia base de Dirección General, separada de `coordinator`. |
 | **Orquestación DAG, aprobaciones humanas y pausa/reanudación** | **Implementado** | Operativo en `server/src/agents/coordinator.js` y rutas `/api/projects`, `/api/tasks`, `/api/executions`, `/api/approvals`. |
 | **RBAC (`owner`, `operator`, `viewer`), scoping de tokens y baja de usuarios** | **Implementado** | Operativo en `server/src/lib/auth.js` y rutas protegidas (Etapa 2). |
 | **Memoria persistente (`global`, `project`, `agent`, `task`)** | **Implementado** | `MEMORY_SCOPES` admite `global`, `project`, `agent` y `task` con `organization_id` e historial inmutable `memory_history`. |
 | **Alcance de memoria `private`** | **Previsto (Etapa futura)** | **No implementado aún** en `MEMORY_SCOPES` ni en el motor de memoria. Hoy el aislamiento por usuario en scopes no globales se resuelve vía `user_id` + `organization_id`. |
-| **Departamentos de negocio MarketAI y especialistas dedicados** | **Previsto (Etapa 3+)** | **No implementado aún**. Definidos arquitectónicamente en la Sección 2 para ser añadidos sin tocar el núcleo. |
+| **Base de datos de organizaciones, departamentos y asignaciones** | **Implementación inicial** | Migración `004_c1_organizational_structure`: tablas `organizations`, `departments` y `department_agent_assignments`, con claves compuestas e integridad entre organizaciones. API de gestión, organigrama inicial y UI todavía pendientes. |
 | **Aprobaciones organizacionales compartidas entre múltiples `owner`** | **Previsto (Etapa futura)** | Hoy `approvals` filtra por `user_id`; en etapas futuras incorporará visibilidad por `organization_id`. |
 | **Controles UI de administración de estado de usuarios y scope de tokens** | **Previsto (Etapa futura)** | Los endpoints API ya están implementados; su interfaz web se incorporará en etapas posteriores. |
 
@@ -31,42 +31,36 @@ Para evitar ambigüedades entre lo ya operativo y la hoja de ruta de las siguien
 
 ## 2. Organización Departamental Escalable de MarketAI
 
-La estructura organizacional de MarketAI se ordena ejecutivamente en **cinco grandes áreas**, diseñadas de forma modular para que **Desarrollo, Producto, Marketing, Ventas, Investigación, Atención al Cliente, Administración, Finanzas y Operaciones** puedan crecer e incorporarse como unidades independientes sin modificar ni reconstruir el núcleo de NEXORA:
+La estructura organizacional de cada empresa se configura de forma independiente. La Dirección General Operativa conduce a los departamentos; **Investigación e Innovación es un área autónoma que reporta directamente a Dirección General**. El agente `coordinator` no ocupa un puesto jerárquico: es el motor técnico transversal que ejecuta la planificación DAG, delegación técnica y consolidación.
 
 ```
-                                  ┌────────────────────────────────────┐
-                                  │     COORDINATOR (Orquestador)      │
-                                  │ Planificación DAG, delegación y    │
-                                  │ consolidación ejecutiva            │
-                                  └─────────────────┬──────────────────┘
-                                                    │
-      ┌────────────────────┬────────────────────┬───┴────────────────┬────────────────────┐
-      │                    │                    │                    │                    │
-      ▼                    ▼                    ▼                    ▼                    ▼
-┌──────────────┐   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐   ┌──────────────┐
-│ 1. DIRECCIÓN │   │ 2. PRODUCTO, │   │ 3. MARKETING │   │ 4. ATENCIÓN  │   │ 5. ADMIN.,   │
-│ Y ESTRATEGIA │   │ DESARROLLO E │   │ Y VENTAS     │   │ AL CLIENTE   │   │ FINANZAS Y   │
-│              │   │ INVESTIGACIÓN│   │              │   │              │   │ OPERACIONES  │
-├──────────────┤   ├──────────────┤   ├──────────────┤   ├──────────────┤   ├──────────────┤
-│ • Estrategia │   │ • Producto   │   │ • Marketing  │   │ • Soporte T. │   │ • Admin.     │
-│ • Gobernanza │   │ • Desarrollo │   │ • Growth     │   │ • Éxito Cl.  │   │ • Finanzas   │
-│ • Auditoría  │   │ • QA / Sec.  │   │ • Ventas     │   │ • Incidencias│   │ • Operaciones│
-│ • Reporting  │   │ • Investig.  │   │ • RevOps     │   │ • Voz Cliente│   │ • Compliance │
-└──────────────┘   └──────────────┘   └──────────────┘   └──────────────┘   └──────────────┘
+                         DIRECCIÓN GENERAL OPERATIVA
+                                      │
+       ┌──────────────┬───────────────┼───────────────┬──────────────┐
+       │              │               │               │              │
+       ▼              ▼               ▼               ▼              ▼
+  TECNOLOGÍA      COMERCIAL       MARKETING       ATENCIÓN       ADMIN. Y
+  Y PRODUCTO      Y VENTAS        Y ADFLOW        AL CLIENTE     FINANZAS
+       │
+       │                         INVESTIGACIÓN E INNOVACIÓN
+       │                                   ▲
+       └───────────────────────────────────┘
+                      (reporte directo a Dirección General)
+
+          COORDINATOR = motor técnico transversal de ejecución DAG
 ```
 
 ### Detalle de Áreas, Funciones y Crecimiento Independiente
 
 1. **Dirección y Estrategia (Gobernanza):**
    - **Funciones:** Planificación estratégica, alineación de OKRs, auditoría de calidad y cumplimiento, y consolidación ejecutiva.
-   - **Base actual reutilizable:** `coordinator`, `planner`, `reporting`, `reviewer`.
-   - **Pendiente de implementación:** Dirección General Operativa y Auditoría Organizacional con acceso de lectura sobre memoria `global`, `project` y `agent` (escritura `global` siempre sujeta a rol/aprobación `owner`).
+   - **Base actual reutilizable:** `general_director_operativo`, `planner`, `reporting`, `reviewer`.
+   - **Implementado:** agente base `general_director_operativo`, independiente de `coordinator`, con responsabilidades ejecutivas, delegación, supervisión y escalamiento. Su asignación concreta por organización y las reglas de memoria organizacional se completarán junto con la API de organigrama.
 
-2. **Producto, Desarrollo e Investigación (Capacidad técnica y conocimiento):**
+2. **Tecnología y Producto (Capacidad técnica):**
    - **Producto:** Definición de roadmap, especificaciones funcionales, priorización de backlog y métricas de adopción.
    - **Desarrollo (Tecnología):** Arquitectura de sistemas, implementación full-stack, refactorización, QA/regresión y seguridad aplicativa.
-   - **Investigación (I+D y Mercado):** Investigación técnica, benchmarking de herramientas/modelos, análisis de competencia, síntesis de fuentes y validación de hipótesis.
-   - **Base actual reutilizable:** `architect`, `coder`, `tester`, `security`, `researcher`, `analyst`, `documentation`.
+   - **Base actual reutilizable:** `architect`, `coder`, `tester`, `security`, `documentation`.
    - **Independencia:** Producto, Desarrollo e Investigación operan con definiciones de agente, `allowed_tools`, `route_profile` (`coding`, `reasoning`, `research`) y `memory_scope` propios, pudiendo desdoblarse en departamentos autónomos sin alterar la base del sistema.
 
 3. **Marketing y Ventas (Crecimiento y Conversión):**
@@ -149,4 +143,4 @@ Las herramientas actuales se agrupan por nivel de riesgo:
 
 ## 6. Declaración de Alcance de la Etapa 2
 
-*Este documento define la arquitectura objetivo y su correspondencia exacta con la base técnica actual al cierre de la Etapa 2. La implementación de la jerarquía formal (Dirección General Operativa, direcciones departamentales y equipos de Marketing, Ventas, Investigación, Atención al Cliente, Producto, Administración/Finanzas) y del futuro scope `private` NO ha comenzado ni ha sido alterada en el código, quedando reservada para etapas posteriores previa aprobación.*
+*Estado actualizado: el agente base `general_director_operativo` y el esquema persistente inicial de organizaciones, departamentos y asignaciones ya están incorporados en la rama de trabajo. La API, validaciones de negocio, organigrama inicial por organización, integración con el coordinador y UI administrativa continúan en desarrollo. El scope `private` sigue siendo una capacidad futura independiente.*
