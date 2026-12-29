@@ -2,7 +2,7 @@
 // Cuánto llevaría gastado el agente hoy, por proveedor, y qué quedó disponible.
 import { DatabaseSync } from 'node:sqlite'
 
-const db = new DatabaseSync(new URL('../data/freetok.db', import.meta.url).pathname, { readOnly: true })
+const dataDir = process.env.NEXORA_DATA || process.env.FREETOK_DATA || new URL('../data/', import.meta.url).pathname\nconst nexoraDb = `${dataDir.replace(/\\/$/, '')}/nexora.db`\nconst legacyDb = `${dataDir.replace(/\\/$/, '')}/freetok.db`\nconst { existsSync } = await import('node:fs')\nconst db = new DatabaseSync(process.env.NEXORA_DB_FILE || (existsSync(nexoraDb) ? nexoraDb : legacyDb), { readOnly: true })
 const DIA_MS = 86_400_000
 const desde = Date.now() - DIA_MS
 
