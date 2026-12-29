@@ -122,7 +122,7 @@ function inspectArgsForSensitiveAccess(workspaceRoot, tokens) {
     const lower = tok.toLowerCase()
     if (
       lower.includes('.vault.key')
-      || lower.includes('nexora.db') || lower.includes('freetok.db')
+      || lower.includes('nexora.db')
       || lower === '.env'
       || lower.startsWith('.env.')
       || lower.includes('/.env')
