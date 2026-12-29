@@ -457,6 +457,41 @@ export const C1_MIGRATIONS = [
     },
   },
 
+  {
+    version: '009_c1_department_director_memory',
+    name: 'Assignment-scoped director memory with explicit DGO sharing',
+    up(adapter) {
+      adapter.exec(`
+        CREATE TABLE IF NOT EXISTS department_director_memories (
+          id TEXT PRIMARY KEY,
+          organization_id TEXT NOT NULL,
+          department_id TEXT NOT NULL,
+          director_assignment_id TEXT NOT NULL,
+          category TEXT NOT NULL CHECK (category IN ('decision','strategy','project','lesson','context','pending')),
+          visibility TEXT NOT NULL DEFAULT 'private' CHECK (visibility IN ('private','shared_dgo')),
+          title TEXT NOT NULL,
+          content TEXT NOT NULL,
+          source_ref TEXT,
+          confidence REAL NOT NULL DEFAULT 0.9 CHECK (confidence >= 0 AND confidence <= 1),
+          status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','archived')),
+          created_by_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          approved_by_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL,
+          archived_at INTEGER,
+          FOREIGN KEY (organization_id, department_id)
+            REFERENCES departments(organization_id, id) ON DELETE RESTRICT,
+          FOREIGN KEY (organization_id, director_assignment_id)
+            REFERENCES department_agent_assignments(organization_id, id) ON DELETE RESTRICT
+        );
+        CREATE INDEX IF NOT EXISTS idx_director_memory_instance
+          ON department_director_memories(organization_id, department_id, director_assignment_id, status, updated_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_director_memory_dgo
+          ON department_director_memories(organization_id, visibility, status, updated_at DESC);
+      `)
+    },
+  },
+
 ]
 
 export function runMigrations(adapter, migrations = C1_MIGRATIONS) {
