@@ -96,14 +96,25 @@ test('M0 DDL includes provider quota state used by the runtime', () => {
   const quotaRuntimePath = path.resolve(process.cwd(), 'server/src/lib/quota.js')
   const quotaRuntime = fs.readFileSync(quotaRuntimePath, 'utf8')
 
-  assert.match(quotaRuntime, /CREATE TABLE IF NOT EXISTS quota_state/)
+  assert.match(quotaRuntime, /CREATE TABLE quota_state/)
   const quotaTable = ddl.match(/CREATE TABLE IF NOT EXISTS quota_state \(([\s\S]*?)\) ENGINE=InnoDB/)
   assert.ok(quotaTable, 'M0 DDL must define quota_state')
+  assert.match(quotaTable[1], /PRIMARY KEY \(scope_id, provider_id\)/)
   assert.match(quotaTable[1], /FOREIGN KEY \(provider_id\)/)
   assert.match(quotaTable[1], /REFERENCES providers\(id\) ON DELETE CASCADE/)
-  for (const column of ['provider_id', 'requests_remaining', 'requests_total', 'tokens_remaining', 'tokens_total', 'resets_at', 'source', 'detail', 'observed_at']) {
+  for (const column of ['scope_id', 'provider_id', 'requests_remaining', 'requests_total', 'tokens_remaining', 'tokens_total', 'resets_at', 'source', 'detail', 'observed_at']) {
     assert.ok(new RegExp('\\b' + column + '\\b').test(quotaTable[1]), `quota_state must define ${column}`)
   }
+  const providerStateTable = ddl.match(/CREATE TABLE IF NOT EXISTS provider_state \(([\s\S]*?)\) ENGINE=InnoDB/)
+  assert.ok(providerStateTable, 'M0 DDL must define provider_state')
+  assert.match(providerStateTable[1], /PRIMARY KEY \(scope_id, provider_id\)/)
+  for (const column of ['scope_id', 'provider_id', 'status', 'parked_until', 'reason', 'strikes', 'parked_at', 'updated_at']) {
+    assert.ok(new RegExp('\\b' + column + '\\b').test(providerStateTable[1]), `provider_state must define ${column}`)
+  }
+  const etlPath = path.resolve(process.cwd(), 'scripts/etl_sqlite_to_mariadb.mjs')
+  const etl = fs.readFileSync(etlPath, 'utf8')
+  assert.match(etl, /'provider_state'/)
+  assert.match(etl, /'quota_state'/)
 })
 
 
