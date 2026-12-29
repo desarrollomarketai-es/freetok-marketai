@@ -30,9 +30,13 @@ mkdirSync(WORKSPACES_DIR, { recursive: true })
 // when it is the only database present. Never copy over or overwrite it here.
 const nexoraDbFile = env('NEXORA_DB_FILE', null, join(DATA_DIR, 'nexora.db'))
 const legacyDbFile = join(DATA_DIR, 'freetok.db')
-export const DB_FILE = existsSync(nexoraDbFile)
+export const DB_FILE = process.env.NEXORA_DB_FILE
   ? nexoraDbFile
-  : (existsSync(legacyDbFile) ? legacyDbFile : nexoraDbFile)
+  : existsSync(nexoraDbFile)
+    ? nexoraDbFile
+    : existsSync(legacyDbFile) || (!process.env.NEXORA_DATA && Boolean(process.env.FREETOK_DATA))
+      ? legacyDbFile
+      : nexoraDbFile
 
 function loadMasterKey() {
   const fromEnv = env('NEXORA_MASTER_KEY', 'FREETOK_MASTER_KEY')
