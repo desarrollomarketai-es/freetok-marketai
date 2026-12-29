@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { relative, resolve, sep } from 'node:path'
+import { existsSync, realpathSync } from 'node:fs'
+import { dirname, relative, resolve, sep } from 'node:path'
 import { Router } from 'express'
 import { db } from '../lib/db.js'
 import { WORKSPACES_DIR } from '../config.js'
@@ -32,20 +33,33 @@ tasksRouter.use(requireAuth, requireMutateRole)
 export const executionsRouter = Router()
 executionsRouter.use(requireAuth, requireMutateRole)
 
+function canonicalWorkspacePath(workspacePath) {
+  const candidate = resolve(workspacePath)
+  let existing = candidate
+  while (!existsSync(existing)) {
+    const parent = dirname(existing)
+    if (parent === existing) break
+    existing = parent
+  }
+  const realExisting = existsSync(existing) ? realpathSync(existing) : existing
+  return resolve(realExisting, relative(existing, candidate))
+}
+
+function isSameOrInside(parent, candidate) {
+  const rel = relative(parent, candidate)
+  return rel === '' || (rel !== '..' && !rel.startsWith('..' + sep) && !rel.startsWith(sep))
+}
+
 function workspacePathsOverlap(left, right) {
-  const a = resolve(left)
-  const b = resolve(right)
-  const aToB = relative(a, b)
-  const bToA = relative(b, a)
-  return a === b || (!aToB.startsWith('..' + sep) && aToB !== '..' && !relative(a, b).startsWith(sep)) ||
-    (!bToA.startsWith('..' + sep) && bToA !== '..' && !relative(b, a).startsWith(sep))
+  const a = canonicalWorkspacePath(left)
+  const b = canonicalWorkspacePath(right)
+  return isSameOrInside(a, b) || isSameOrInside(b, a)
 }
 
 function validateProjectWorkspaceIsolation(workspacePath, userId, projectId = null) {
-  const candidate = resolve(workspacePath)
-  const sharedRoot = resolve(WORKSPACES_DIR)
-  const workspaceToSharedRoot = relative(candidate, sharedRoot)
-  const candidateContainsSharedRoot = workspaceToSharedRoot === '' || (!workspaceToSharedRoot.startsWith('..' + sep) && workspaceToSharedRoot !== '..')
+  const candidate = canonicalWorkspacePath(workspacePath)
+  const sharedRoot = canonicalWorkspacePath(WORKSPACES_DIR)
+  const candidateContainsSharedRoot = isSameOrInside(candidate, sharedRoot)
   if (candidateContainsSharedRoot) {
     throw Object.assign(new Error('El workspace personalizado no puede ser la raíz compartida de proyectos.'), {
       code: 'workspace_project_isolation_required', status: 409,
