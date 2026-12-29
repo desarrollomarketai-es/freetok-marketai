@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -42,6 +42,20 @@ test('organizational migration creates scoped departments and agent assignments 
       const projectColumns = new Set(db.prepare('PRAGMA table_info(projects)').all().map((column) => column.name))
       assert.ok(projectColumns.has('organization_id'), 'Projects must carry their organization scope')
       const directorProjects = new Set(db.prepare('PRAGMA table_info(department_director_projects)').all().map((column) => column.name))
+      const departmentReports = new Set(db.prepare('PRAGMA table_info(department_reports)').all().map((column) => column.name))
+      for (const column of ['organization_id', 'department_id', 'director_assignment_id', 'source_project_id', 'source_execution_id', 'category', 'priority', 'status', 'published_at']) {
+        assert.ok(departmentReports.has(column), 'Missing department report column: ' + column)
+      }
+      const reportAssignmentForeignKey = db.prepare('PRAGMA foreign_key_list(department_reports)').all()
+        .filter((foreignKey) => foreignKey.table === 'department_agent_assignments')
+      assert.deepEqual(reportAssignmentForeignKey.map((foreignKey) => foreignKey.from).sort(), ['department_id', 'director_assignment_id', 'organization_id'])
+      const installer = readFileSync(join(process.cwd(), 'scripts/install_nexora_m0.sql'), 'utf8')
+      const etl = readFileSync(join(process.cwd(), 'scripts/etl_sqlite_to_mariadb.mjs'), 'utf8')
+      assert.match(installer, /CREATE TABLE IF NOT EXISTS department_reports/)
+      assert.match(installer, /UNIQUE KEY uq_department_assignment_scope \(organization_id, department_id, id\)/)
+      assert.match(installer, /FOREIGN KEY \(organization_id, department_id, director_assignment_id\)/)
+      assert.match(etl, /'department_reports'/)
+
       for (const column of ['organization_id', 'department_id', 'director_assignment_id', 'project_id', 'created_by_user_id']) {
         assert.ok(directorProjects.has(column), 'Missing department project ownership column: ' + column)
       }
