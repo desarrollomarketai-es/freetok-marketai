@@ -58,6 +58,17 @@ test('organizational migration creates scoped departments and agent assignments 
       assert.ok(installer.includes('FOREIGN KEY (organization_id, department_id, director_assignment_id)'))
       assert.match(etl, /'department_reports'/)
 
+      const collaborationRequests = new Set(db.prepare('PRAGMA table_info(department_collaboration_requests)').all().map((column) => column.name))
+      for (const column of ['organization_id', 'source_department_id', 'source_director_assignment_id', 'target_department_id', 'status', 'created_by_user_id', 'reviewed_by_user_id']) {
+        assert.ok(collaborationRequests.has(column), 'Missing collaboration request column: ' + column)
+      }
+      const collaborationForeignKeys = db.prepare('PRAGMA foreign_key_list(department_collaboration_requests)').all()
+      const sourceDirectorForeignKeys = collaborationForeignKeys.filter((foreignKey) => foreignKey.table === 'department_agent_assignments')
+      assert.deepEqual(sourceDirectorForeignKeys.map((foreignKey) => foreignKey.from).sort(), ['source_department_id', 'source_director_assignment_id', 'organization_id'])
+      assert.match(installer, /CREATE TABLE IF NOT EXISTS department_collaboration_requests/)
+      assert.ok(installer.includes('FOREIGN KEY (organization_id, source_department_id, source_director_assignment_id)'))
+      assert.match(etl, /'department_collaboration_requests'/)
+
       for (const column of ['organization_id', 'department_id', 'director_assignment_id', 'project_id', 'created_by_user_id']) {
         assert.ok(directorProjects.has(column), 'Missing department project ownership column: ' + column)
       }
