@@ -512,6 +512,20 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal((await runWithDisabledAgent.json()).error.type, 'collaboration_task_assignment_invalid')
     approvalDb.prepare('UPDATE agents SET enabled = 1 WHERE id = ?').run(technologySpecialist.agent_id)
 
+    // A director change after all approvals must invalidate the execution gate,
+    // even when the changed department has no currently mapped task.
+    const technologyDirectorAssignment = approvalDb.prepare(
+      'SELECT id FROM department_agent_assignments WHERE organization_id = ? AND department_id = ? AND enabled = 1 AND is_department_head = 1',
+    ).get(organizationId, technologyDept.id)
+    assert.ok(technologyDirectorAssignment)
+    approvalDb.prepare('UPDATE department_agent_assignments SET enabled = 0 WHERE id = ?').run(technologyDirectorAssignment.id)
+    const runAfterDirectorChange = await fetch(`${baseUrl}/api/executive/collaboration-projects/${jointProject.id}/run`, {
+      method: 'POST', headers,
+    })
+    assert.equal(runAfterDirectorChange.status, 409)
+    assert.equal((await runAfterDirectorChange.json()).error.type, 'collaboration_director_assignment_invalid')
+    approvalDb.prepare('UPDATE department_agent_assignments SET enabled = 1 WHERE id = ?').run(technologyDirectorAssignment.id)
+
     const genericJointTaskMutation = await fetch(`${baseUrl}/api/tasks/${jointTask.id}`, {
       method: 'PATCH', headers, body: JSON.stringify({ title: 'Intento de bypass' }),
     })
