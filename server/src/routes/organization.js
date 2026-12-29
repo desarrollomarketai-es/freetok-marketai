@@ -84,7 +84,14 @@ function validReportingManager(organizationId, departmentId, reportsToId, isHead
   if (!manager || !manager.enabled || manager.department_status !== 'active') return false
   if (isHead) return manager.agent_id === 'general_director_operativo' &&
     manager.is_department_head === 1 && manager.department_id !== departmentId
-  return manager.department_id === departmentId
+  if (manager.department_id === departmentId) return true
+  if (manager.agent_id !== 'general_director_operativo' || manager.is_department_head !== 1) return false
+  const localHead = db.prepare(`
+    SELECT 1 FROM department_agent_assignments
+    WHERE organization_id = ? AND department_id = ? AND is_department_head = 1 AND enabled = 1
+    LIMIT 1
+  `).get(organizationId, departmentId)
+  return !localHead
 }
 
 function createsReportingCycle(organizationId, assignmentId, reportsToId) {
