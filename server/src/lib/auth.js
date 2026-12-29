@@ -186,5 +186,6 @@ export function sessionCookie(token, expires_at, secure = false) {
 }
 
 export function clearCookie(secure = false) {
-  const attributes = `; HttpOnly; ${secure ? 'SameSite=None; Secure; ' : 'SameSite=Lax; '}Path=/; Max-Age=0`\n  return [`${SESSION_COOKIE}=${attributes}`, `ftk_session=${attributes}`]
+  const attributes = `; HttpOnly; ${secure ? 'SameSite=None; Secure; ' : 'SameSite=Lax; '}Path=/; Max-Age=0`
+  return [`${SESSION_COOKIE}=${attributes}`, `ftk_session=${attributes}`]
 }
