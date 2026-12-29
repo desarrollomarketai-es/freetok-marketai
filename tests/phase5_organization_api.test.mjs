@@ -205,6 +205,8 @@ test('organization API initializes and protects the executive reporting hierarch
     const researchOffice = await researchOfficeResponse.json()
     assert.equal(researchOffice.director.agent_id, 'researcher')
     assert.equal(researchOffice.director.assignment_id, researchLead.id)
+    assert.equal(Object.hasOwn(researchOffice.director, 'instructions'), false)
+    assert.equal(Object.hasOwn(researchOffice.director, 'delegation_policy'), false)
     assert.equal(researchOffice.team.some((member) => member.agent_id === 'architect'), true)
     assert.equal(researchOffice.team.some((member) => member.agent_id === 'coordinator'), false)
     assert.equal(researchOffice.conversation_id, null)
