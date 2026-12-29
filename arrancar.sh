@@ -19,7 +19,7 @@ esperar() { # esperar <url> <segundos> <desc>
   echo "  ✗ $3 no respondió en $2 s (mira $LOGS)"; return 1
 }
 
-echo "· FreeTok API"
+echo "· NEXORA API"
 if en_uso "$PUERTO_API"; then
   echo "  ya corre en http://localhost:$PUERTO_API"
 else
@@ -69,5 +69,5 @@ fi
 
 echo
 echo "Para programar: abrí la URL de dsh y escribí el pedido."
-echo "El tablero de FreeTok (proveedores, crédito restante, pedidos) está en http://localhost:$PUERTO_API"
+echo "El tablero de NEXORA (proveedores, crédito restante, pedidos) está en http://localhost:$PUERTO_API"
 echo "Para apagar todo: ./parar.sh"
