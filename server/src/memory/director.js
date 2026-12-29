@@ -313,6 +313,13 @@ export function respondToDepartmentCollaborationRequest({
     JOIN department_agent_assignments head ON head.id = ?
       AND head.organization_id = r.organization_id AND head.department_id = target.id
       AND head.enabled = 1 AND head.is_department_head = 1
+    JOIN departments source ON source.id = r.source_department_id
+      AND source.organization_id = r.organization_id AND source.status = 'active'
+    JOIN department_agent_assignments source_head
+      ON source_head.id = r.source_director_assignment_id
+      AND source_head.organization_id = r.organization_id
+      AND source_head.department_id = source.id
+      AND source_head.enabled = 1 AND source_head.is_department_head = 1
     WHERE r.id = ? AND r.organization_id = ? AND r.target_department_id = ?
       AND r.status = 'approved'
       AND NOT EXISTS (
