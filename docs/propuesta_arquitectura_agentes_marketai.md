@@ -167,6 +167,7 @@ Las herramientas actuales se agrupan por nivel de riesgo:
 - Si el director cambia, el departamento se deshabilita o un especialista deja de pertenecer al equipo, la transición se rechaza con conflicto y se informa el alcance inválido.
 - Los endpoints generales de proyectos, tareas, ejecuciones y recuperación ejecutiva siguen bloqueando modificaciones sobre proyectos departamentales. Solo las rutas de la oficina pueden aprobar y ejecutar estos proyectos.
 - La oficina consulta el estado de la última ejecución y actualiza automáticamente mientras haya una ejecución activa.
+- El panel de seguimiento muestra progreso de pasos, tareas, errores, resumen final, actividad por agente y entregables asociados. La API evita exponer campos de razonamiento interno y limita el tamaño de los textos devueltos.
 
 ### 6.3 Próxima etapa
 
