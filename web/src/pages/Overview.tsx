@@ -58,6 +58,9 @@ export function Overview() {
   const [projects, setProjects] = useState<Project[]>([])
   const [agents, setAgents] = useState<Agent[]>([])
   const [organization, setOrganization] = useState<OrganizationStructure | null>(null)
+  const [projectsLoaded, setProjectsLoaded] = useState(false)
+  const [agentsLoaded, setAgentsLoaded] = useState(false)
+  const [organizationLoaded, setOrganizationLoaded] = useState(false)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [probing, setProbing] = useState(false)
@@ -87,9 +90,9 @@ export function Overview() {
         api.get<{ agents: Agent[] }>('/api/agents'),
         api.get<OrganizationStructure>('/api/organization/structure'),
       ])
-      if (optional[0].status === 'fulfilled') setProjects(optional[0].value.projects)
-      if (optional[1].status === 'fulfilled') setAgents(optional[1].value.agents)
-      if (optional[2].status === 'fulfilled') setOrganization(optional[2].value)
+      if (optional[0].status === 'fulfilled') { setProjects(optional[0].value.projects); setProjectsLoaded(true) }
+      if (optional[1].status === 'fulfilled') { setAgents(optional[1].value.agents); setAgentsLoaded(true) }
+      if (optional[2].status === 'fulfilled') { setOrganization(optional[2].value); setOrganizationLoaded(true) }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudieron cargar los datos del centro operativo')
     } finally {
@@ -170,8 +173,8 @@ export function Overview() {
         <SectionHeading eyebrow="Indicadores en tiempo real" title="Panorama ejecutivo" />
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
           <Stat label="Departamentos" value={organization ? departmentCount : '—'} hint={organization ? `${assignmentCount} asignaciones` : 'No disponible'} />
-          <Stat label="Agentes activos" value={agents.length ? activeAgents.length : agents.length === 0 ? '0' : '—'} hint={agents.length ? `de ${agents.length} configurados` : 'Agentes habilitados'} />
-          <Stat label="Proyectos activos" value={projects.length ? activeProjects.length : '0'} hint={`${projects.length} en total`} />
+          <Stat label="Agentes activos" value={agentsLoaded ? activeAgents.length : '—'} hint={agentsLoaded ? `de ${agents.length} configurados` : 'No disponible'} />
+          <Stat label="Proyectos activos" value={projectsLoaded ? activeProjects.length : '—'} hint={projectsLoaded ? `${projects.length} en total` : 'No disponible'} />
           <Stat label="Modelos enrutables" value={routable ?? '—'} hint="disponibles para el router" />
           <Stat label="Solicitudes" value={usage?.requests ?? '—'} hint="últimos 30 días" />
           <Stat label="Tasa de éxito" value={pct(usage?.ok_rate)} hint={usage ? `${usage.avg_latency_ms} ms latencia media` : 'Sin mediciones'} />
@@ -181,7 +184,7 @@ export function Overview() {
       <section className="grid gap-5 xl:grid-cols-[1.15fr_0.85fr]">
         <div>
           <SectionHeading eyebrow="Estructura institucional" title="Organización y departamentos" action={<Link to="/organization" className="text-xs font-semibold text-blue hover:underline">Ver organigrama →</Link>} />
-          {!organization ? (
+          {!organizationLoaded ? (
             <Card><p className="text-sm text-muted">No se pudo obtener la estructura organizativa.</p></Card>
           ) : organization.departments.length === 0 ? (
             <Card><EmptyState title="La organización todavía no está inicializada" body="Cuando se configure el organigrama, sus departamentos y responsables aparecerán en este espacio." action={<Link to="/organization" className="text-sm font-semibold text-blue">Configurar organización</Link>} /></Card>
@@ -211,7 +214,7 @@ export function Overview() {
         <div>
           <SectionHeading eyebrow="Fuerza de trabajo digital" title="Agentes inteligentes" action={<Link to="/agents" className="text-xs font-semibold text-blue hover:underline">Administrar →</Link>} />
           <Card className="h-[calc(100%-3.5rem)]">
-            {agents.length === 0 ? (
+            {!agentsLoaded ? (
               <p className="text-sm text-muted">No hay agentes disponibles o no se pudo cargar el listado.</p>
             ) : (
               <div className="space-y-1">
@@ -244,7 +247,7 @@ export function Overview() {
         <div>
           <SectionHeading eyebrow="Trabajo en curso" title="Proyectos recientes" action={<Link to="/projects" className="text-xs font-semibold text-blue hover:underline">Ver proyectos →</Link>} />
           <Card>
-            {projects.length === 0 ? (
+            {!projectsLoaded ? (
               <EmptyState title="Todavía no hay proyectos" body="Los proyectos creados por Dirección General y los equipos aparecerán acá." action={<Link to="/projects" className="text-sm font-semibold text-blue">Abrir proyectos</Link>} />
             ) : (
               <div className="space-y-1">
