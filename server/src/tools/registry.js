@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { db } from '../lib/db.js'
-import { getEnabledEccSummary, runOpenCodeCli } from '../integrations/opencodeEcc.js'
 import { memoryEngine, MEMORY_LIFECYCLES, MEMORY_SCOPES, normalizeAgentMemoryScope } from '../memory/engine.js'
 import { deleteFile, listFiles, patchFile, readFile, searchFiles, writeFile } from './files.js'
 import { gitBranches, gitCommit, gitDiff, gitLog, gitStage, gitStatus } from './git.js'
@@ -188,28 +187,6 @@ export const TOOL_CATALOG = [
     },
   },
   {
-    name: 'ecc_catalog',
-    category: 'ecc',
-    default_risk: 'safe',
-    description: 'Consulta agentes, comandos y skills de ECC y el estado de OpenCode configurados en NEXORA.',
-    parameters: { type: 'object', properties: {} },
-  },
-  {
-    name: 'opencode_run',
-    category: 'opencode',
-    default_risk: 'external',
-    description: 'Delegación a CLI de OpenCode si está instalado en el entorno. Siempre requiere aprobación humana.',
-    parameters: {
-      type: 'object',
-      required: ['prompt'],
-      properties: {
-        prompt: { type: 'string' },
-        agent: { type: 'string' },
-        model: { type: 'string' },
-      },
-    },
-  },
-  {
     name: 'test_runner',
     category: 'testing',
     default_risk: 'safe',
@@ -327,7 +304,7 @@ export function assessToolRisk({ toolName, args = {}, workspaceRoot, projectPoli
 
   const approvalMode = projectPolicy?.approval_mode === 'strict' ? 'strict' : 'balanced'
 
-  if (['list_files', 'read_file', 'search_files', 'git_status', 'git_diff', 'git_log', 'git_branches', 'ecc_catalog', 'memory_search'].includes(toolName)) {
+  if (['list_files', 'read_file', 'search_files', 'git_status', 'git_diff', 'git_log', 'git_branches', 'memory_search'].includes(toolName)) {
     return { category: def.category, risk_level: 'safe', requiresApproval: false, reason: 'Operación de solo lectura' }
   }
 
@@ -388,16 +365,6 @@ export function assessToolRisk({ toolName, args = {}, workspaceRoot, projectPoli
       title: `Terminal: ${classified.tokens.join(' ').slice(0, 80)}`,
       summary: classified.reason,
       commandTokens: classified.tokens,
-    }
-  }
-
-  if (toolName === 'opencode_run') {
-    return {
-      category: 'opencode',
-      risk_level: 'external',
-      requiresApproval: true,
-      title: 'Ejecutar CLI de OpenCode',
-      summary: `Delegar tarea al CLI externo OpenCode (${String(args.prompt || '').slice(0, 90)})`,
     }
   }
 
@@ -521,8 +488,6 @@ async function runToolRaw({ userId, project = null, taskId = null, executionId =
     case 'test_runner': return await runTestSuite(workspaceRoot, args, { signal })
     case 'web_search': return await webSearch(args, { signal })
     case 'web_fetch': return await webFetch(args, { signal })
-    case 'ecc_catalog': return { ok: true, data: getEnabledEccSummary(userId) }
-    case 'opencode_run': return await runOpenCodeCli(workspaceRoot, { ...args, signal })
     case 'memory_search': {
       const effectiveAgentId = agent?.id ?? sourceAgentId ?? null
       const agentScope = agent ? normalizeAgentMemoryScope(agent.memory_scope, agent.id) : null
