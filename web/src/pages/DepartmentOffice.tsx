@@ -206,7 +206,7 @@ export function DepartmentOffice() {
               {!isViewer && (
                 <div className="flex flex-wrap gap-2">
                   {plan.plan_status !== 'approved' && plan.tasks.length > 0 && (
-                    <Button size="sm" variant="secondary" loading={approvingPlanId === plan.id} disabled={Boolean(approvingPlanId || runningPlanId)} onClick={() => approvePlan(plan.id)}>Aprobar plan</Button>
+                    <Button size="sm" variant="outline" loading={approvingPlanId === plan.id} disabled={Boolean(approvingPlanId || runningPlanId)} onClick={() => approvePlan(plan.id)}>Aprobar plan</Button>
                   )}
                   {plan.plan_status === 'approved' && (
                     <Button size="sm" loading={runningPlanId === plan.id} disabled={Boolean(approvingPlanId || runningPlanId) || plan.latest_execution?.status === 'running' || plan.latest_execution?.status === 'queued' || plan.latest_execution?.status === 'planning'} onClick={() => runPlan(plan.id)}>
