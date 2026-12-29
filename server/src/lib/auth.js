@@ -159,7 +159,7 @@ export function requireRole(...allowedRoles) {
 export function requireApiAuth(req, res, next) {
   const header = req.get('authorization') || ''
   const bearer = header.startsWith('Bearer ') ? header.slice(7).trim() : null
-  const user = userFromSession((req.cookies?.[SESSION_COOKIE] || req.cookies?.ftk_session)) || userFromApiToken(bearer)
+  const user = userFromSession(req.cookies?.[SESSION_COOKIE]) || userFromApiToken(bearer)
   if (!user) return res.status(401).json({ error: { message: 'Authentication required', type: 'authentication_error' } })
   if (user.status === 'disabled') {
     return res.status(403).json({ error: { message: 'Tu cuenta ha sido desactivada', type: 'account_disabled' } })
