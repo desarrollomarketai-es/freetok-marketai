@@ -528,7 +528,7 @@ test('organization API initializes and protects the executive reporting hierarch
     const collaborationTaskMapping = approvalDb.prepare(
       'SELECT plan_version FROM department_collaboration_project_tasks WHERE task_id = ?',
     ).get(jointTask.id)
-    assert.equal(collaborationTaskMapping.plan_version, 1)
+    assert.equal(collaborationTaskMapping.plan_version, 2)
     approvalDb.prepare(
       'UPDATE department_collaboration_project_tasks SET plan_version = 0 WHERE task_id = ?',
     ).run(jointTask.id)
@@ -539,7 +539,7 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal((await stalePlanTaskRun.json()).error.type, 'collaboration_task_assignment_invalid')
     approvalDb.prepare(
       'UPDATE department_collaboration_project_tasks SET plan_version = ? WHERE task_id = ?',
-    ).run(1, jointTask.id)
+    ).run(2, jointTask.id)
 
     // A director change after all approvals must invalidate the execution gate,
     // even when the changed department has no currently mapped task.
