@@ -304,7 +304,7 @@ test('Fase 2: Sistema multiagente real (agentes, proyectos, planificación, dele
   })
   assert.equal(saveKeyRes.status, 200)
 
-  const saveKeyUser2Res = await fetch(\`\${baseUrl}/api/providers/mock_vault/key\`, {
+  const saveKeyUser2Res = await fetch(`${baseUrl}/api/providers/mock_vault/key`, {
     method: 'PUT',
     headers: { cookie: cookie2, 'content-type': 'application/json' },
     body: JSON.stringify({ secret: 'sk-vault-test-secret-user-two', label: 'Mock Vault Key B' }),
@@ -316,16 +316,16 @@ test('Fase 2: Sistema multiagente real (agentes, proyectos, planificación, dele
   const userA = stateDb.prepare('SELECT id FROM users WHERE email = ?').get('ops@marketai.test').id
   const userB = stateDb.prepare('SELECT id FROM users WHERE email = ?').get('other@marketai.test').id
   const cooldownUntil = Date.now() + 60_000
-  stateDb.prepare(\`
+  stateDb.prepare(`
     INSERT INTO provider_state (scope_id, provider_id, status, parked_until, reason, strikes, parked_at, updated_at)
     VALUES (?, 'mock_vault', 'parked', ?, 'quota A', 1, ?, ?)
-  \`).run(\`user:\${userA}\`, cooldownUntil, Date.now(), Date.now())
+  `).run(`user:${userA}`, cooldownUntil, Date.now(), Date.now())
 
-  const previewA = await fetch(\`\${baseUrl}/api/router/preview\`, {
+  const previewA = await fetch(`${baseUrl}/api/router/preview`, {
     method: 'POST', headers: { cookie, 'content-type': 'application/json' },
     body: JSON.stringify({ model: 'mock-agent-model' }),
   }).then((res) => res.json())
-  const previewB = await fetch(\`\${baseUrl}/api/router/preview\`, {
+  const previewB = await fetch(`${baseUrl}/api/router/preview`, {
     method: 'POST', headers: { cookie: cookie2, 'content-type': 'application/json' },
     body: JSON.stringify({ model: 'mock-agent-model' }),
   }).then((res) => res.json())
@@ -339,49 +339,49 @@ test('Fase 2: Sistema multiagente real (agentes, proyectos, planificación, dele
     ON CONFLICT (scope_id, provider_id) DO UPDATE SET
       status = 'active', parked_until = NULL, reason = excluded.reason, strikes = 2
   `).run(`user:${userB}`, Date.now())
-  const chatB = await fetch(\`\${baseUrl}/v1/chat/completions\`, {
+  const chatB = await fetch(`${baseUrl}/v1/chat/completions`, {
     method: 'POST',
     headers: { cookie: cookie2, 'content-type': 'application/json' },
     body: JSON.stringify({ model: 'mock-agent-model', messages: [{ role: 'user', content: 'hola' }] }),
   })
   assert.equal(chatB.status, 200)
-  assert.equal(stateDb.prepare('SELECT status FROM provider_state WHERE scope_id = ? AND provider_id = ?').get(\`user:\${userA}\`, 'mock_vault').status, 'parked')
+  assert.equal(stateDb.prepare('SELECT status FROM provider_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userA}`, 'mock_vault').status, 'parked')
   const stateBAfterSuccess = stateDb.prepare('SELECT status, strikes FROM provider_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userB}`, 'mock_vault')
   assert.equal(stateBAfterSuccess.status, 'active')
   assert.equal(stateBAfterSuccess.strikes, 0)
 
   // Updating A's key resumes only A; B's independent exhaustion remains intact.
-  stateDb.prepare(\`
+  stateDb.prepare(`
     UPDATE provider_state SET status = 'parked', parked_until = ?, reason = 'quota B'
     WHERE scope_id = ? AND provider_id = 'mock_vault'
-  \`).run(cooldownUntil, \`user:\${userB}\`)
-  const refreshKeyA = await fetch(\`\${baseUrl}/api/providers/mock_vault/key\`, {
+  `).run(cooldownUntil, `user:${userB}`)
+  const refreshKeyA = await fetch(`${baseUrl}/api/providers/mock_vault/key`, {
     method: 'PUT',
     headers: { cookie, 'content-type': 'application/json' },
     body: JSON.stringify({ secret: 'sk-vault-test-secret-phase2-refreshed', label: 'Refreshed A' }),
   })
   assert.equal(refreshKeyA.status, 200)
-  assert.equal(stateDb.prepare('SELECT status FROM provider_state WHERE scope_id = ? AND provider_id = ?').get(\`user:\${userA}\`, 'mock_vault').status, 'active')
-  assert.equal(stateDb.prepare('SELECT status FROM provider_state WHERE scope_id = ? AND provider_id = ?').get(\`user:\${userB}\`, 'mock_vault').status, 'parked')
+  assert.equal(stateDb.prepare('SELECT status FROM provider_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userA}`, 'mock_vault').status, 'active')
+  assert.equal(stateDb.prepare('SELECT status FROM provider_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userB}`, 'mock_vault').status, 'parked')
 
   // Keyless providers intentionally retain one shared cooldown for every user.
-  stateDb.exec(\`
+  stateDb.exec(`
     INSERT INTO providers (id, name, base_url, needs_key, keyless_chat, enabled, source, cost_tier)
-    VALUES ('mock_shared', 'Mock Shared Provider', 'http://127.0.0.1:\${mock.port}/v1', 0, 1, 1, 'custom', 'free');
+    VALUES ('mock_shared', 'Mock Shared Provider', 'http://127.0.0.1:${mock.port}/v1', 0, 1, 1, 'custom', 'free');
     INSERT INTO models (provider_id, model_id, label, context_length, free_tier, supports_chat, cost_tier, source)
     VALUES ('mock_shared', 'mock-shared-model', 'Mock Shared Model', 131072, 1, 1, 'free', 'custom');
-  \`)
-  stateDb.prepare(\`
+  `)
+  stateDb.prepare(`
     INSERT INTO provider_state (scope_id, provider_id, status, parked_until, reason, strikes, parked_at, updated_at)
     VALUES ('shared', 'mock_shared', 'parked', ?, 'shared quota', 1, ?, ?)
-  \`).run(cooldownUntil, Date.now(), Date.now())
+  `).run(cooldownUntil, Date.now(), Date.now())
   stateDb.close()
 
-  const sharedPreviewA = await fetch(\`\${baseUrl}/api/router/preview\`, {
+  const sharedPreviewA = await fetch(`${baseUrl}/api/router/preview`, {
     method: 'POST', headers: { cookie, 'content-type': 'application/json' },
     body: JSON.stringify({ model: 'mock-shared-model' }),
   }).then((res) => res.json())
-  const sharedPreviewB = await fetch(\`\${baseUrl}/api/router/preview\`, {
+  const sharedPreviewB = await fetch(`${baseUrl}/api/router/preview`, {
     method: 'POST', headers: { cookie: cookie2, 'content-type': 'application/json' },
     body: JSON.stringify({ model: 'mock-shared-model' }),
   }).then((res) => res.json())
