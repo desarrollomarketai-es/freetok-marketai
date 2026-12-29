@@ -132,7 +132,7 @@ export function Analytics() {
               <Card className="glass-panel overflow-hidden">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3"><div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#69b8ff]">Distribución del tráfico</p><p className="mt-1 text-base font-semibold text-ink">Rendimiento por proveedor</p></div><span className="rounded-full border border-line bg-raised px-3 py-1 text-xs text-muted">{summary.by_provider.length} proveedores</span></div>
                 <div className="mt-3 overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="w-full min-w-[620px] text-sm">
                     <thead>
                       <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
                         <th className="py-2 pr-4 font-medium">Proveedor</th>
@@ -177,7 +177,7 @@ export function Analytics() {
               <Card className="glass-panel overflow-hidden">
                 <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3"><div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#69b8ff]">Telemetría en vivo</p><p className="mt-1 text-base font-semibold text-ink">Actividad reciente</p><p className="mt-1 text-xs text-muted">Últimos 50 pedidos, más nuevos primero.</p></div><span className="rounded-full border border-line bg-raised px-3 py-1 text-xs text-muted">{summary.recent.length} registros</span></div>
                 <div className="mt-3 overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="w-full min-w-[760px] text-sm">
                     <thead>
                       <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
                         <th className="py-2 pr-4 font-medium">Hora</th>
