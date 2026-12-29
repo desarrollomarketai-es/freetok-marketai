@@ -22,21 +22,11 @@ Es idempotente: lo que ya está corriendo lo respeta.
 - Parar: `./parar.sh` (deja dsh vivo) · `./parar.sh --con-dsh` (apaga los dos)
 - Consumo de la prueba: `node scripts/consumo.mjs` (pedidos y tokens de las últimas 24 h, por proveedor)
 
-## Identidad y migración desde FreeTok
+## Identidad y configuración NEXORA
 
-El nombre oficial del sistema es **NEXORA**. Las variables nuevas usan el prefijo `NEXORA_*`.
-Durante la transición se aceptan variables `FREETOK_*` como compatibilidad heredada; si se usan,
-el servidor emite una advertencia. Configurá primero la variable `NEXORA_*` equivalente.
-
-- Datos: `NEXORA_DATA` (directorio, por defecto `data/`).
-- Base SQLite: `NEXORA_DB_FILE`; por defecto se usa `data/nexora.db`.
-- Clave maestra: `NEXORA_MASTER_KEY` (hexadecimal, 32 bytes).
-- Si sólo existe `data/freetok.db`, NEXORA continúa utilizándola sin moverla ni sobrescribirla.
-  Cuando exista `nexora.db`, esa base tendrá prioridad. La migración física del archivo debe
-  hacerse con el servidor detenido y una copia de seguridad; no se realiza automáticamente.
-
-El identificador del proveedor compatible para clientes OpenCode/dsh es `nexora`.
-Los nombres de cabecera y variables antiguas se mantienen temporalmente como alias de entrada.
+NEXORA es la identidad única del sistema. La configuración utiliza exclusivamente variables
+`NEXORA_*`. La base SQLite canónica es `data/nexora.db` y puede cambiarse con
+`NEXORA_DB_FILE`. No se admiten nombres, variables, cookies, tokens ni rutas de identidades anteriores.
 
 Si querés la UI con recarga en caliente en vez de la versión compilada, usá `npm run dev`
 (API en 8787, Vite en 5173).
