@@ -41,6 +41,8 @@ async function runEtl() {
     'api_tokens',
     'service_principals',
     'providers',
+    'provider_state',
+    'quota_state',
     'models',
     'provider_keys',
     'request_log',
