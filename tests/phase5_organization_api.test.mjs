@@ -633,6 +633,33 @@ test('organization API initializes and protects the executive reporting hierarch
     })
     assert.equal(plannerAssignment.status, 201)
 
+    const crossDepartmentManager = await fetch(`${baseUrl}/api/organization/assignments`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        department_id: salesDepartment.id,
+        agent_id: 'planner',
+        assignment_title: 'Asignación con superior ajeno',
+        reports_to_assignment_id: researchLead.id,
+      }),
+    })
+    assert.equal(crossDepartmentManager.status, 400)
+    assert.equal((await crossDepartmentManager.json()).error.type, 'invalid_reporting_line')
+
+    const headWithoutExecutiveManager = await fetch(`${baseUrl}/api/organization/assignments`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        department_id: salesDepartment.id,
+        agent_id: 'reporting',
+        assignment_title: 'Responsable sin línea ejecutiva',
+        is_department_head: true,
+        reports_to_assignment_id: researchLead.id,
+      }),
+    })
+    assert.equal(headWithoutExecutiveManager.status, 400)
+    assert.equal((await headWithoutExecutiveManager.json()).error.type, 'invalid_reporting_line')
+
     const otherRegister = await fetch(`${baseUrl}/api/auth/register`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
