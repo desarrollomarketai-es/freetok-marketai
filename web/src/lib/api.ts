@@ -295,6 +295,21 @@ export type DepartmentDirectorMemoryProposal = {
   applied_memory_id: string | null
 }
 
+export type DepartmentReport = {
+  id: string
+  source_project_id: string | null
+  source_execution_id: string | null
+  category: 'summary' | 'progress' | 'decision' | 'risk' | 'need'
+  priority: 'low' | 'normal' | 'high' | 'critical'
+  title: string
+  summary: string
+  details: string
+  status: 'draft' | 'published' | 'archived'
+  created_at: number
+  updated_at: number
+  published_at: number | null
+}
+
 export type DepartmentOffice = {
   organization: { id: string; name: string }
   department: OrganizationDepartment
@@ -311,6 +326,7 @@ export type DepartmentOffice = {
   messages: Array<{ id: number; role: 'user' | 'assistant'; content: string; created_at: number }>
   memories: DepartmentDirectorMemory[]
   memory_proposals: DepartmentDirectorMemoryProposal[]
+  reports: DepartmentReport[]
 }
 
 export type TaskRoutingDecision = {
