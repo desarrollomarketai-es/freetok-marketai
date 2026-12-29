@@ -283,7 +283,8 @@ export function budgetStatus(userId) {
       })
     }
     const reported = getQuota(row.id)
-    const state = getState(row.id)
+    const userKey = db.prepare('SELECT 1 FROM provider_keys WHERE user_id = ? AND provider_id = ?').get(userId, row.id)
+    const state = getState(row.id, { userId, keyed: Boolean(userKey) })
     const parkedUntil = state?.parked_until ?? null
     const tightest = dimensions.length
       ? dimensions.reduce((a, b) => (b.remaining / b.limit < a.remaining / a.limit ? b : a))
