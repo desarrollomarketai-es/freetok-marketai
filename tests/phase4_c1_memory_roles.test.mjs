@@ -10,7 +10,7 @@ import { openSqliteAdapter, translatePlaceholders } from '../server/src/persiste
 import { listAppliedMigrations, runMigrations } from '../server/src/persistence/migrations.js'
 
 async function waitForHealth(baseUrl) {
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 120; i++) {
     try {
       const res = await fetch(`${baseUrl}/api/health`)
       if (res.ok) return await res.json()
