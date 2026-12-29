@@ -716,6 +716,17 @@ export const C1_MIGRATIONS = [
     },
   },
 
+  {
+    version: '015_c1_collaboration_project_composite_key',
+    name: 'Ensure organization-scoped composite key for collaboration project references',
+    up(adapter) {
+      adapter.exec(`
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_collaboration_projects_org_id
+          ON department_collaboration_projects(organization_id, id);
+      `)
+    },
+  },
+
 ]
 
 export function runMigrations(adapter, migrations = C1_MIGRATIONS) {
