@@ -571,6 +571,37 @@ test('Fase B integración completa: test_runner, web_search, web_fetch, permisos
   })
   assert.equal(secondUserApprovalDecision.status, 404)
 
+  // API tokens are user-scoped and read_only tokens cannot execute completions.
+  const readOnlyTokenRes = await fetch(`${baseUrl}/api/tokens`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ name: 'Fase B read-only', scope: 'read_only' }),
+  })
+  assert.equal(readOnlyTokenRes.status, 201)
+  const readOnlyToken = await readOnlyTokenRes.json()
+  assert.match(readOnlyToken.token, /^nxr_/)
+  assert.equal(readOnlyToken.scope, 'read_only')
+
+  const ownerTokens = await fetch(`${baseUrl}/api/tokens`, { headers: { cookie } })
+  assert.equal(ownerTokens.status, 200)
+  assert.ok((await ownerTokens.json()).tokens.some((item) => item.id === readOnlyToken.id))
+
+  const secondUserTokens = await fetch(`${baseUrl}/api/tokens`, { headers: { cookie: secondUserCookie } })
+  assert.equal(secondUserTokens.status, 200)
+  assert.equal((await secondUserTokens.json()).tokens.some((item) => item.id === readOnlyToken.id), false)
+
+  const readOnlyModels = await fetch(`${baseUrl}/v1/models`, {
+    headers: { authorization: `Bearer ${readOnlyToken.token}` },
+  })
+  assert.equal(readOnlyModels.status, 200)
+
+  const readOnlyCompletion = await fetch(`${baseUrl}/v1/chat/completions`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${readOnlyToken.token}` },
+    body: JSON.stringify({ model: 'auto', messages: [{ role: 'user', content: 'No debe ejecutar' }] }),
+  })
+  assert.equal(readOnlyCompletion.status, 403)
+
   const decideRes = await fetch(`${baseUrl}/api/approvals/${strictTestPayload.approval.id}/decide`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie },
