@@ -168,6 +168,7 @@ test('M0 MariaDB installer and ETL preserve organization departments and agent h
   assert.match(assignments[1], /FOREIGN KEY \(organization_id, department_id\)/)
   assert.match(assignments[1], /FOREIGN KEY \(organization_id, reports_to_assignment_id\)/)
   assert.match(assignments[1], /UNIQUE KEY uq_department_head/)
+  assert.match(assignments[1], /UNIQUE KEY uq_organization_general_director/)
   assert.ok(etl.indexOf("'departments'") > etl.indexOf("'agents'"))
   assert.ok(etl.indexOf("'department_agent_assignments'") > etl.indexOf("'departments'"))
   assert.ok(etl.indexOf("'department_agent_assignments'") < etl.indexOf("'projects'"))
