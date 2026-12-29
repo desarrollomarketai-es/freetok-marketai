@@ -154,9 +154,13 @@ export function Discovery() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-ink">Descubrimiento</h1>
+      <div className="relative overflow-hidden rounded-3xl border border-blue/20 bg-gradient-to-br from-[#10264a] via-[#111b34] to-[#211b42] p-6 shadow-[0_24px_70px_-34px_rgba(49,92,245,0.55)] sm:p-8">
+        <div className="pointer-events-none absolute -right-12 -top-24 size-72 rounded-full bg-blue/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 right-1/3 size-64 rounded-full bg-violet/20 blur-3xl" />
+        <div className="relative flex flex-wrap items-start justify-between gap-5">
+        <div className="max-w-2xl">
+          <p className="mb-2 text-[10px] font-bold uppercase tracking-[0.24em] text-turquoise">NEXORA / INTELIGENCIA DE PROVEEDORES</p>
+          <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Centro de descubrimiento</h1>
           <p className="max-w-2xl text-sm text-muted">
             Sondea el endpoint público /models de cada proveedor para ver qué tiers gratuitos siguen vivos y registra
             modelos nuevos automáticamente en el catálogo. No crea cuentas ni consigue API keys por vos: te deja el
@@ -166,6 +170,14 @@ export function Discovery() {
         <Button loading={probing} onClick={() => void probeAll()}>
           {probing ? 'Sondeando todos (secuencial, ~15 s)…' : 'Sondear todos'}
         </Button>
+        </div>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="rounded-2xl border border-blue/20 bg-gradient-to-br from-blue/10 to-surface/80 p-4"><p className="text-[10px] font-bold uppercase tracking-widest text-muted">Proveedores catalogados</p><p className="mt-2 text-3xl font-bold tabular-nums text-ink">{providers.length}</p><p className="mt-1 text-xs text-muted">Inventario cargado desde la API</p></div>
+        <div className="rounded-2xl border border-turquoise/20 bg-gradient-to-br from-turquoise/10 to-surface/80 p-4"><p className="text-[10px] font-bold uppercase tracking-widest text-muted">Disponibles en último sondeo</p><p className="mt-2 text-3xl font-bold tabular-nums text-ink">{results ? results.filter((x) => x.ok).length : "—"}</p><p className="mt-1 text-xs text-muted">{results ? "de " + results.length + " evaluados" : "Ejecutá un sondeo para medir"}</p></div>
+        <div className="rounded-2xl border border-violet/20 bg-gradient-to-br from-violet/10 to-surface/80 p-4"><p className="text-[10px] font-bold uppercase tracking-widest text-muted">Modelos detectados nuevos</p><p className="mt-2 text-3xl font-bold tabular-nums text-ink">{results ? results.reduce((sum, x) => sum + x.new_models.length, 0) : "—"}</p><p className="mt-1 text-xs text-muted">En el último sondeo de esta sesión</p></div>
+        <div className="rounded-2xl border border-line bg-gradient-to-br from-raised to-surface p-4"><p className="text-[10px] font-bold uppercase tracking-widest text-muted">Registros históricos</p><p className="mt-2 text-3xl font-bold tabular-nums text-ink">{history.length}</p><p className="mt-1 text-xs text-muted">Eventos recuperados del historial</p></div>
       </div>
 
       {probing && (
@@ -178,7 +190,7 @@ export function Discovery() {
       {error && <p className="rounded-lg bg-bad/12 px-3 py-2 text-sm text-bad">{error}</p>}
       {notice && !error && <p className="rounded-lg bg-raised px-3 py-2 text-sm text-muted">{notice}</p>}
 
-      <Card>
+      <Card className="border-white/[0.08] bg-gradient-to-br from-surface/95 to-raised/70 shadow-[0_18px_50px_-35px_rgba(49,92,245,0.35)]">
         <p className="text-sm font-semibold text-ink">Resultados del último sondeo</p>
         {results === null ? (
           <EmptyState
@@ -231,7 +243,7 @@ export function Discovery() {
         )}
       </Card>
 
-      <Card>
+      <Card className="border-white/[0.08] bg-gradient-to-br from-surface/95 to-raised/70 shadow-[0_18px_50px_-35px_rgba(49,92,245,0.35)]">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm font-semibold text-ink">Historial de sondeos</p>
           <Button variant="outline" size="sm" loading={loadingHistory} onClick={() => void loadHistory()}>
@@ -288,7 +300,7 @@ export function Discovery() {
         )}
       </Card>
 
-      <Card>
+      <Card className="border-white/[0.08] bg-gradient-to-br from-surface/95 to-raised/70 shadow-[0_18px_50px_-35px_rgba(49,92,245,0.35)]">
         <div className="flex items-center justify-between gap-3">
           <p className="text-sm font-semibold text-ink">Fuentes de tiers gratuitos</p>
           <Button variant="outline" size="sm" loading={loadingSources} onClick={() => void loadSources()}>
