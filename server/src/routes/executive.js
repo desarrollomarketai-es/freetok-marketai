@@ -797,8 +797,17 @@ executiveRouter.post('/collaboration-projects/:projectId/executions/:executionId
     if (!execution || execution.project_id !== project.id) {
       return res.status(404).json({ error: { message: 'Ejecución no encontrada en este proyecto', type: 'collaboration_execution_not_found' } })
     }
-    const resumed = resumeExecution(execution.id, req.user.id)
-    return res.status(202).json({ execution: resumed })
+    // Joint projects are created by a department director, while the DGO operator
+    // owns the supervised execution. Resume through the already-validated joint
+    // project instead of resumeExecution(), which requires project.user_id to
+    // equal the execution operator and would incorrectly reject this workflow.
+    const resumed = startProjectExecution({
+      userId: req.user.id,
+      project,
+      retryFailed: true,
+      resumeFromExecutionId: execution.id,
+    })
+    return res.status(202).json({ execution: resumed.execution })
   } catch (error) {
     return res.status(error.status || 409).json({
       error: { message: error.message || 'No se pudo reanudar el proyecto conjunto', type: error.code || 'collaboration_project_resume_conflict' },
