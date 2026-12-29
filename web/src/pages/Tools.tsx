@@ -454,7 +454,7 @@ export function Tools() {
       )}
 
       {tab === 'runner' && (
-        <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
+        <div className="grid min-w-0 gap-5 xl:grid-cols-2">
           <Card className="glass-panel space-y-4">
             <div className="border-b border-line pb-3">
               <h2 className="text-sm font-semibold text-ink">Ejecutor controlado de workspace, Git y terminal</h2>
@@ -524,8 +524,8 @@ export function Tools() {
                 />
               </Field>
 
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-[11px] text-muted">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <span className="min-w-0 break-all text-[11px] text-muted">
                   Rutas permitidas: {allowedRoots.join(', ') || 'data/workspaces'}
                 </span>
                 <Button type="submit" loading={busyKey === 'run_tool'}>
