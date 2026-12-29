@@ -154,3 +154,21 @@ test('ETL resolves the same default SQLite database as the current runtime', () 
   assert.match(etl, /ETL_SOURCE_NOT_FOUND/)
   assert.doesNotMatch(etl, /Initializing empty migration dry-run or skipping/)
 })
+
+
+test('M0 MariaDB installer and ETL preserve organization departments and agent hierarchy', () => {
+  const ddl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/install_nexora_m0.sql'), 'utf8')
+  const etl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/etl_sqlite_to_mariadb.mjs'), 'utf8')
+
+  const departments = ddl.match(/CREATE TABLE IF NOT EXISTS departments \(([\\s\\S]*?)\) ENGINE=InnoDB/)
+  const assignments = ddl.match(/CREATE TABLE IF NOT EXISTS department_agent_assignments \(([\\s\\S]*?)\) ENGINE=InnoDB/)
+  assert.ok(departments, 'MariaDB installer must create departments')
+  assert.ok(assignments, 'MariaDB installer must create department_agent_assignments')
+  assert.match(departments[1], /FOREIGN KEY \(organization_id, parent_department_id\)/)
+  assert.match(assignments[1], /FOREIGN KEY \(organization_id, department_id\)/)
+  assert.match(assignments[1], /FOREIGN KEY \(organization_id, reports_to_assignment_id\)/)
+  assert.match(assignments[1], /UNIQUE KEY uq_department_head/)
+  assert.ok(etl.indexOf("'departments'") > etl.indexOf("'agents'"))
+  assert.ok(etl.indexOf("'department_agent_assignments'") > etl.indexOf("'departments'"))
+  assert.ok(etl.indexOf("'department_agent_assignments'") < etl.indexOf("'projects'"))
+})
