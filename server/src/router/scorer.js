@@ -428,11 +428,12 @@ export function scoreCandidates(userId, rows, {
     let status = 'ready'
     let blockedReason = null
 
-    if (isProviderParked?.(row.provider_id)) {
-      const st = getState(row.provider_id)
+    const stateOptions = { userId, keyed: Boolean(row.key_row) }
+    if (isProviderParked?.(row.provider_id, stateOptions)) {
+      const st = getState(row.provider_id, stateOptions)
       status = st?.status === 'backoff' ? 'backoff' : 'parked'
       blockedReason = st?.reason ? `${status}: ${st.reason}` : status
-    } else if (isModelBlocked?.(row.provider_id, row.model_id)) {
+    } else if (isModelBlocked?.(row.provider_id, row.model_id, stateOptions)) {
       status = 'model_blocked'
       blockedReason = 'modelo bloqueado temporalmente tras error previo'
     } else if (row.context_length && promptTokens > 0 && row.context_length < promptTokens + outputReserve) {
