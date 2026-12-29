@@ -193,7 +193,6 @@ export function publishDepartmentReport({ organizationId, departmentId, assignme
 }
 
 
-const COLLABORATION_STATUSES = new Set(['pending', 'approved', 'rejected', 'cancelled'])
 
 export function listDepartmentCollaborationRequests({ organizationId, departmentId, assignmentId, limit = 50 }) {
   return db.prepare(`
