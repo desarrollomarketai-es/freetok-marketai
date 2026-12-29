@@ -748,6 +748,80 @@ organizationRouter.post('/departments/:id/memory-proposals/:proposalId/review', 
 })
 
 
+
+organizationRouter.post('/departments/:id/reports/generate', mutate, async (req, res) => {
+  const organizationId = orgId(req)
+  const office = getDepartmentOffice(organizationId, req.params.id, req.user.id)
+  if (!office) return res.status(404).json({ error: { message: 'Director departamental no encontrado', type: 'department_director_not_found' } })
+  const agent = getAgentForUser(office.director.agent_id, req.user.id)
+  if (!agent?.enabled) return res.status(503).json({ error: { message: 'El agente director no está disponible', type: 'department_director_unavailable' } })
+  const projects = db.prepare(`
+    SELECT p.id, p.name, p.objective, p.plan_status, p.status, p.plan_summary,
+      p.created_at, p.updated_at
+    FROM department_director_projects dp
+    JOIN projects p ON p.id = dp.project_id AND p.organization_id = dp.organization_id
+    WHERE dp.organization_id = ? AND dp.department_id = ?
+      AND dp.director_assignment_id = ?
+    ORDER BY p.updated_at DESC LIMIT 10
+  `).all(organizationId, office.department.id, office.director.assignment_id)
+  const activity = projects.map((project) => ({
+    ...project,
+    tasks: db.prepare(`
+      SELECT id, title, status, priority, assigned_agent_id, result_summary, error
+      FROM tasks WHERE project_id = ? ORDER BY seq, created_at
+    `).all(project.id).map((task) => ({
+      ...task,
+      result_summary: String(task.result_summary || '').slice(0, 1200),
+      error: String(task.error || '').slice(0, 800),
+    })),
+    latest_execution: db.prepare(`
+      SELECT id, status, started_at, finished_at, error, created_at, final_output
+      FROM executions WHERE project_id = ? ORDER BY created_at DESC LIMIT 1
+    `).get(project.id) ?? null,
+  }))
+  const prompt = [
+    agent.system_prompt,
+    'PREPARACIÓN DE INFORME OPERATIVO PARA DIRECCIÓN GENERAL.',
+    `Departamento: ${office.department.name}.`,
+    `Misión: ${office.director.mission}.`,
+    office.director.instructions,
+    'Analizá únicamente el snapshot operativo estructurado que se te entrega. No inventes avances, decisiones, riesgos, fechas, responsables ni necesidades.',
+    'Diferenciá hechos observados de inferencias. Si faltan datos, indicá explícitamente que no hay evidencia suficiente.',
+    'El informe debe ser breve, concreto y útil para Dirección General. Incluí progreso real, decisiones, riesgos y necesidades cuando existan.',
+    'Respondé exclusivamente JSON válido con las claves: category (summary|progress|decision|risk|need), priority (low|normal|high|critical), title (máximo 180 caracteres), summary (máximo 1500 caracteres), details (máximo 7000 caracteres).',
+    'No publiques el informe ni solicites ejecutar acciones. El servidor lo guardará como borrador para revisión humana.',
+  ].join('\n')
+  try {
+    const result = await runAgentTurn({
+      userId: req.user.id,
+      agent: { ...agent, system_prompt: prompt },
+      messages: [{ role: 'system', content: prompt }, { role: 'user', content: JSON.stringify({ department: office.department.name, team: office.team, projects: activity }) }],
+      model: agent.preferred_model,
+      profile: agent.route_profile,
+      maxTokens: Math.min(agent.max_tokens || 2048, 2048),
+      temperature: 0.1,
+      maxRetries: agent.max_retries,
+    })
+    const raw = String(result.content || '').trim().replace(/^\x60\x60\x60(?:json)?\s*/i, '').replace(/\s*\x60\x60\x60$/, '')
+    const parsed = JSON.parse(raw)
+    const sourceProject = projects[0] ?? null
+    const latestExecution = sourceProject
+      ? db.prepare('SELECT id FROM executions WHERE project_id = ? ORDER BY created_at DESC LIMIT 1').get(sourceProject.id)
+      : null
+    const report = createDepartmentReport({
+      organizationId, departmentId: office.department.id,
+      assignmentId: office.director.assignment_id, userId: req.user.id,
+      sourceProjectId: sourceProject?.id ?? null,
+      sourceExecutionId: latestExecution?.id ?? null,
+      category: parsed.category, priority: parsed.priority,
+      title: parsed.title, summary: parsed.summary, details: parsed.details,
+    })
+    return res.status(201).json({ report, approval_required: true })
+  } catch (error) {
+    return res.status(502).json({ error: { message: error.message || 'No se pudo preparar el informe departamental', type: 'department_report_generation_failed' } })
+  }
+})
+
 organizationRouter.post('/departments/:id/reports', mutate, (req, res) => {
   const organizationId = orgId(req)
   const office = getDepartmentOffice(organizationId, req.params.id, req.user.id)
