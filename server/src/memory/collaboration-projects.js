@@ -116,6 +116,11 @@ export function saveInterdepartmentalProjectPlan({ organizationId, collaboration
       SET plan_json = ?, plan_version = ?, status = 'draft', updated_at = ?
       WHERE id = ? AND organization_id = ?
     `).run(JSON.stringify(normalized), nextVersion, now, collaborationProjectId, organizationId)
+    // A revised plan invalidates the coordinator's generic execution gate too.
+    db.prepare(`
+      UPDATE projects SET plan_status = 'draft', updated_at = ?
+      WHERE id = ? AND organization_id = ?
+    `).run(now, current.project_id, organizationId)
     return readProject(organizationId, collaborationProjectId)
   })
 }
