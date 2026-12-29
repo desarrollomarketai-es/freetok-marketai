@@ -163,6 +163,42 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(coordinator.reports_to_assignment_id, director.id)
     assert.equal(researchLead.agent_id, 'researcher')
     assert.equal(researchLead.reports_to_assignment_id, director.id)
+    assert.match(researchLead.mission, /Investigación tecnológica y de mercado/)
+    assert.match(researchLead.instructions, /director\\/a del departamento/)
+    assert.deepEqual(researchLead.responsibilities, [
+      'Investigación técnica y de mercado, benchmarking e innovación.',
+      'Dirigir y coordinar el equipo departamental',
+      'Entregar informes verificables a Dirección General Operativa',
+    ])
+    assert.equal(researchLead.delegation_policy.allow_cross_department, false)
+
+    const directorProfileUpdate = await fetch(`${baseUrl}/api/organization/assignments/${researchLead.id}/director-profile`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({
+        mission: 'Detectar necesidades reales y validar oportunidades de producto.',
+        instructions: 'Investigá mercado, competencia, demanda y rentabilidad; elevá propuestas fundamentadas.',
+        responsibilities: ['Investigación de mercado', 'Validación de demanda', 'Análisis de rentabilidad'],
+        delegation_policy: { approval_mode: 'owner_approval', allow_cross_department: true, max_specialists: 3 },
+      }),
+    })
+    assert.equal(directorProfileUpdate.status, 200)
+    const updatedResearchLead = (await directorProfileUpdate.json()).departments
+      .find((department) => department.id === researchDept.id)
+      .assignments.find((assignment) => assignment.id === researchLead.id)
+    assert.equal(updatedResearchLead.mission, 'Detectar necesidades reales y validar oportunidades de producto.')
+    assert.deepEqual(updatedResearchLead.responsibilities, ['Investigación de mercado', 'Validación de demanda', 'Análisis de rentabilidad'])
+    assert.equal(updatedResearchLead.delegation_policy.allow_cross_department, false)
+    assert.equal(updatedResearchLead.delegation_policy.max_specialists, 3)
+
+    const notDirector = byCode.get('tecnologia-producto').assignments.find((assignment) => assignment.agent_id === 'coder')
+    const invalidDirectorProfile = await fetch(`${baseUrl}/api/organization/assignments/${notDirector.id}/director-profile`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ mission: 'No corresponde', instructions: 'No corresponde', responsibilities: ['No corresponde'] }),
+    })
+    assert.equal(invalidDirectorProfile.status, 409)
+    assert.equal((await invalidDirectorProfile.json()).error.type, 'department_director_required')
 
     const repeatedInit = await fetch(`${baseUrl}/api/organization/initialize`, { method: 'POST', headers })
     assert.equal(repeatedInit.status, 409)
