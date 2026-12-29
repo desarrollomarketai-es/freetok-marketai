@@ -161,7 +161,8 @@ export function Models() {
           action={<Button variant="outline" size="sm" onClick={() => { setQuery(''); setSoloEnrutables(false); setSoloSinClave(false) }}>Quitar filtros</Button>}
         />
       ) : (
-        <div className="glass-panel overflow-hidden rounded-xl">
+        <div className="glass-panel rounded-xl">
+          <div className="overflow-x-auto rounded-xl">
           <table className="w-full min-w-[880px] text-sm">
             <thead>
               <tr className="border-b border-line bg-raised/70 text-left text-xs uppercase tracking-wide text-muted">
@@ -218,6 +219,7 @@ export function Models() {
               })}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
