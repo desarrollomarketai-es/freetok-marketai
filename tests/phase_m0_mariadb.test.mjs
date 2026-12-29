@@ -143,3 +143,13 @@ test('M0 provisions SQL accounts before applying REVOKE statements', () => {
   assert.ok(createApp >= 0, 'M0 must create the application SQL account')
   assert.ok(revokeApp > createApp, 'M0 must create the account before revoking its privileges')
 })
+
+
+test('ETL resolves the same default SQLite database as the current runtime', () => {
+  const etlPath = path.resolve(process.cwd(), 'scripts/etl_sqlite_to_mariadb.mjs')
+  const etl = fs.readFileSync(etlPath, 'utf8')
+  assert.match(etl, /process\.env\.FREETOK_DATA\s*\|\|\s*path\.resolve\(process\.cwd\(\),\s*'data'\)/)
+  assert.match(etl, /process\.env\.SQLITE_DB_PATH\s*\|\|\s*path\.resolve\(sqliteDataDir,\s*'freetok\.db'\)/)
+  assert.match(etl, /ETL_SOURCE_NOT_FOUND/)
+  assert.doesNotMatch(etl, /Initializing empty migration dry-run or skipping/)
+})
