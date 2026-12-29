@@ -321,6 +321,9 @@ export type DepartmentCollaborationRequest = {
   requested_scope: string
   status: 'pending' | 'approved' | 'rejected' | 'cancelled'
   decision_note: string
+  receiver_decision: 'accepted' | 'rejected' | null
+  receiver_note: string | null
+  receiver_responded_at: number | null
   created_at: number
   updated_at: number
   reviewed_at: number | null
@@ -345,6 +348,7 @@ export type DepartmentOffice = {
   reports: DepartmentReport[]
   collaboration_requests: DepartmentCollaborationRequest[]
   collaboration_targets: Array<{ id: string; name: string }>
+  received_collaboration_requests: DepartmentCollaborationRequest[]
 }
 
 export type TaskRoutingDecision = {
