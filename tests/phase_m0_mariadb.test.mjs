@@ -171,4 +171,7 @@ test('M0 MariaDB installer and ETL preserve organization departments and agent h
   assert.ok(etl.indexOf("'departments'") > etl.indexOf("'agents'"))
   assert.ok(etl.indexOf("'department_agent_assignments'") > etl.indexOf("'departments'"))
   assert.ok(etl.indexOf("'department_agent_assignments'") < etl.indexOf("'projects'"))
+  assert.match(etl, /orphanDepartmentParents/)
+  assert.match(etl, /orphanAssignments/)
+  assert.match(etl, /orphanReportingLines/)
 })
