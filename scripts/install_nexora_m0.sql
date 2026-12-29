@@ -922,6 +922,41 @@ CREATE TABLE IF NOT EXISTS department_director_memories (
   CONSTRAINT chk_director_memory_confidence CHECK (confidence >= 0 AND confidence <= 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS department_director_memory_proposals (
+  id                     CHAR(36) NOT NULL,
+  organization_id        VARCHAR(64) NOT NULL,
+  department_id          CHAR(36) NOT NULL,
+  director_assignment_id CHAR(36) NOT NULL,
+  conversation_id        CHAR(36) NULL,
+  source_ref             VARCHAR(320) NULL,
+  category               ENUM('decision','strategy','project','lesson','context','pending') NOT NULL,
+  visibility             ENUM('private','shared_dgo') NOT NULL DEFAULT 'private',
+  title                  VARCHAR(180) NOT NULL,
+  content                TEXT NOT NULL,
+  confidence             DECIMAL(4,3) NOT NULL DEFAULT 0.700,
+  status                 ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+  review_reason          TEXT NULL,
+  proposed_by_user_id    BIGINT UNSIGNED NOT NULL,
+  reviewed_by_user_id    BIGINT UNSIGNED NULL,
+  created_at             BIGINT UNSIGNED NOT NULL,
+  reviewed_at            BIGINT UNSIGNED NULL,
+  applied_memory_id      CHAR(36) NULL,
+  PRIMARY KEY (id),
+  KEY idx_director_memory_proposals_scope
+    (organization_id, department_id, director_assignment_id, status, created_at),
+  CONSTRAINT fk_director_proposal_department FOREIGN KEY (organization_id, department_id)
+    REFERENCES departments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_director_proposal_assignment FOREIGN KEY (organization_id, director_assignment_id)
+    REFERENCES department_agent_assignments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_director_proposal_creator FOREIGN KEY (proposed_by_user_id)
+    REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_director_proposal_reviewer FOREIGN KEY (reviewed_by_user_id)
+    REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_director_proposal_applied_memory FOREIGN KEY (applied_memory_id)
+    REFERENCES department_director_memories(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT chk_director_proposal_confidence CHECK (confidence >= 0 AND confidence <= 1)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS schema_migrations (
   version          VARCHAR(120) NOT NULL,
   name             VARCHAR(255) NOT NULL,
