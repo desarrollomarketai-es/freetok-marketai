@@ -139,6 +139,8 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(appliedRecoveryJson.status, 'applied')
     assert.equal(appliedRecoveryJson.task.title, 'Tarea corregida')
     assert.equal(appliedRecoveryJson.task.description, 'Entregar el resultado y adjuntar evidencia verificable.')
+    assert.match(appliedRecoveryJson.task.description, /CRITERIOS DE ACEPTACIÓN:/)
+    assert.match(appliedRecoveryJson.task.description, /La tarea finaliza y contiene evidencia comprobable\./)
     assert.equal(appliedRecoveryJson.task.status, 'pending')
 
     const recoveryList = await fetch(`${baseUrl}/api/executive/projects/${statusProject.id}/recovery-proposals`, { headers })
