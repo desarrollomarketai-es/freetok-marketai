@@ -4,6 +4,7 @@ import { db } from '../lib/db.js'
 import { requireAuth, requireRole } from '../lib/auth.js'
 import { getAgentForUser } from '../agents/registry.js'
 import { runAgentTurn } from '../agents/runner.js'
+import { planProject, serializeProject } from '../agents/coordinator.js'
 
 export const executiveRouter = Router()
 executiveRouter.use(requireAuth, requireRole('owner', 'operator'))
@@ -191,6 +192,93 @@ executiveRouter.post('/chat', async (req, res) => {
   } catch (error) {
     return res.status(error.status && error.status >= 400 ? error.status : 502).json({
       error: { message: error.message || 'No se pudo completar el turno ejecutivo', type: error.code || 'executive_turn_failed' },
+    })
+  }
+})
+
+
+/**
+ * Turns a CEO-approved request into a draft project plan.
+ * The model never chooses its own authority: the specialist pool is derived
+ * from enabled assignments in this organization's persisted structure.
+ * Planning creates a draft only; execution remains behind explicit approval.
+ */
+executiveRouter.post('/delegate', async (req, res) => {
+  const objective = typeof req.body?.objective === 'string' ? req.body.objective.trim() : ''
+  const nameInput = typeof req.body?.name === 'string' ? req.body.name.trim() : ''
+  const extraContext = typeof req.body?.context_text === 'string' ? req.body.context_text.trim() : ''
+  if (!objective || objective.length > 12000 || nameInput.length > 120) {
+    return res.status(400).json({ error: { message: 'El objetivo es obligatorio (máximo 12.000 caracteres) y el nombre no puede superar 120 caracteres', type: 'invalid_delegation_request' } })
+  }
+  if (extraContext.length > 12000) {
+    return res.status(400).json({ error: { message: 'El contexto adicional no puede superar 12.000 caracteres', type: 'invalid_delegation_context' } })
+  }
+
+  const organizationId = String(req.user.organization_id || 'marketai')
+  let organizationalContext
+  try {
+    organizationalContext = organizationContext(organizationId)
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      error: { message: error.message || 'No se pudo validar el organigrama', type: error.code || 'organization_context_failed' },
+    })
+  }
+
+  const assignedRows = db.prepare(`
+    SELECT DISTINCT a.id
+    FROM departments d
+    JOIN department_agent_assignments da
+      ON da.department_id = d.id AND da.organization_id = d.organization_id AND da.enabled = 1
+    JOIN agents a
+      ON a.id = da.agent_id AND a.user_id IS NULL AND a.source = 'builtin' AND a.enabled = 1
+    WHERE d.organization_id = ? AND d.status = 'active'
+      AND a.id NOT IN ('coordinator', 'general_director_operativo')
+  `).all(organizationId)
+  const allowedAgentIds = assignedRows.map((row) => row.id)
+  if (!allowedAgentIds.length) {
+    return res.status(409).json({ error: { message: 'El organigrama no tiene especialistas habilitados asignados para recibir trabajo', type: 'no_assigned_specialists' } })
+  }
+
+  const id = randomUUID()
+  const now = Date.now()
+  const name = (nameInput || objective.slice(0, 120)).slice(0, 120)
+  const contextText = [
+    'CONTEXTO ORGANIZATIVO VALIDADO POR EL SERVIDOR:',
+    organizationalContext,
+    extraContext ? `CONTEXTO ADICIONAL INDICADO POR DIRECCIÓN:
+${extraContext}` : null,
+    'La planificación solo puede asignar especialistas habilitados presentes en el organigrama vigente.',
+    'Este plan queda en borrador y requiere aprobación humana antes de ejecutar tareas.',
+  ].filter(Boolean).join('\n\n')
+
+  db.prepare(`
+    INSERT INTO projects (
+      id, user_id, name, objective, context_text, mode, plan_status, status,
+      default_model, default_profile, workspace_path, workspace_policy_json, created_at, updated_at
+    )
+    VALUES (?, ?, ?, ?, ?, 'auto', 'none', 'active', NULL, NULL, NULL, ?, ?, ?)
+  `).run(id, req.user.id, name, objective, contextText, JSON.stringify({ approval_mode: 'strict' }), now, now)
+
+  const project = db.prepare('SELECT * FROM projects WHERE id = ? AND user_id = ?').get(id, req.user.id)
+  try {
+    const planned = await planProject({
+      userId: req.user.id,
+      project,
+      allowedAgentIds,
+    })
+    return res.status(201).json({
+      ...planned,
+      project: serializeProject(db.prepare('SELECT * FROM projects WHERE id = ? AND user_id = ?').get(id, req.user.id)),
+      approval_required: true,
+      next_actions: {
+        approve: `/api/projects/${id}/approve`,
+        execute: `/api/projects/${id}/run`,
+      },
+    })
+  } catch (error) {
+    return res.status(error.status && error.status >= 400 ? error.status : 502).json({
+      project: serializeProject(db.prepare('SELECT * FROM projects WHERE id = ? AND user_id = ?').get(id, req.user.id)),
+      error: { message: error.message || 'No se pudo preparar el plan de trabajo', type: error.code || 'executive_delegation_failed' },
     })
   }
 })
