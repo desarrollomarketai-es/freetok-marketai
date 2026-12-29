@@ -236,6 +236,43 @@ export type Agent = {
   updated_at: number
 }
 
+export type OrganizationAssignment = {
+  id: string
+  organization_id: string
+  department_id: string
+  agent_id: string
+  agent_name: string
+  agent_role: string
+  agent_source: 'builtin' | 'custom'
+  assignment_title: string
+  is_department_head: number
+  reports_to_assignment_id: string | null
+  reports_to_title: string | null
+  reports_to_agent_id: string | null
+  enabled: number
+  created_at: number
+  updated_at: number
+}
+
+export type OrganizationDepartment = {
+  id: string
+  organization_id: string
+  parent_department_id: string | null
+  parent_name: string | null
+  code: string
+  name: string
+  description: string
+  status: 'active' | 'disabled'
+  created_at: number
+  updated_at: number
+  assignments: OrganizationAssignment[]
+}
+
+export type OrganizationStructure = {
+  organization: { id: string; name: string; status: 'active' | 'disabled' } | null
+  departments: OrganizationDepartment[]
+}
+
 export type TaskRoutingDecision = {
   agent_id: string
   effective_profile: string
