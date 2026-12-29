@@ -198,17 +198,23 @@ export function Tools() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-ink">Herramientas, terminal y automatización segura</h1>
-          <p className="text-sm text-muted">
-            Supervisá aprobaciones humanas, auditoría de archivos, Git y terminal aislada.
-          </p>
+      <section className="relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-[#102344] via-[#101b31] to-[#17152f] p-5 shadow-[0_24px_70px_rgba(3,10,25,0.38)] sm:p-7">
+        <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-[#315CF5]/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 right-1/3 size-64 rounded-full bg-[#8B5CF6]/10 blur-3xl" />
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
+          <div className="max-w-2xl">
+            <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#78a9ff]">Control de ejecución · Seguridad</p>
+            <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Centro de herramientas <span className="bg-gradient-to-r from-[#7eb4ff] via-[#65d8d0] to-[#b39aff] bg-clip-text text-transparent">NEXORA</span></h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">Gobernanza de operaciones, aprobación humana y trazabilidad de cada ejecución en los workspaces.</p>
+          </div>
+          <Button size="sm" variant="outline" onClick={() => void loadAll()}>Actualizar consola</Button>
         </div>
-        <Button size="sm" variant="outline" onClick={() => void loadAll()}>
-          Actualizar
-        </Button>
-      </div>
+        <div className="relative mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-white/10 pt-4 text-xs text-slate-300">
+          <span className="inline-flex items-center gap-2"><span className="size-2 rounded-full bg-[#18B6A4] shadow-[0_0_12px_#18B6A4]" /> Supervisión activa</span>
+          <span>Herramientas registradas: <strong className="font-semibold text-white">{catalog.length}</strong></span>
+          <span>Workspaces: <strong className="font-semibold text-white">{projects.length}</strong></span>
+        </div>
+      </section>
 
       {error && (
         <div className="rounded-xl border border-bad/40 bg-bad/10 px-4 py-2.5 text-sm text-bad">{error}</div>
@@ -217,21 +223,14 @@ export function Tools() {
         <div className="rounded-xl border border-ok/40 bg-ok/10 px-4 py-2.5 text-sm text-ok">{notice}</div>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat
-          label="Aprobaciones pendientes"
-          value={pendingApprovals.length}
-          hint={pendingApprovals.length > 0 ? 'Requieren revisión humana' : 'Sin bloqueos pendientes'}
-        />
-        <Stat
-          label="Ejecuciones registradas"
-          value={executions.length}
-          hint={`${executions.filter((e) => e.status === 'blocked').length} bloqueadas por seguridad`}
-        />
-
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="glass-panel rounded-xl p-3"><Stat label="Aprobaciones pendientes" value={pendingApprovals.length} hint={pendingApprovals.length > 0 ? 'Requieren revisión humana' : 'Sin bloqueos pendientes'} /></div>
+        <div className="glass-panel rounded-xl p-3"><Stat label="Ejecuciones registradas" value={executions.length} hint={`${executions.filter((e) => e.status === 'blocked').length} bloqueadas por seguridad`} /></div>
+        <div className="glass-panel rounded-xl p-3"><Stat label="Herramientas disponibles" value={catalog.length} hint="Catálogo registrado en el sistema" /></div>
+        <div className="glass-panel rounded-xl p-3"><Stat label="Workspaces de proyecto" value={projects.length} hint="Espacios de trabajo conocidos" /></div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-1 rounded-lg border border-line bg-raised p-1">
+      <div className="flex flex-wrap items-center gap-1 rounded-xl border border-line bg-surface/80 p-1.5 shadow-inner">
         {([
           ['approvals', `Aprobaciones humanas (${pendingApprovals.length})`],
           ['executions', `Registro de herramientas (${executions.length})`],
@@ -252,7 +251,7 @@ export function Tools() {
       </div>
 
       {tab === 'approvals' && (
-        <Card className="space-y-4">
+        <Card className="glass-panel space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
             <div>
               <h2 className="text-sm font-semibold text-ink">Cola de aprobaciones humanas</h2>
@@ -286,7 +285,7 @@ export function Tools() {
           ) : (
             <div className="space-y-3">
               {filteredApprovals.map((app) => (
-                <div key={app.id} className="space-y-3 rounded-xl border border-line bg-raised/25 p-4 text-xs">
+                <div key={app.id} className="space-y-3 rounded-xl border border-line bg-gradient-to-br from-surface to-raised/40 p-4 text-xs shadow-[0_10px_30px_rgba(0,0,0,0.12)]">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
@@ -365,7 +364,7 @@ export function Tools() {
       )}
 
       {tab === 'executions' && (
-        <Card className="space-y-4">
+        <Card className="glass-panel space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
             <div>
               <h2 className="text-sm font-semibold text-ink">Bitácora auditable de herramientas</h2>
@@ -396,7 +395,7 @@ export function Tools() {
           ) : (
             <div className="space-y-2.5">
               {filteredExecutions.map((ex) => (
-                <details key={ex.id} className="rounded-xl border border-line bg-raised/20 px-3.5 py-2.5 text-xs">
+                <details key={ex.id} className="rounded-xl border border-line bg-gradient-to-br from-surface to-raised/40 px-3.5 py-2.5 text-xs shadow-[0_8px_24px_rgba(0,0,0,0.10)]">
                   <summary className="flex cursor-pointer flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono font-medium text-ink">{ex.tool_name}</span>
@@ -456,7 +455,7 @@ export function Tools() {
 
       {tab === 'runner' && (
         <div className="grid gap-5 lg:grid-cols-[1.15fr_0.85fr]">
-          <Card className="space-y-4">
+          <Card className="glass-panel space-y-4">
             <div className="border-b border-line pb-3">
               <h2 className="text-sm font-semibold text-ink">Ejecutor controlado de workspace, Git y terminal</h2>
               <p className="text-xs text-muted">
@@ -536,7 +535,7 @@ export function Tools() {
             </form>
           </Card>
 
-          <Card className="space-y-3">
+          <Card className="glass-panel space-y-3">
             <h2 className="text-sm font-semibold text-ink">Resultado / Salida</h2>
             {!runnerOutput ? (
               <p className="text-xs text-muted">
