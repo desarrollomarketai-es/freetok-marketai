@@ -726,6 +726,10 @@ organizationRouter.get('/departments/:id/plans', (req, res) => {
       SELECT id, title, description, assigned_agent_id, status, priority, seq
       FROM tasks WHERE project_id = ? ORDER BY seq, created_at
     `).all(project.id),
+    latest_execution: db.prepare(`
+      SELECT id, status, started_at, finished_at, error, created_at
+      FROM executions WHERE project_id = ? ORDER BY created_at DESC LIMIT 1
+    `).get(project.id) ?? null,
   }))
   return res.json({ plans })
 })
