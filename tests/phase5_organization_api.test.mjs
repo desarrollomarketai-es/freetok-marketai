@@ -439,6 +439,12 @@ test('organization API initializes and protects the executive reporting hierarch
     const dgoApprovedProject = (await dgoApproval.json()).collaboration_project
     assert.equal(dgoApprovedProject.status, 'ready')
     assert.equal(dgoApprovedProject.approvals.length, 3)
+    const approvalDb = new DatabaseSync(join(dataDir, 'nexora.db'))
+    assert.equal(
+      approvalDb.prepare('SELECT plan_status FROM projects WHERE id = ?').get(jointProject.project_id).plan_status,
+      'approved',
+      'DGO approval must open the coordinator execution gate',
+    )
 
     const technologySpecialist = technologyDept.assignments.find((assignment) => !assignment.is_department_head)
     assert.ok(technologySpecialist)
@@ -470,6 +476,12 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(changedProject.plan_version, 3)
     assert.equal(changedProject.status, 'draft')
     assert.equal(changedProject.approvals.length, 3)
+    assert.equal(
+      approvalDb.prepare('SELECT plan_status FROM projects WHERE id = ?').get(jointProject.project_id).plan_status,
+      'draft',
+      'Editing a joint plan must revoke the coordinator execution gate',
+    )
+    approvalDb.close()
 
     const secondCollaborationResponse = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/collaboration-requests`, {
       method: 'POST', headers,
