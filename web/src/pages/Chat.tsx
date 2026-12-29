@@ -374,7 +374,7 @@ export function Chat() {
 
   return (
     <div className="flex h-[calc(100vh-8.5rem)] min-h-[560px] min-w-0 flex-col gap-3 md:flex-row md:gap-4">
-      <aside className="flex max-h-48 w-full min-w-0 shrink-0 flex-col gap-3 overflow-hidden rounded-2xl md:max-h-none md:w-64"> border border-white/[0.08] bg-gradient-to-b from-surface/95 to-raised/70 p-3 shadow-[0_18px_50px_-35px_rgba(49,92,245,0.4)] backdrop-blur-xl">
+      <aside className="flex max-h-48 w-full min-w-0 shrink-0 flex-col gap-3 overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-surface/95 to-raised/70 p-3 shadow-[0_18px_50px_-35px_rgba(49,92,245,0.4)] backdrop-blur-xl md:max-h-none md:w-64">
         <div className="px-1 pb-1"><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-turquoise">NEXORA / IA</p><h1 className="mt-1 text-lg font-bold tracking-tight text-ink">Chat inteligente</h1><p className="mt-1 text-xs text-muted">{conversations.length} conversaciones guardadas</p></div>
         <Button size="sm" onClick={startConversation} variant="outline" className="w-full border-blue/30 bg-blue/10 text-blue-100 hover:bg-blue/20">＋ Nueva conversación</Button>
         <div className="scrollbar-thin min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
