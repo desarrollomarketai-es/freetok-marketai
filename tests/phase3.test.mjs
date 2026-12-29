@@ -182,7 +182,7 @@ async function pollExecutionUntilPauseOrEnd(baseUrl, cookie, executionId, timeou
 }
 
 test('Fase 3: workspace seguro, Git, terminal sin shell, aprobaciones humanas, pausa/reanudación de agentes y OpenCode/ECC', async (t) => {
-  const tempRoot = mkdtempSync(join(tmpdir(), 'freetok-phase3-'))
+  const tempRoot = mkdtempSync(join(tmpdir(), 'nexora-phase3-'))
   const dataDir = join(tempRoot, 'data')
   const workspacesRoot = join(tempRoot, 'workspaces')
   const projectRepo = join(workspacesRoot, 'demo-repo')
@@ -204,8 +204,8 @@ test('Fase 3: workspace seguro, Git, terminal sin shell, aprobaciones humanas, p
 
   // Initialize real Git repo inside allowed workspace
   spawnSync('git', ['init'], { cwd: projectRepo, shell: false })
-  spawnSync('git', ['config', 'user.email', 'bot@freetok.local'], { cwd: projectRepo, shell: false })
-  spawnSync('git', ['config', 'user.name', 'FreeTok Bot'], { cwd: projectRepo, shell: false })
+  spawnSync('git', ['config', 'user.email', 'bot@nexora.local'], { cwd: projectRepo, shell: false })
+  spawnSync('git', ['config', 'user.name', 'NEXORA Bot'], { cwd: projectRepo, shell: false })
   writeFileSync(join(projectRepo, 'README.md'), '# Demo Repo\n', 'utf8')
   spawnSync('git', ['add', 'README.md'], { cwd: projectRepo, shell: false })
   spawnSync('git', ['commit', '-m', 'init'], { cwd: projectRepo, shell: false })
@@ -213,7 +213,7 @@ test('Fase 3: workspace seguro, Git, terminal sin shell, aprobaciones humanas, p
   // Populate OpenCode + ECC fixture files on host
   writeFileSync(join(opencodeDir, 'opencode.json'), JSON.stringify({
     $schema: 'https://opencode.ai/config.json',
-    model: 'freetok/auto:coding',
+    model: 'nexora/auto:coding',
   }, null, 2))
   writeFileSync(join(eccDir, 'agents', 'code-reviewer.md'), '---\nname: code-reviewer\ndescription: Revisa calidad y seguridad\n---\nVerificar manejo de errores.\n')
   writeFileSync(join(eccDir, 'commands', 'verify.md'), '---\ndescription: Verifica tests antes de entregar\n---\nEjecutar suite de pruebas.\n')
@@ -227,11 +227,11 @@ test('Fase 3: workspace seguro, Git, terminal sin shell, aprobaciones humanas, p
     env: {
       ...process.env,
       PORT: String(serverPort),
-      FREETOK_DATA: dataDir,
-      FREETOK_WORKSPACE_ROOT: workspacesRoot,
+      NEXORA_DATA: dataDir,
+      NEXORA_WORKSPACE_ROOT: workspacesRoot,
       OPENCODE_CONFIG_DIR: opencodeDir,
       ECC_DIR: eccDir,
-      FREETOK_AGENT_RETRY_DELAY_MS: '15',
+      NEXORA_AGENT_RETRY_DELAY_MS: '15',
       WEB_ORIGIN: baseUrl,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -249,7 +249,7 @@ test('Fase 3: workspace seguro, Git, terminal sin shell, aprobaciones humanas, p
   const reg1 = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: 'ops@freetok.test', password: 'password123' }),
+    body: JSON.stringify({ email: 'ops@nexora.test', password: 'password123' }),
   })
   assert.equal(reg1.status, 201)
   const cookie1 = cookieFrom(reg1)
@@ -257,14 +257,14 @@ test('Fase 3: workspace seguro, Git, terminal sin shell, aprobaciones humanas, p
   const reg2 = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: 'other@freetok.test', password: 'password123' }),
+    body: JSON.stringify({ email: 'other@nexora.test', password: 'password123' }),
   })
   assert.equal(reg2.status, 201)
   const cookie2 = cookieFrom(reg2)
 
   // Seed mock provider supporting tools & coding
   const { DatabaseSync } = await import('node:sqlite')
-  const testDb = new DatabaseSync(join(dataDir, 'freetok.db'))
+  const testDb = new DatabaseSync(join(dataDir, 'nexora.db'))
   testDb.exec(`
     UPDATE providers SET enabled = 0 WHERE source = 'builtin';
     INSERT INTO providers (id, name, base_url, needs_key, keyless_chat, enabled, source, cost_tier, rpm)
@@ -302,7 +302,7 @@ test('Fase 3: workspace seguro, Git, terminal sin shell, aprobaciones humanas, p
   const { project: manualProject } = await manualProjRes.json()
 
   // 2a. Path traversal & sensitive files & symlink escape must be blocked (403)
-  for (const dangerousPath of ['../outside/secret.txt', '../../data/.vault.key', '.env', 'freetok.db', 'escape-link.txt']) {
+  for (const dangerousPath of ['../outside/secret.txt', '../../data/.vault.key', '.env', 'nexora.db', 'escape-link.txt']) {
     const res = await fetch(`${baseUrl}/api/tools/execute`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', cookie: cookie1 },
