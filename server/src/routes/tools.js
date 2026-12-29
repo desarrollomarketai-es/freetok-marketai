@@ -1,3 +1,4 @@
+import { resolve } from 'node:path'
 import { Router } from 'express'
 import { requireAuth, requireRole } from '../lib/auth.js'
 import { db } from '../lib/db.js'
@@ -83,6 +84,18 @@ toolsRouter.post('/execute', toolsExecuteLimiter, async (req, res) => {
         type: 'workspace_project_required',
       },
     })
+  }
+
+  if (workspacePath && project) {
+    const projectWorkspace = resolveProjectWorkspace(project)
+    if (resolve(workspacePath) !== resolve(projectWorkspace)) {
+      return res.status(409).json({
+        error: {
+          message: 'El workspace solicitado no coincide con el workspace asignado al proyecto.',
+          type: 'workspace_project_path_mismatch',
+        },
+      })
+    }
   }
 
   let agent = null
