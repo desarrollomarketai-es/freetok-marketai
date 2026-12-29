@@ -164,7 +164,7 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(researchLead.agent_id, 'researcher')
     assert.equal(researchLead.reports_to_assignment_id, director.id)
     assert.match(researchLead.mission, /Investigación tecnológica y de mercado/)
-    assert.match(researchLead.instructions, /director\\/a del departamento/)
+    assert.match(researchLead.instructions, /director\/a del departamento/)
     assert.deepEqual(researchLead.responsibilities, [
       'Investigación técnica y de mercado, benchmarking e innovación.',
       'Dirigir y coordinar el equipo departamental',
