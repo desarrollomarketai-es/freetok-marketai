@@ -123,12 +123,12 @@ test('M0 programmability targets the production schema and exact app SQL identit
 test('M0 grants never reference stored procedures absent from the installer', () => {
   const sqlPath = path.resolve(process.cwd(), 'scripts/install_nexora_m0_programmability.sql')
   const sql = fs.readFileSync(sqlPath, 'utf8')
-  const created = new Set([...sql.matchAll(/CREATE PROCEDURE\\s+([A-Za-z0-9_]+)/gi)].map(match => match[1]))
-  const granted = [...sql.matchAll(/GRANT EXECUTE ON PROCEDURE\\s+nexora\\.([A-Za-z0-9_]+)/gi)].map(match => match[1])
+  const created = new Set([...sql.matchAll(/CREATE PROCEDURE\s+([A-Za-z0-9_]+)/gi)].map(match => match[1]))
+  const granted = [...sql.matchAll(/GRANT EXECUTE ON PROCEDURE\s+nexora\.([A-Za-z0-9_]+)/gi)].map(match => match[1])
 
   assert.ok(granted.length > 0, 'M0 must declare stored-procedure grants')
   for (const procedure of granted) {
     assert.ok(created.has(procedure), `GRANT references undefined procedure: ${procedure}`)
   }
-  assert.doesNotMatch(sql, /GRANT EXECUTE ON PROCEDURE nexora\\.sp_system_revoke_session/)
+  assert.doesNotMatch(sql, /GRANT EXECUTE ON PROCEDURE nexora\.sp_system_revoke_session/)
 })
