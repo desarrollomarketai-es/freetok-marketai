@@ -86,7 +86,7 @@ export function Layout() {
   const [mobileOpen, setMobileOpen] = useState(false)
   const title = TITLES[location.pathname] ?? (location.pathname.startsWith('/departments/') ? 'Oficina departamental' : 'NEXORA')
 
-  const navItems = (items: typeof NAV) => items.map((item) => (
+  const navItems = (items: { to: string; label: string; icon: string; end?: boolean }[]) => items.map((item) => (
     <NavLink key={item.to} to={item.to} end={item.end}
       onClick={() => setMobileOpen(false)}
       className={({ isActive }) => cx(
