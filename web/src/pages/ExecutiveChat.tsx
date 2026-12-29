@@ -7,6 +7,7 @@ type ExecutivePlan = { project: { id: string; name: string }; plan?: { summary: 
 type ExecutiveExecution = { execution: { id: string; status: string; total_steps?: number; completed_steps?: number; failed_steps?: number; error?: string | null; final_output?: string | null; steps?: Array<{ id: string; step_index: number; agent_id: string; phase: string; status: string; error: string | null; output_text: string | null }>; artifacts?: Array<{ id: string; title: string; kind: string }> } }
 type RecoveryProposal = { id: string; status: 'pending_approval' | 'applied' | 'rejected'; diagnosis: string; acceptance_criteria: string; proposed: { title: string; description: string; assigned_agent_id?: string | null }; decision_reason?: string | null }
 type ExecutiveDepartmentReport = { id: string; department_name: string; category: string; priority: string; title: string; summary: string; details: string; published_at: number }
+type ExecutiveJointProject = { id: string; project_id: string; project_name: string; status: string; plan_version: number; task_count: number; latest_execution_id: string | null; execution: { id: string; status: string; total_steps?: number; completed_steps?: number; failed_steps?: number; error?: string | null; final_output?: string | null } | null }
 type ExecutiveCollaborationRequest = {
   id: string
   source_department_name: string
@@ -43,6 +44,8 @@ export function ExecutiveChat() {
   const [recoveryBusy, setRecoveryBusy] = useState(false)
   const [departmentReports, setDepartmentReports] = useState<ExecutiveDepartmentReport[]>([])
   const [collaborationRequests, setCollaborationRequests] = useState<ExecutiveCollaborationRequest[]>([])
+  const [jointProjects, setJointProjects] = useState<ExecutiveJointProject[]>([])
+  const [jointActionId, setJointActionId] = useState<string | null>(null)
   const [decidingCollaborationId, setDecidingCollaborationId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -50,10 +53,12 @@ export function ExecutiveChat() {
     Promise.all([
       api.get<{ reports: ExecutiveDepartmentReport[] }>('/api/executive/reports'),
       api.get<{ requests: ExecutiveCollaborationRequest[] }>('/api/executive/collaboration-requests'),
-    ]).then(([reportResult, requestResult]) => {
+      api.get<{ projects: ExecutiveJointProject[] }>('/api/executive/collaboration-projects'),
+    ]).then(([reportResult, requestResult, jointResult]) => {
       if (!active) return
       setDepartmentReports(reportResult.reports || [])
       setCollaborationRequests(requestResult.requests || [])
+      setJointProjects(jointResult.projects || [])
     }).catch(() => { /* Executive chat remains available if an inbox cannot load. */ })
     return () => { active = false }
   }, [])
@@ -98,6 +103,26 @@ export function ExecutiveChat() {
   }, [plan?.project?.id, execution?.id, execution?.status])
 
 
+  async function refreshJointProjects() {
+    const result = await api.get<{ projects: ExecutiveJointProject[] }>('/api/executive/collaboration-projects')
+    setJointProjects(result.projects || [])
+  }
+
+  async function actOnJointProject(project: ExecutiveJointProject, action: 'run' | 'pause' | 'resume') {
+    if (jointActionId) return
+    setJointActionId(project.id); setError(null)
+    try {
+      const url = action === 'run'
+        ? '/api/executive/collaboration-projects/' + project.id + '/run'
+        : '/api/executive/collaboration-projects/' + project.id + '/executions/' + project.execution?.id + '/' + action
+      await api.post(url)
+      await refreshJointProjects()
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo actualizar la ejecución del proyecto conjunto')
+    } finally {
+      setJointActionId(null)
+    }
+  }
   async function decideCollaborationRequest(requestId: string, decision: 'approve' | 'reject') {
     if (decidingCollaborationId) return
     const decisionNote = window.prompt(decision === 'approve'
@@ -323,6 +348,41 @@ export function ExecutiveChat() {
         </section>
       )}
 
+      {jointProjects.length > 0 && (
+        <section className="mb-3 rounded-2xl border border-line bg-surface p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-ink">Proyectos conjuntos interdepartamentales</h2>
+              <p className="mt-1 text-xs text-muted">La Dirección General supervisa el inicio, pausa y reanudación después de las aprobaciones de ambos departamentos.</p>
+            </div>
+            <span className="rounded-full border border-line px-2 py-1 text-[10px] text-muted">{jointProjects.length} proyectos</span>
+          </div>
+          <div className="mt-3 max-h-96 space-y-2 overflow-y-auto">
+            {jointProjects.map((project) => {
+              const executionStatus = project.execution?.status
+              const canRun = project.status === 'ready' && !project.execution
+              const canPause = Boolean(project.execution?.id && ['queued', 'planning', 'running', 'consolidating'].includes(executionStatus || ''))
+              const canResume = Boolean(project.execution?.id && ['paused', 'waiting_approval', 'failed', 'cancelled'].includes(executionStatus || ''))
+              return (
+                <div key={project.id} className="rounded-lg border border-line bg-raised p-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-ink">{project.project_name}</p>
+                    <span className="rounded-full border border-line px-2 py-1 text-[10px] text-muted">{project.status === 'ready' ? 'Aprobado para ejecución' : project.status}</span>
+                  </div>
+                  <p className="mt-1 text-xs text-muted">Versión del plan {project.plan_version} · {project.task_count} tareas · Ejecución: {executionStatus || 'Sin iniciar'}</p>
+                  {project.execution?.error && <p className="mt-2 text-xs text-bad">{project.execution.error}</p>}
+                  {project.execution?.final_output && <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-muted">{project.execution.final_output.slice(0, 1200)}</p>}
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    {canRun && <Button size="sm" loading={jointActionId === project.id} disabled={Boolean(jointActionId)} onClick={() => void actOnJointProject(project, 'run')}>Iniciar proyecto</Button>}
+                    {canPause && <Button size="sm" variant="outline" loading={jointActionId === project.id} disabled={Boolean(jointActionId)} onClick={() => void actOnJointProject(project, 'pause')}>Pausar</Button>}
+                    {canResume && <Button size="sm" variant="outline" loading={jointActionId === project.id} disabled={Boolean(jointActionId)} onClick={() => void actOnJointProject(project, 'resume')}>Reanudar</Button>}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
       <div className="flex-1 space-y-4 overflow-y-auto rounded-2xl border border-line bg-surface p-5">
         {messages.length === 0 && (
           <div className="mx-auto mt-16 max-w-xl text-center">
