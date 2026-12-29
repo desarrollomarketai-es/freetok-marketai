@@ -174,7 +174,7 @@ organizationRouter.post('/initialize', mutate, (req, res) => {
           `MISIÓN: ${mission}`,
           'Dirigí el trabajo del equipo, descomponé objetivos en entregables verificables, controlá calidad y reportá avances, riesgos y bloqueos a Dirección General Operativa.',
           'No ejecutes ni apruebes acciones fuera de tus permisos. No delegues a agentes de otros departamentos. La ejecución de planes queda sujeta a aprobación humana explícita.',
-        ].join('\\n')
+        ].join('\n')
         db.prepare(`
           UPDATE department_agent_assignments
           SET mission = ?, instructions = ?, responsibilities_json = ?, delegation_policy_json = ?, updated_at = ?
