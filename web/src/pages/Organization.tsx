@@ -160,11 +160,22 @@ export function Organization() {
   const generalDirectorAssignment = assignments.find((assignment) =>
     assignment.agent_id === 'general_director_operativo' && assignment.enabled
   )
+  const selectedDepartment = departments.find((department) => department.id === assignmentDepartmentId)
+  const hasLocalHead = Boolean(selectedDepartment?.assignments.some((assignment) =>
+    assignment.is_department_head && assignment.enabled
+  ))
+  const localManagerOptions = assignments.filter((assignment) =>
+    assignment.enabled && assignment.department_id === assignmentDepartmentId
+  )
   const assignmentOptions = assignmentIsHead
     ? (generalDirectorAssignment ? [generalDirectorAssignment] : [])
-    : assignments.filter((assignment) =>
-        assignment.enabled && assignment.department_id === assignmentDepartmentId
-      )
+    : [
+        ...localManagerOptions,
+        ...(!hasLocalHead && generalDirectorAssignment &&
+          generalDirectorAssignment.department_id !== assignmentDepartmentId
+          ? [generalDirectorAssignment]
+          : []),
+      ]
 
   return (
     <div className="relative space-y-7 pb-8">
@@ -299,7 +310,7 @@ export function Organization() {
                       <option value="">{assignmentIsHead ? 'Seleccionar Dirección General' : 'Sin responsable asignado'}</option>
                       {assignmentOptions.map((assignment) => <option key={assignment.id} value={assignment.id}>{assignment.assignment_title} · {assignment.agent_name}</option>)}
                     </select>
-                    <p className="mt-1 text-[10px] text-muted">{assignmentIsHead ? 'Los responsables departamentales reportan directamente a Dirección General Operativa.' : 'Los especialistas reportan dentro de su propio departamento.'}</p>
+                    <p className="mt-1 text-[10px] text-muted">{assignmentIsHead ? 'Los responsables departamentales reportan directamente a Dirección General Operativa.' : hasLocalHead ? 'Los especialistas reportan dentro de su propio departamento.' : 'Si el departamento todavía no tiene responsable, puede reportar directamente a Dirección General Operativa.'}</p>
                   </Field>
                   <div className="flex justify-end"><Button type="submit" loading={saving}>Asignar agente</Button></div>
                 </form>
