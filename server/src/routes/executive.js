@@ -4,7 +4,7 @@ import { db } from '../lib/db.js'
 import { requireAuth, requireRole } from '../lib/auth.js'
 import { getAgentForUser } from '../agents/registry.js'
 import { runAgentTurn } from '../agents/runner.js'
-import { planProject, serializeProject } from '../agents/coordinator.js'
+import { getExecutionDetails, planProject, serializeProject, serializeTask } from '../agents/coordinator.js'
 
 export const executiveRouter = Router()
 executiveRouter.use(requireAuth, requireRole('owner', 'operator'))
@@ -281,6 +281,39 @@ ${extraContext}` : null,
       error: { message: error.message || 'No se pudo preparar el plan de trabajo', type: error.code || 'executive_delegation_failed' },
     })
   }
+})
+
+
+/**
+ * Read-only operational snapshot for the executive desk.
+ * The project and its latest execution are always scoped to the authenticated user.
+ */
+executiveRouter.get('/projects/:projectId/status', (req, res) => {
+  const project = db.prepare(
+    'SELECT * FROM projects WHERE id = ? AND user_id = ?',
+  ).get(req.params.projectId, req.user.id)
+  if (!project) {
+    return res.status(404).json({ error: { message: 'Proyecto no encontrado', type: 'project_not_found' } })
+  }
+
+  const tasks = db.prepare(
+    'SELECT * FROM tasks WHERE project_id = ? AND user_id = ? ORDER BY seq, created_at',
+  ).all(project.id, req.user.id).map(serializeTask)
+  const latest = db.prepare(
+    'SELECT id FROM executions WHERE project_id = ? AND user_id = ? ORDER BY created_at DESC LIMIT 1',
+  ).get(project.id, req.user.id)
+  const execution = latest ? getExecutionDetails(latest.id, req.user.id) : null
+
+  if (execution && execution.project_id !== project.id) {
+    return res.status(404).json({ error: { message: 'Ejecución no encontrada', type: 'execution_not_found' } })
+  }
+
+  return res.json({
+    project: serializeProject(project),
+    tasks,
+    execution,
+    observed_at: Date.now(),
+  })
 })
 
 export { organizationContext }
