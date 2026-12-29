@@ -373,8 +373,8 @@ export function Chat() {
   const activeProfile = profiles.find((p) => p.id === profile)
 
   return (
-    <div className="flex h-[calc(100vh-8.5rem)] min-h-[560px] gap-4">
-      <aside className="flex w-64 shrink-0 flex-col gap-3 rounded-2xl border border-white/[0.08] bg-gradient-to-b from-surface/95 to-raised/70 p-3 shadow-[0_18px_50px_-35px_rgba(49,92,245,0.4)] backdrop-blur-xl">
+    <div className="flex h-[calc(100vh-8.5rem)] min-h-[560px] min-w-0 flex-col gap-3 md:flex-row md:gap-4">
+      <aside className="flex max-h-48 w-full min-w-0 shrink-0 flex-col gap-3 overflow-hidden rounded-2xl md:max-h-none md:w-64"> border border-white/[0.08] bg-gradient-to-b from-surface/95 to-raised/70 p-3 shadow-[0_18px_50px_-35px_rgba(49,92,245,0.4)] backdrop-blur-xl">
         <div className="px-1 pb-1"><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-turquoise">NEXORA / IA</p><h1 className="mt-1 text-lg font-bold tracking-tight text-ink">Chat inteligente</h1><p className="mt-1 text-xs text-muted">{conversations.length} conversaciones guardadas</p></div>
         <Button size="sm" onClick={startConversation} variant="outline" className="w-full border-blue/30 bg-blue/10 text-blue-100 hover:bg-blue/20">＋ Nueva conversación</Button>
         <div className="scrollbar-thin min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
@@ -470,7 +470,7 @@ export function Chat() {
         </div>
       </aside>
 
-      <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-surface/95 via-surface/90 to-raised/60 shadow-[0_22px_60px_-38px_rgba(49,92,245,0.4)] backdrop-blur-xl">
+      <section className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-surface/95 via-surface/90 to-raised/60 shadow-[0_22px_60px_-38px_rgba(49,92,245,0.4)] backdrop-blur-xl">
         <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.08] bg-gradient-to-r from-blue/10 via-transparent to-violet/10 px-4 py-3">
           <select
             aria-label="Modelo"
@@ -480,7 +480,7 @@ export function Chat() {
               setModel(next)
               void persistSettings({ model: next })
             }}
-            className="h-9 min-w-[200px] flex-1 rounded-lg border border-line bg-surface px-2.5 text-sm text-ink focus:border-accent focus:outline-none"
+            className="h-9 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2.5 text-sm text-ink focus:border-accent focus:outline-none"
           >
             {models.length === 0 && <option value="">Sin modelos disponibles</option>}
             {Object.entries(grouped).map(([provider, list]) => (
