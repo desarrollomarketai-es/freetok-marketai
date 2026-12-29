@@ -121,7 +121,8 @@ authRouter.post('/login', authLoginLimiter, (req, res) => {
 })
 
 authRouter.post('/logout', (req, res) => {
-  destroySession(req.cookies?.[SESSION_COOKIE])\n  destroySession(req.cookies?.ftk_session)
+  destroySession(req.cookies?.[SESSION_COOKIE])
+  destroySession(req.cookies?.ftk_session)
   res.setHeader('set-cookie', clearCookie(isHttpsRequest(req)))
   res.json({ ok: true })
 })
