@@ -51,6 +51,8 @@ ni elimina datos.
 - UI y título: NEXORA.
 - Tema: `nexora.theme`, leyendo la clave antigua como fallback para conservar preferencias.
 - Proveedor OpenAI-compatible de ejemplo: `nexora`.
+- Cookie de sesión nueva: `nexora_session`; las sesiones `ftk_session` existentes siguen aceptándose y el logout elimina ambas.
+- Los tokens API nuevos usan el prefijo `nxr_`; los tokens anteriores `ftk_` siguen funcionando porque la autenticación valida su hash, no el prefijo.
 - Cabecera de perfil nueva: `x-nexora-profile`; se acepta `x-freetok-profile` como alias
   temporal de entrada.
 
