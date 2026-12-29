@@ -176,12 +176,14 @@ Las herramientas actuales se agrupan por nivel de riesgo:
 - Cada oficina muestra y administra memoria propia del director vigente: decisiones, estrategia, proyectos, lecciones, contexto y pendientes.
 - La identidad de memoria queda ligada al identificador de asignación; el reemplazo de director no hereda sus registros. El identificador se conserva como referencia histórica aunque se elimine la asignación.
 - Los registros privados se incorporan solo al contexto de esa oficina. Los registros `shared_dgo` se incorporan al contexto de Dirección General con contenido limitado y referencia temporal.
-- La curación es manual por owner/operator y permite archivar; no hay extracción automática de candidatos desde chats ni aprobación separada de propuestas generadas por IA todavía.
-- SQLite, instalador MariaDB y ETL incluyen la nueva tabla. La validación física en MariaDB/VPS sigue pendiente.
+- La curación manual sigue disponible, y ahora la oficina puede analizar el hilo persistido para generar hasta ocho propuestas de memoria mediante el agente. La extracción solo considera hechos y acuerdos explícitos, descarta candidatos inválidos y guarda todo como propuesta privada.
+- Las propuestas conservan organización, departamento, asignación de director, conversación de origen, categoría y confianza estimada. Owner/operator puede aprobar o rechazar; solo la aprobación crea un registro persistente. La operación de revisión y creación se ejecuta en una transacción.
+- La UI muestra propuestas pendientes y su estado; la IA no puede asignar visibilidad compartida ni escribir directamente en memoria definitiva. Para compartir con DGO, un responsable debe aprobar y marcar explícitamente el registro como compartido desde el flujo de memoria autorizado.
+- SQLite, instalador MariaDB y ETL incluyen `department_director_memory_proposals`. La validación física en MariaDB/VPS sigue pendiente.
 
 ### 6.4 Próxima etapa
 
-- Incorporar propuestas de memoria extraídas de conversaciones y ejecuciones, con revisión/aprobación antes de materializarlas.
+- Extender la extracción curada a resultados de ejecuciones y artefactos, además de conversaciones.
 - Añadir historial de cambios, edición controlada y búsqueda semántica/FTS de memoria departamental.
 - Completar informes estructurados de cada director a Dirección General y permitir solicitudes de información entre áreas con autorización.
 - Delegación entre departamentos únicamente cuando Dirección General autorice formalmente una colaboración.
