@@ -297,14 +297,16 @@ export function Memory() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight text-ink">Memoria persistente</h1>
-          <p className="text-sm text-muted">
-            Conocimiento operativo con procedencia, nivel de confianza, retención y trazabilidad histórica por scope.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
+      <section className="relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-[#102344] via-[#101b31] to-[#17152f] p-5 shadow-[0_24px_70px_rgba(3,10,25,0.38)] sm:p-7">
+        <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-[#315CF5]/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 right-1/3 size-64 rounded-full bg-[#18B6A4]/10 blur-3xl" />
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
+          <div className="max-w-2xl">
+            <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#78a9ff]">Conocimiento corporativo · Trazabilidad</p>
+            <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Centro de memoria <span className="bg-gradient-to-r from-[#7eb4ff] via-[#65d8d0] to-[#b39aff] bg-clip-text text-transparent">NEXORA</span></h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">Conocimiento operativo con procedencia, confianza, retención y evolución histórica de cada decisión.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
           {!isViewer && (
             <>
               <Button size="sm" variant="outline" onClick={() => void handleSweepExpired()}>
@@ -336,14 +338,14 @@ export function Memory() {
       )}
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Memorias activas" value={counts.active} hint="Excluye obsoletas" />
-        <Stat label="Decisiones aprobadas" value={counts.approved} hint="Prioridad máxima en contexto" />
-        <Stat label="Permanentes y operativas" value={counts.durable} hint="Conocimiento consolidado" />
-        <Stat label="Expiradas por barrer" value={counts.expired} hint="Pendientes de limpieza TTL" />
+        <div className="glass-panel rounded-xl p-3"><Stat label="Memorias activas" value={counts.active} hint="Excluye obsoletas" /></div>
+        <div className="glass-panel rounded-xl p-3"><Stat label="Decisiones aprobadas" value={counts.approved} hint="Prioridad máxima en contexto" /></div>
+        <div className="glass-panel rounded-xl p-3"><Stat label="Permanentes y operativas" value={counts.durable} hint="Conocimiento consolidado" /></div>
+        <div className="glass-panel rounded-xl p-3"><Stat label="Expiradas por barrer" value={counts.expired} hint="Pendientes de limpieza TTL" /></div>
       </div>
 
       {formMode !== 'closed' && !isViewer && (
-        <Card>
+        <Card className="glass-panel">
           <form onSubmit={handleSubmit} className="space-y-4">
             <h2 className="text-sm font-semibold text-ink">
               {formMode === 'create' ? 'Registrar nueva memoria' : 'Editar memoria existente'}
@@ -485,7 +487,7 @@ export function Memory() {
         </Card>
       )}
 
-      <Card className="space-y-3 p-4">
+      <Card className="glass-panel space-y-3 p-4">
         <div className="flex flex-wrap items-center gap-3">
           <form
             onSubmit={(e) => { e.preventDefault(); void loadList({ q: query }) }}
