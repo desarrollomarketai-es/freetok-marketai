@@ -5,6 +5,7 @@ import { useAuth } from '../lib/auth'
 import { Button, Card, Spinner } from '../components/ui'
 
 type DirectorTurn = { conversation_id: string; message: ChatMessage }
+type DepartmentPlan = { id: string; name: string; objective: string; plan_status: string; status: string; plan_summary?: string | null; created_at: number; tasks: Array<{ id: string; title: string; description: string; assigned_agent_id: string | null; status: string; priority: string; seq: number }> }
 
 export function DepartmentOffice() {
   const { departmentId = '' } = useParams()
@@ -15,6 +16,9 @@ export function DepartmentOffice() {
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [plans, setPlans] = useState<DepartmentPlan[]>([])
+  const [planObjective, setPlanObjective] = useState('')
+  const [planning, setPlanning] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -24,6 +28,9 @@ export function DepartmentOffice() {
         if (!active) return
         setOffice(result)
         setMessages(result.messages.map((message) => ({ id: message.id, role: message.role, content: message.content, created_at: message.created_at })))
+        api.get<{ plans: DepartmentPlan[] }>(`/api/organization/departments/${departmentId}/plans`)
+          .then((data) => { if (active) setPlans(data.plans) })
+          .catch((err) => { if (active) setError(err instanceof ApiError ? err.message : 'No se pudieron cargar los planes departamentales') })
       })
       .catch((err) => {
         if (active) setError(err instanceof ApiError ? err.message : 'No se pudo abrir la oficina departamental')
@@ -53,6 +60,32 @@ export function DepartmentOffice() {
     }
   }
 
+  async function preparePlan(event: React.FormEvent) {
+    event.preventDefault()
+    const objective = planObjective.trim()
+    if (!objective || planning) return
+    setPlanning(true)
+    setError(null)
+    try {
+      const result = await api.post<{ project?: DepartmentPlan; tasks?: DepartmentPlan['tasks']; plan_error?: string }>(
+        `/api/organization/departments/${departmentId}/plans`,
+        { objective },
+      )
+      if (result.project) {
+        setPlans((current) => [{
+          ...result.project!,
+          tasks: result.tasks ?? [],
+        }, ...current.filter((item) => item.id !== result.project!.id)])
+      }
+      if (result.plan_error) setError(`El plan quedó registrado, pero no pudo generarse: ${result.plan_error}`)
+      else setPlanObjective('')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo preparar el plan departamental')
+    } finally {
+      setPlanning(false)
+    }
+  }
+
   if (loading) return <div className="flex justify-center py-16"><Spinner className="size-6 text-muted" /></div>
   if (!office) {
     return <div className="mx-auto max-w-3xl space-y-4">
@@ -72,6 +105,61 @@ export function DepartmentOffice() {
         </div>
         <span className="rounded-full border border-ok/30 bg-ok/10 px-3 py-1 text-xs font-medium text-ok">Director activo</span>
       </div>
+
+      {!isViewer && (
+        <Card className="space-y-3">
+          <div>
+            <h2 className="text-sm font-semibold text-ink">Delegación departamental</h2>
+            <p className="mt-1 text-xs text-muted">El director preparará un plan usando únicamente los especialistas habilitados de este equipo.</p>
+          </div>
+          <form onSubmit={preparePlan} className="flex flex-col gap-2 sm:flex-row">
+            <textarea
+              value={planObjective}
+              onChange={(event) => setPlanObjective(event.target.value)}
+              placeholder="Describí el objetivo o trabajo que debe realizar el departamento…"
+              rows={2}
+              maxLength={8000}
+              className="min-w-0 flex-1 resize-y rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none placeholder:text-muted focus:border-accent"
+            />
+            <Button type="submit" loading={planning} disabled={!planObjective.trim()}>Preparar plan</Button>
+          </form>
+        </Card>
+      )}
+
+      {plans.length > 0 && (
+        <Card className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-sm font-semibold text-ink">Planes del departamento</h2>
+            <span className="text-[10px] text-muted">{plans.length} registrados</span>
+          </div>
+          {plans.map((plan) => (
+            <div key={plan.id} className="space-y-2 border-t border-line pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium text-ink">{plan.name}</p>
+                <span className="rounded-full border border-line px-2 py-1 text-[10px] text-muted">{plan.plan_status === 'draft' ? 'Borrador' : plan.plan_status}</span>
+              </div>
+              <p className="text-xs text-muted">{plan.objective}</p>
+              {plan.plan_summary && <p className="text-xs leading-5 text-muted">{plan.plan_summary}</p>}
+              {plan.tasks?.length > 0 ? (
+                <div className="space-y-1.5">
+                  {plan.tasks.map((task) => (
+                    <div key={task.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-raised/40 px-3 py-2">
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-ink">{task.title}</p>
+                        <p className="text-[10px] text-muted">Especialista: {task.assigned_agent_id || 'Sin asignar'}</p>
+                      </div>
+                      <span className="text-[10px] text-muted">{task.status}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : plan.plan_status === 'failed' ? (
+                <p className="text-xs text-bad">No se pudo generar el plan. Revisá el chat del director y volvé a intentarlo con un objetivo más preciso.</p>
+              ) : <p className="text-xs text-muted">Plan todavía sin tareas.</p>}
+              <p className="text-[10px] text-muted">La aprobación y ejecución permanecen bloqueadas hasta completar la validación de alcance departamental.</p>
+            </div>
+          ))}
+        </Card>
+      )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
         <Card className="flex min-h-[560px] flex-col">
