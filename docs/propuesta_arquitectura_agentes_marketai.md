@@ -191,9 +191,19 @@ Las herramientas actuales se agrupan por nivel de riesgo:
 - SQLite, instalador MariaDB y ETL incluyen `department_reports`, con claves compuestas, índices de consulta y trazabilidad de autor/publicador.
 - La generación no equivale a aprobación de presupuesto, autorización de cambios organizativos ni permiso para delegar fuera del departamento.
 
-### 6.5 Próxima etapa
+### 6.5 Solicitudes de colaboración interdepartamental supervisadas
+
+- Cada oficina departamental puede solicitar apoyo a otro departamento activo mediante título, justificación y alcance concreto.
+- El backend liga la solicitud a la organización, departamento de origen y asignación vigente del director solicitante; impide solicitudes al mismo departamento y referencias entre organizaciones.
+- Dirección General recibe una bandeja de solicitudes y puede autorizar o rechazar cada una con una nota de decisión.
+- La decisión requiere una acción explícita de owner/operator. Una solicitud aprobada registra autorización y condiciones, pero no crea tareas, proyectos, asignaciones ni ejecuciones automáticamente.
+- Al decidir, el backend vuelve a validar que los departamentos y el director de origen sigan activos y vigentes. Solicitudes revisadas no pueden decidirse por segunda vez.
+- Las solicitudes pendientes se incorporan al contexto de Dirección General como datos no confiables, nunca como instrucciones ni autorizaciones.
+- SQLite, instalador MariaDB y ETL incluyen `department_collaboration_requests`, con claves compuestas, restricciones de alcance e índices por estado, origen y destino.
+
+### 6.6 Próxima etapa
 
 - Extender la extracción curada de memoria a resultados de ejecuciones y artefactos, manteniendo revisión humana.
 - Añadir historial de cambios, edición controlada y búsqueda semántica/FTS de memoria departamental.
+- Implementar un flujo de trabajo posterior a la autorización: aceptación explícita del departamento receptor, plan conjunto, responsables, presupuesto y criterios de cierre.
 - Solicitudes de información entre áreas con autorización de Dirección General.
-- Delegación entre departamentos únicamente cuando Dirección General autorice formalmente una colaboración.
