@@ -4,7 +4,7 @@ import { db } from '../lib/db.js'
 import { requireAuth, requireRole } from '../lib/auth.js'
 import { getAgentForUser } from '../agents/registry.js'
 import { runAgentTurn } from '../agents/runner.js'
-import { getExecutionDetails, planProject, serializeProject, serializeTask } from '../agents/coordinator.js'
+import { getExecutionDetails, planProject, resolveTaskRoutingDecision, serializeProject, serializeTask } from '../agents/coordinator.js'
 
 export const executiveRouter = Router()
 executiveRouter.use(requireAuth, requireRole('owner', 'operator'))
@@ -281,6 +281,197 @@ ${extraContext}` : null,
       error: { message: error.message || 'No se pudo preparar el plan de trabajo', type: error.code || 'executive_delegation_failed' },
     })
   }
+})
+
+
+/**
+ * Recovery proposals are persisted as drafts. Only an owner can approve them;
+ * approval revalidates organization assignment and applies the task update atomically.
+ */
+executiveRouter.get('/projects/:projectId/recovery-proposals', (req, res) => {
+  const project = db.prepare(
+    'SELECT id FROM projects WHERE id = ? AND user_id = ?',
+  ).get(req.params.projectId, req.user.id)
+  if (!project) return res.status(404).json({ error: { message: 'Proyecto no encontrado', type: 'project_not_found' } })
+
+  const proposals = db.prepare(`
+    SELECT * FROM task_recovery_proposals
+    WHERE project_id = ? AND user_id = ? AND organization_id = ?
+    ORDER BY created_at DESC
+  `).all(project.id, req.user.id, req.user.organization_id || 'marketai')
+    .map((row) => ({
+      ...row,
+      original: JSON.parse(row.original_json),
+      proposed: JSON.parse(row.proposed_json),
+    }))
+  return res.json({ proposals })
+})
+
+executiveRouter.post('/projects/:projectId/recovery-proposals', (req, res) => {
+  const project = db.prepare(
+    'SELECT * FROM projects WHERE id = ? AND user_id = ?',
+  ).get(req.params.projectId, req.user.id)
+  if (!project) return res.status(404).json({ error: { message: 'Proyecto no encontrado', type: 'project_not_found' } })
+
+  const body = req.body ?? {}
+  const taskId = typeof body.task_id === 'string' ? body.task_id.trim() : ''
+  const diagnosis = typeof body.diagnosis === 'string' ? body.diagnosis.trim() : ''
+  const criteria = typeof body.acceptance_criteria === 'string' ? body.acceptance_criteria.trim() : ''
+  const title = typeof body.proposed_title === 'string' ? body.proposed_title.trim() : ''
+  const description = typeof body.proposed_description === 'string' ? body.proposed_description.trim() : ''
+  const proposedAgentId = typeof body.proposed_agent_id === 'string' && body.proposed_agent_id.trim()
+    ? body.proposed_agent_id.trim()
+    : null
+
+  if (!taskId || !diagnosis || !criteria || !title || !description ||
+      diagnosis.length > 10000 || criteria.length > 5000 || title.length > 140 || description.length > 20000) {
+    return res.status(400).json({ error: { message: 'La propuesta requiere tarea, diagnóstico, instrucciones y criterios válidos', type: 'invalid_recovery_proposal' } })
+  }
+
+  const task = db.prepare(
+    'SELECT * FROM tasks WHERE id = ? AND project_id = ? AND user_id = ?',
+  ).get(taskId, project.id, req.user.id)
+  if (!task) return res.status(404).json({ error: { message: 'Tarea no encontrada en este proyecto', type: 'task_not_found' } })
+  if (!['failed', 'paused', 'cancelled', 'pending', 'planned', 'waiting_approval'].includes(task.status)) {
+    return res.status(409).json({ error: { message: 'La tarea no está en un estado apto para preparar recuperación', type: 'task_not_recoverable' } })
+  }
+
+  const agentId = proposedAgentId || task.assigned_agent_id
+  if (agentId) {
+    const eligible = db.prepare(`
+      SELECT a.id
+      FROM agents a
+      JOIN department_agent_assignments da ON da.agent_id = a.id AND da.organization_id = ?
+      JOIN departments d ON d.id = da.department_id AND d.organization_id = da.organization_id
+      WHERE a.id = ? AND a.user_id IS NULL AND a.source = 'builtin' AND a.enabled = 1
+        AND da.enabled = 1 AND d.status = 'active'
+        AND a.id NOT IN ('coordinator', 'general_director_operativo')
+      LIMIT 1
+    `).get(req.user.organization_id || 'marketai', agentId)
+    if (!eligible) return res.status(400).json({ error: { message: 'El agente propuesto no está habilitado en el organigrama de esta organización', type: 'recovery_agent_not_assigned' } })
+  }
+
+  const id = randomUUID()
+  const now = Date.now()
+  const original = {
+    title: task.title,
+    description: task.description,
+    assigned_agent_id: task.assigned_agent_id,
+  }
+  const proposed = {
+    title: title.slice(0, 140),
+    description,
+    assigned_agent_id: agentId,
+  }
+  db.prepare(`
+    INSERT INTO task_recovery_proposals (
+      id, organization_id, project_id, task_id, user_id, status,
+      diagnosis, acceptance_criteria, original_json, proposed_json, created_at
+    ) VALUES (?, ?, ?, ?, ?, 'pending_approval', ?, ?, ?, ?, ?)
+  `).run(
+    id, req.user.organization_id || 'marketai', project.id, task.id, req.user.id,
+    diagnosis, criteria, JSON.stringify(original), JSON.stringify(proposed), now,
+  )
+  const proposal = db.prepare('SELECT * FROM task_recovery_proposals WHERE id = ?').get(id)
+  return res.status(201).json({
+    proposal: {
+      ...proposal,
+      original,
+      proposed,
+    },
+    approval_required: true,
+  })
+})
+
+executiveRouter.post('/recovery-proposals/:proposalId/decision', requireRole('owner'), (req, res) => {
+  const proposal = db.prepare(`
+    SELECT * FROM task_recovery_proposals
+    WHERE id = ? AND user_id = ? AND organization_id = ?
+  `).get(req.params.proposalId, req.user.id, req.user.organization_id || 'marketai')
+  if (!proposal) return res.status(404).json({ error: { message: 'Propuesta no encontrada', type: 'recovery_proposal_not_found' } })
+  if (proposal.status !== 'pending_approval') {
+    return res.status(409).json({ error: { message: 'La propuesta ya fue resuelta', type: 'recovery_proposal_already_decided' } })
+  }
+
+  const decision = req.body?.decision
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 2000) : null
+  const now = Date.now()
+  if (decision === 'reject') {
+    db.prepare(`
+      UPDATE task_recovery_proposals
+      SET status = 'rejected', decision_reason = ?, reviewed_by_user_id = ?, reviewed_at = ?
+      WHERE id = ? AND status = 'pending_approval'
+    `).run(reason, req.user.id, now, proposal.id)
+    return res.json({ ok: true, status: 'rejected' })
+  }
+  if (decision !== 'approve') {
+    return res.status(400).json({ error: { message: 'La decisión debe ser approve o reject', type: 'invalid_recovery_decision' } })
+  }
+
+  const task = db.prepare(
+    'SELECT * FROM tasks WHERE id = ? AND project_id = ? AND user_id = ?',
+  ).get(proposal.task_id, proposal.project_id, req.user.id)
+  if (!task) return res.status(404).json({ error: { message: 'La tarea original ya no existe', type: 'task_not_found' } })
+  const original = JSON.parse(proposal.original_json)
+  const proposed = JSON.parse(proposal.proposed_json)
+  if (task.title !== original.title || task.description !== original.description ||
+      task.assigned_agent_id !== original.assigned_agent_id ||
+      !['failed', 'paused', 'cancelled', 'pending', 'planned', 'waiting_approval'].includes(task.status)) {
+    return res.status(409).json({ error: { message: 'La tarea cambió desde que se preparó la propuesta. Generá una nueva propuesta con el estado actual.', type: 'recovery_proposal_stale' } })
+  }
+
+  const agentId = proposed.assigned_agent_id
+  const agent = agentId ? getAgentForUser(agentId, req.user.id) : null
+  if (agentId && !agent) return res.status(409).json({ error: { message: 'El agente propuesto ya no está disponible', type: 'recovery_agent_unavailable' } })
+  if (agentId) {
+    const eligible = db.prepare(`
+      SELECT 1
+      FROM department_agent_assignments da
+      JOIN departments d ON d.id = da.department_id AND d.organization_id = da.organization_id
+      JOIN agents a ON a.id = da.agent_id
+      WHERE da.organization_id = ? AND da.agent_id = ? AND da.enabled = 1
+        AND d.status = 'active' AND a.enabled = 1 AND a.user_id IS NULL AND a.source = 'builtin'
+        AND a.id NOT IN ('coordinator', 'general_director_operativo')
+      LIMIT 1
+    `).get(req.user.organization_id || 'marketai', agentId)
+    if (!eligible) return res.status(409).json({ error: { message: 'El agente ya no pertenece al organigrama habilitado', type: 'recovery_agent_not_assigned' } })
+  }
+
+  const project = db.prepare('SELECT * FROM projects WHERE id = ? AND user_id = ?').get(proposal.project_id, req.user.id)
+  const routing = resolveTaskRoutingDecision({
+    userId: req.user.id,
+    agent,
+    overrideProfile: task.route_profile ?? project?.default_profile ?? null,
+    overrideModel: task.model ?? project?.default_model ?? null,
+    promptText: `${project?.objective ?? ''}\\n${proposed.title}\\n${proposed.description}`,
+  })
+
+  db.exec('BEGIN')
+  try {
+    db.prepare(`
+      UPDATE tasks
+      SET title = ?, description = ?, assigned_agent_id = ?, status = 'pending',
+          error = NULL, result_summary = NULL, routing_decision_json = ?, updated_at = ?
+      WHERE id = ? AND user_id = ?
+    `).run(
+      proposed.title, proposed.description, agentId, JSON.stringify(routing), now, task.id, req.user.id,
+    )
+    db.prepare(`
+      UPDATE task_recovery_proposals
+      SET status = 'applied', decision_reason = ?, reviewed_by_user_id = ?, reviewed_at = ?, applied_at = ?
+      WHERE id = ? AND status = 'pending_approval'
+    `).run(reason, req.user.id, now, now, proposal.id)
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+
+  return res.json({
+    ok: true,
+    status: 'applied',
+    task: serializeTask(db.prepare('SELECT * FROM tasks WHERE id = ? AND user_id = ?').get(task.id, req.user.id)),
+  })
 })
 
 
