@@ -524,7 +524,6 @@ export const C1_MIGRATIONS = [
       `)
     },
   },
-,
 
   {
     version: '011_c1_department_reports',
