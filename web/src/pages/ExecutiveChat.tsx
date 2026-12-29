@@ -7,6 +7,18 @@ type ExecutivePlan = { project: { id: string; name: string }; plan?: { summary: 
 type ExecutiveExecution = { execution: { id: string; status: string; total_steps?: number; completed_steps?: number; failed_steps?: number; error?: string | null; final_output?: string | null; steps?: Array<{ id: string; step_index: number; agent_id: string; phase: string; status: string; error: string | null; output_text: string | null }>; artifacts?: Array<{ id: string; title: string; kind: string }> } }
 type RecoveryProposal = { id: string; status: 'pending_approval' | 'applied' | 'rejected'; diagnosis: string; acceptance_criteria: string; proposed: { title: string; description: string; assigned_agent_id?: string | null }; decision_reason?: string | null }
 type ExecutiveDepartmentReport = { id: string; department_name: string; category: string; priority: string; title: string; summary: string; details: string; published_at: number }
+type ExecutiveCollaborationRequest = {
+  id: string
+  source_department_name: string
+  target_department_name: string
+  title: string
+  justification: string
+  requested_scope: string
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled'
+  decision_note: string
+  created_at: number
+  reviewed_at: number | null
+}
 
 export function ExecutiveChat() {
   const [conversationId, setConversationId] = useState<string | null>(null)
@@ -27,12 +39,19 @@ export function ExecutiveChat() {
   const [recoveryAgentId, setRecoveryAgentId] = useState('')
   const [recoveryBusy, setRecoveryBusy] = useState(false)
   const [departmentReports, setDepartmentReports] = useState<ExecutiveDepartmentReport[]>([])
+  const [collaborationRequests, setCollaborationRequests] = useState<ExecutiveCollaborationRequest[]>([])
+  const [decidingCollaborationId, setDecidingCollaborationId] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
-    api.get<{ reports: ExecutiveDepartmentReport[] }>('/api/executive/reports')
-      .then((result) => { if (active) setDepartmentReports(result.reports || []) })
-      .catch(() => { /* The executive conversation remains available if the report inbox cannot load. */ })
+    Promise.all([
+      api.get<{ reports: ExecutiveDepartmentReport[] }>('/api/executive/reports'),
+      api.get<{ requests: ExecutiveCollaborationRequest[] }>('/api/executive/collaboration-requests'),
+    ]).then(([reportResult, requestResult]) => {
+      if (!active) return
+      setDepartmentReports(reportResult.reports || [])
+      setCollaborationRequests(requestResult.requests || [])
+    }).catch(() => { /* Executive chat remains available if an inbox cannot load. */ })
     return () => { active = false }
   }, [])
 
@@ -74,6 +93,27 @@ export function ExecutiveChat() {
     const timer = window.setInterval(() => { void refresh() }, 4000)
     return () => { active = false; window.clearInterval(timer) }
   }, [plan?.project?.id, execution?.id, execution?.status])
+
+
+  async function decideCollaborationRequest(requestId: string, decision: 'approve' | 'reject') {
+    if (decidingCollaborationId) return
+    const decisionNote = window.prompt(decision === 'approve'
+      ? 'Condiciones o límites de la autorización (opcional):'
+      : 'Motivo del rechazo (opcional):') || ''
+    setDecidingCollaborationId(requestId)
+    setError(null)
+    try {
+      const result = await api.post<{ request: ExecutiveCollaborationRequest }>(
+        `/api/executive/collaboration-requests/${requestId}/decision`,
+        { decision, decision_note: decisionNote },
+      )
+      setCollaborationRequests((current) => current.map((item) => item.id === requestId ? result.request : item))
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo registrar la decisión sobre la colaboración')
+    } finally {
+      setDecidingCollaborationId(null)
+    }
+  }
 
   async function send() {
     const message = draft.trim()
@@ -235,6 +275,39 @@ export function ExecutiveChat() {
                 {report.details && <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-muted">{report.details}</p>}
                 <p className="mt-2 text-[10px] text-muted">Publicado: {new Date(report.published_at).toLocaleString()}</p>
               </details>
+            ))}
+          </div>
+        </section>
+      )}
+
+
+      {collaborationRequests.length > 0 && (
+        <section className="mb-3 rounded-2xl border border-line bg-surface p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-ink">Solicitudes de colaboración interdepartamental</h2>
+              <p className="mt-1 text-xs text-muted">La Dirección General autoriza o rechaza cada colaboración antes de que se asigne trabajo.</p>
+            </div>
+            <span className="rounded-full border border-line px-2 py-1 text-[10px] text-muted">{collaborationRequests.filter((item) => item.status === 'pending').length} pendientes</span>
+          </div>
+          <div className="mt-3 max-h-72 space-y-2 overflow-y-auto">
+            {collaborationRequests.map((request) => (
+              <div key={request.id} className="rounded-lg border border-line bg-raised p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-ink">{request.source_department_name} → {request.target_department_name}</p>
+                  <span className="rounded-full border border-line px-2 py-1 text-[10px] text-muted">{request.status === 'pending' ? 'Pendiente' : request.status === 'approved' ? 'Autorizada' : request.status === 'rejected' ? 'Rechazada' : 'Cancelada'}</span>
+                </div>
+                <p className="mt-2 text-xs font-medium text-ink">{request.title}</p>
+                <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-muted">{request.justification}</p>
+                <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-muted">Apoyo solicitado: {request.requested_scope}</p>
+                {request.decision_note && <p className="mt-2 text-xs text-muted">Condiciones/decisión: {request.decision_note}</p>}
+                {request.status === 'pending' && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Button type="button" size="sm" loading={decidingCollaborationId === request.id} disabled={Boolean(decidingCollaborationId)} onClick={() => decideCollaborationRequest(request.id, 'approve')}>Autorizar colaboración</Button>
+                    <Button type="button" size="sm" variant="outline" disabled={Boolean(decidingCollaborationId)} onClick={() => decideCollaborationRequest(request.id, 'reject')}>Rechazar</Button>
+                  </div>
+                )}
+              </div>
             ))}
           </div>
         </section>
