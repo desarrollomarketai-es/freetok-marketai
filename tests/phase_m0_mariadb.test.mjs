@@ -156,6 +156,20 @@ test('ETL resolves the same default SQLite database as the current runtime', () 
 })
 
 
+test('M0 MariaDB installer and ETL preserve task recovery proposals', () => {
+  const ddl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/install_nexora_m0.sql'), 'utf8')
+  const etl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/etl_sqlite_to_mariadb.mjs'), 'utf8')
+  const proposals = ddl.match(/CREATE TABLE IF NOT EXISTS task_recovery_proposals \\(([\\s\\S]*?)\\) ENGINE=InnoDB/)
+  assert.ok(proposals, 'MariaDB installer must create task_recovery_proposals')
+  assert.match(proposals[1], /FOREIGN KEY \\(organization_id, project_id\\)/)
+  assert.match(proposals[1], /FOREIGN KEY \\(organization_id, project_id, task_id\\)/)
+  for (const column of ['diagnosis', 'acceptance_criteria', 'original_json', 'proposed_json', 'reviewed_by_user_id', 'reviewed_at', 'applied_at']) {
+    assert.match(proposals[1], new RegExp('\\\\b' + column + '\\\\b'))
+  }
+  assert.ok(etl.indexOf("'task_recovery_proposals'") > etl.indexOf("'tasks'"))
+  assert.ok(etl.indexOf("'task_recovery_proposals'") < etl.indexOf("'executions'"))
+})
+
 test('M0 MariaDB installer and ETL preserve organization departments and agent hierarchy', () => {
   const ddl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/install_nexora_m0.sql'), 'utf8')
   const etl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/etl_sqlite_to_mariadb.mjs'), 'utf8')
