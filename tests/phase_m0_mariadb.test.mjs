@@ -216,3 +216,16 @@ test('M0 MariaDB installer and ETL preserve organization departments and agent h
   assert.match(etl, /orphanAssignments/)
   assert.match(etl, /orphanReportingLines/)
 })
+
+
+test('M0 installer and ETL preserve assignment-scoped department director memory', () => {
+  const ddl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/install_nexora_m0.sql'), 'utf8')
+  const etl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/etl_sqlite_to_mariadb.mjs'), 'utf8')
+  const memory = ddl.match(/CREATE TABLE IF NOT EXISTS department_director_memories \(([\s\S]*?)\) ENGINE=InnoDB/)
+  assert.ok(memory, 'MariaDB installer must create department_director_memories')
+  assert.match(memory[1], /FOREIGN KEY \(organization_id, department_id\)/)
+  assert.match(memory[1], /FOREIGN KEY \(organization_id, director_assignment_id\)/)
+  assert.match(memory[1], /visibility\s+ENUM\('private','shared_dgo'\)/)
+  assert.ok(etl.includes("'department_director_memories'"), 'ETL must migrate director memory')
+  assert.ok(etl.indexOf("'department_agent_assignments'") < etl.indexOf("'department_director_memories'"))
+})
