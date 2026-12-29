@@ -160,15 +160,17 @@ Las herramientas actuales se agrupan por nivel de riesgo:
 - Los planes se relacionan con organización, departamento y asignación responsable mediante `department_director_projects`. La migración SQLite, el DDL MariaDB y el orden ETL contemplan esa relación.
 - La UI departamental permite formular objetivos y consultar planes, tareas y especialistas propuestos.
 
-### 6.2 Límite de seguridad vigente
+### 6.2 Aprobación y ejecución departamental
 
-Los planes departamentales se guardan como borradores y **todavía no pueden aprobarse ni ejecutarse**. Las rutas generales de proyectos, tareas, ejecuciones y recuperación ejecutiva bloquean modificaciones sobre estos proyectos para impedir que se eluda el alcance departamental. Esta restricción es intencional: no se habilitará la ejecución hasta validar nuevamente al director vigente y comprobar que cada agente de las tareas siga habilitado y asignado al mismo departamento al aprobar, ejecutar y reanudar.
+- La oficina ofrece acciones separadas de **Aprobar plan** e **Iniciar ejecución**. Preparar un plan nunca lo aprueba ni lo ejecuta automáticamente.
+- Antes de aprobar y antes de cada ejecución/reanudación, el backend vuelve a comprobar que la organización y el departamento estén activos, que la asignación original siga siendo el director vigente y que todas las tareas tengan un especialista actualmente habilitado en ese departamento.
+- Si el director cambia, el departamento se deshabilita o un especialista deja de pertenecer al equipo, la transición se rechaza con conflicto y se informa el alcance inválido.
+- Los endpoints generales de proyectos, tareas, ejecuciones y recuperación ejecutiva siguen bloqueando modificaciones sobre proyectos departamentales. Solo las rutas de la oficina pueden aprobar y ejecutar estos proyectos.
+- La oficina consulta el estado de la última ejecución y actualiza automáticamente mientras haya una ejecución activa.
 
 ### 6.3 Próxima etapa
 
-- Validación de vigencia del director y del roster en cada transición de aprobación/ejecución.
-- Aprobación humana explícita y ejecución supervisada de planes departamentales.
-- Restricciones de reasignación para impedir agentes de otras áreas.
+- Supervisión más completa de entregables, errores y resultados por director, con reportes a Dirección General.
 - Memoria semántica de largo plazo por instancia de director, con permisos y alcance organizacional.
 - Delegación entre departamentos únicamente cuando Dirección General autorice formalmente una colaboración.
 
