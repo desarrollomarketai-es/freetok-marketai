@@ -1122,7 +1122,8 @@ async function runOrchestratedExecution({ executionId, userId, project, task, mo
       // A director, specialist, department, or plan may have changed while the agent was working.
       if (jointTaskScope) {
         const latestScope = db.prepare(`
-          SELECT cp.status AS collaboration_status, cp.plan_version,
+          SELECT cp.id AS collaboration_project_id, cp.organization_id,
+            cp.status AS collaboration_status, cp.plan_version,
             cpt.plan_version AS task_plan_version, cpt.department_id, cpt.director_assignment_id,
             cp.source_department_id, cp.target_department_id,
             cp.source_director_assignment_id, cp.target_director_assignment_id,
@@ -1155,7 +1156,7 @@ async function runOrchestratedExecution({ executionId, userId, project, task, mo
           WHERE collaboration_project_id = (
             SELECT collaboration_project_id FROM department_collaboration_project_tasks WHERE task_id = ? LIMIT 1
           ) AND organization_id = ? AND plan_version = ? AND decision = 'approved'
-        `).get(t.id, latestScope.organization_id ?? jointTaskScope.organization_id, latestScope.plan_version).count : 0
+        `).get(latestScope.collaboration_project_id, latestScope.organization_id, latestScope.plan_version).count : 0
         const latestDirectorId = latestScope?.department_id === latestScope?.source_department_id
           ? latestScope?.source_director_assignment_id : latestScope?.target_director_assignment_id
         const stillApproved = latestScope &&
