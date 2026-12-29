@@ -142,7 +142,7 @@ tokenRouter.post('/', sensitiveActionLimiter, (req, res) => {
     scope = req.body.scope.trim().toLowerCase()
   }
 
-  const raw = `ftk_${randomToken(24)}`
+  const raw = `nxr_${randomToken(24)}`
   const scopes = [scope]
   const scopesJson = JSON.stringify(scopes)
   const info = db.prepare('INSERT INTO api_tokens (user_id, token_hash, prefix, name, scopes_json, created_at) VALUES (?, ?, ?, ?, ?, ?)')
