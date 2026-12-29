@@ -30,6 +30,11 @@ export function DepartmentOffice() {
   const [reviewingProposalId, setReviewingProposalId] = useState<string | null>(null)
   const [generatingReport, setGeneratingReport] = useState(false)
   const [publishingReportId, setPublishingReportId] = useState<string | null>(null)
+  const [collaborationTargetId, setCollaborationTargetId] = useState('')
+  const [collaborationTitle, setCollaborationTitle] = useState('')
+  const [collaborationJustification, setCollaborationJustification] = useState('')
+  const [collaborationScope, setCollaborationScope] = useState('')
+  const [submittingCollaboration, setSubmittingCollaboration] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -180,6 +185,43 @@ export function DepartmentOffice() {
     }
   }
 
+
+  async function submitCollaborationRequest(event: React.FormEvent) {
+    event.preventDefault()
+    if (!office || submittingCollaboration) return
+    const targetId = collaborationTargetId || office.collaboration_targets[0]?.id || ''
+    if (!targetId || !collaborationTitle.trim() || !collaborationJustification.trim() || !collaborationScope.trim()) return
+    setSubmittingCollaboration(true)
+    setError(null)
+    try {
+      const result = await api.post<{ request: DepartmentOfficeData['collaboration_requests'][number] }>(
+        `/api/organization/departments/${departmentId}/collaboration-requests`,
+        {
+          target_department_id: targetId,
+          title: collaborationTitle,
+          justification: collaborationJustification,
+          requested_scope: collaborationScope,
+        },
+      )
+      const target = office.collaboration_targets.find((item) => item.id === targetId)
+      setOffice((current) => current ? {
+        ...current,
+        collaboration_requests: [{
+          ...result.request,
+          source_department_name: current.department.name,
+          target_department_name: target?.name || 'Departamento de destino',
+        }, ...current.collaboration_requests],
+      } : current)
+      setCollaborationTitle('')
+      setCollaborationJustification('')
+      setCollaborationScope('')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo enviar la solicitud de colaboración')
+    } finally {
+      setSubmittingCollaboration(false)
+    }
+  }
+
   async function archiveMemory(memoryId: string) {
     try {
       await api.post(`/api/organization/departments/${departmentId}/memories/${memoryId}/archive`)
@@ -319,6 +361,44 @@ export function DepartmentOffice() {
             {report.status === 'published' && report.published_at && <p className="text-[10px] text-ok">Publicado el {new Date(report.published_at).toLocaleString()}</p>}
           </div>
         ))}
+      </Card>
+
+
+      <Card className="space-y-3">
+        <div>
+          <h2 className="text-sm font-semibold text-ink">Colaboración con otros departamentos</h2>
+          <p className="mt-1 text-xs text-muted">Podés solicitar apoyo a otra área. Dirección General debe autorizar la colaboración antes de que se asigne cualquier trabajo.</p>
+        </div>
+        {!isViewer && office.collaboration_targets.length > 0 && (
+          <form onSubmit={submitCollaborationRequest} className="space-y-3 border-t border-line pt-3">
+            <label className="block space-y-1">
+              <span className="text-xs font-medium text-ink">Departamento al que solicitás apoyo</span>
+              <select value={collaborationTargetId || office.collaboration_targets[0]?.id || ''} onChange={(event) => setCollaborationTargetId(event.target.value)} className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink">
+                {office.collaboration_targets.map((target) => <option key={target.id} value={target.id}>{target.name}</option>)}
+              </select>
+            </label>
+            <input value={collaborationTitle} onChange={(event) => setCollaborationTitle(event.target.value)} maxLength={180} placeholder="Título de la solicitud" className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted" />
+            <textarea value={collaborationJustification} onChange={(event) => setCollaborationJustification(event.target.value)} maxLength={3000} rows={2} placeholder="¿Por qué necesitás colaboración?" className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted" />
+            <textarea value={collaborationScope} onChange={(event) => setCollaborationScope(event.target.value)} maxLength={5000} rows={3} placeholder="¿Qué apoyo concreto solicitás? Indicá entregables y límites." className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted" />
+            <Button type="submit" size="sm" loading={submittingCollaboration} disabled={!collaborationTitle.trim() || !collaborationJustification.trim() || !collaborationScope.trim()}>Enviar a Dirección General</Button>
+          </form>
+        )}
+        {office.collaboration_targets.length === 0 && <p className="text-xs text-muted">No hay otros departamentos activos disponibles.</p>}
+        <div className="space-y-2 border-t border-line pt-3">
+          <h3 className="text-xs font-semibold text-ink">Solicitudes de esta área</h3>
+          {office.collaboration_requests.length === 0 ? <p className="text-xs text-muted">Todavía no hay solicitudes de colaboración.</p> : office.collaboration_requests.map((request) => (
+            <div key={request.id} className="rounded-lg border border-line p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-medium text-ink">{request.title}</p>
+                <span className="rounded-full border border-line px-2 py-1 text-[10px] text-muted">{request.status === 'pending' ? 'Pendiente de Dirección' : request.status === 'approved' ? 'Autorizada' : request.status === 'rejected' ? 'Rechazada' : 'Cancelada'}</span>
+              </div>
+              <p className="mt-1 text-xs text-muted">Destino: {request.target_department_name}</p>
+              <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-muted">{request.justification}</p>
+              <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-muted">{request.requested_scope}</p>
+              {request.decision_note && <p className="mt-2 text-xs text-muted">Decisión: {request.decision_note}</p>}
+            </div>
+          ))}
+        </div>
       </Card>
 
       {plans.length > 0 && (
