@@ -99,7 +99,8 @@ export function ExecutiveChat() {
     if (decidingCollaborationId) return
     const decisionNote = window.prompt(decision === 'approve'
       ? 'Condiciones o límites de la autorización (opcional):'
-      : 'Motivo del rechazo (opcional):') || ''
+      : 'Motivo del rechazo (opcional):')
+    if (decisionNote === null) return
     setDecidingCollaborationId(requestId)
     setError(null)
     try {
