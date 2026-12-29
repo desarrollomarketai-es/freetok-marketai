@@ -453,8 +453,8 @@ function getDepartmentOffice(organizationId, departmentId, userId) {
   try { delegationPolicy = JSON.parse(director.delegation_policy_json || '{}') } catch { delegationPolicy = {} }
   const office = db.prepare(`
     SELECT conversation_id FROM department_director_conversations
-    WHERE organization_id = ? AND department_id = ? AND user_id = ?
-  `).get(organizationId, departmentId, userId)
+    WHERE organization_id = ? AND department_id = ? AND director_assignment_id = ? AND user_id = ?
+  `).get(organizationId, departmentId, director.id, userId)
   const messages = office ? db.prepare(`
     SELECT id, role, content, created_at FROM messages
     WHERE conversation_id = ? AND role IN ('user', 'assistant')
@@ -482,7 +482,8 @@ function getDepartmentOffice(organizationId, departmentId, userId) {
 organizationRouter.get('/departments/:id/office', (req, res) => {
   const office = getDepartmentOffice(orgId(req), req.params.id, req.user.id)
   if (!office) return res.status(404).json({ error: { message: 'No existe un director departamental activo para esta oficina', type: 'department_director_not_found' } })
-  return res.json(office)
+  const { instructions, delegation_policy, ...publicDirector } = office.director
+  return res.json({ ...office, director: publicDirector })
 })
 
 organizationRouter.post('/departments/:id/chat', mutate, async (req, res) => {
@@ -544,8 +545,8 @@ organizationRouter.post('/departments/:id/chat', mutate, async (req, res) => {
       if (String(error.message || '').includes('UNIQUE')) {
         const existing = db.prepare(`
           SELECT conversation_id FROM department_director_conversations
-          WHERE organization_id = ? AND department_id = ? AND user_id = ?
-        `).get(organizationId, office.department.id, req.user.id)
+          WHERE organization_id = ? AND department_id = ? AND director_assignment_id = ? AND user_id = ?
+        `).get(organizationId, office.department.id, office.director.assignment_id, req.user.id)
         if (existing) conversationId = existing.conversation_id
         else throw error
       } else throw error
