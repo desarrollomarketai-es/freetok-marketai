@@ -316,6 +316,78 @@ test('organization API initializes and protects the executive reporting hierarch
     const refreshedOfficeReports = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/office`, { headers })
     assert.equal((await refreshedOfficeReports.json()).reports[0].status, 'published')
 
+    const technologyDept = byCode.get('tecnologia-producto')
+    assert.ok(technologyDept)
+    const selfCollaborationRequest = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/collaboration-requests`, {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        target_department_id: researchDept.id,
+        title: 'Solicitud a sí mismo',
+        justification: 'No corresponde.',
+        requested_scope: 'No corresponde.',
+      }),
+    })
+    assert.equal(selfCollaborationRequest.status, 400)
+
+    const collaborationResponse = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/collaboration-requests`, {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        target_department_id: technologyDept.id,
+        title: 'Validación técnica de una oportunidad Android',
+        justification: 'Investigación detectó una necesidad recurrente y requiere estimación de viabilidad.',
+        requested_scope: 'Solicitamos una evaluación técnica inicial, riesgos, arquitectura aproximada y estimación de esfuerzo. No se solicita iniciar desarrollo.',
+      }),
+    })
+    assert.equal(collaborationResponse.status, 201)
+    const collaboration = (await collaborationResponse.json()).request
+    assert.equal(collaboration.status, 'pending')
+    assert.equal(collaboration.source_department_id, researchDept.id)
+    assert.equal(collaboration.target_department_id, technologyDept.id)
+
+    const dgoInboxBefore = await fetch(`${baseUrl}/api/executive/collaboration-requests`, { headers })
+    assert.equal(dgoInboxBefore.status, 200)
+    const pendingRequests = (await dgoInboxBefore.json()).requests
+    assert.equal(pendingRequests.some((item) => item.id === collaboration.id && item.status === 'pending'), true)
+
+    const approvedCollaborationResponse = await fetch(`${baseUrl}/api/executive/collaboration-requests/${collaboration.id}/decision`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ decision: 'approve', decision_note: 'Autorizada solo para evaluación técnica; no iniciar desarrollo.' }),
+    })
+    assert.equal(approvedCollaborationResponse.status, 200)
+    const approvedCollaboration = (await approvedCollaborationResponse.json()).request
+    assert.equal(approvedCollaboration.status, 'approved')
+    assert.match(approvedCollaboration.decision_note, /no iniciar desarrollo/)
+
+    const refreshedResearchOffice = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/office`, { headers })
+    const refreshedCollaborationRequests = (await refreshedResearchOffice.json()).collaboration_requests
+    assert.equal(refreshedCollaborationRequests.find((item) => item.id === collaboration.id).status, 'approved')
+
+    const secondCollaborationResponse = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/collaboration-requests`, {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        target_department_id: technologyDept.id,
+        title: 'Segunda solicitud para probar rechazo',
+        justification: 'Se requiere una segunda evaluación.',
+        requested_scope: 'Revisión breve de riesgos.',
+      }),
+    })
+    assert.equal(secondCollaborationResponse.status, 201)
+    const secondCollaboration = (await secondCollaborationResponse.json()).request
+    const rejectedCollaborationResponse = await fetch(`${baseUrl}/api/executive/collaboration-requests/${secondCollaboration.id}/decision`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ decision: 'reject', decision_note: 'Prioridad insuficiente por el momento.' }),
+    })
+    assert.equal(rejectedCollaborationResponse.status, 200)
+    assert.equal((await rejectedCollaborationResponse.json()).request.status, 'rejected')
+
+    const invalidDecision = await fetch(`${baseUrl}/api/executive/collaboration-requests/${collaboration.id}/decision`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ decision: 'approve' }),
+    })
+    assert.equal(invalidDecision.status, 409)
+    assert.equal((await invalidDecision.json()).error.type, 'collaboration_request_not_actionable')
+
+
     const rawDepartmentDb = new DatabaseSync(join(dataDir, 'nexora.db'))
     const ownerId = rawDepartmentDb.prepare("SELECT id FROM users WHERE email = 'director@nexora.test'").get().id
     const existingTaskCount = rawDepartmentDb.prepare('SELECT COUNT(*) AS count FROM tasks WHERE project_id = ?').get(departmentPlan.project.id).count
