@@ -8,7 +8,7 @@ import test from 'node:test'
 
 const EXPECTED_AGENT_IDS = [
   'analyst', 'architect', 'coder', 'coordinator', 'documentation',
-  'optimization', 'planner', 'reporting', 'researcher', 'reviewer', 'security', 'tester',
+  'optimization', 'planner', 'reporting', 'researcher', 'reviewer', 'security', 'tester', 'general_director_operativo',
 ]
 
 function startMockAgentUpstream() {
@@ -250,7 +250,7 @@ test('Fase 2: Sistema multiagente real (agentes, proyectos, planificación, dele
   assert.equal(reg2Res.status, 201)
   const cookie2 = cookieFrom(reg2Res)
 
-  // 2. Verify all 8 builtin agents + custom agent CRUD
+  // 2. Verify all builtin agents + custom agent CRUD
   const agRes = await fetch(`${baseUrl}/api/agents`, { headers: { cookie } })
   assert.equal(agRes.status, 200)
   const agJson = await agRes.json()
