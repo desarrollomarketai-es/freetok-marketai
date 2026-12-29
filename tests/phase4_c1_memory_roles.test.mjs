@@ -31,7 +31,7 @@ async function startServer({ port, dataDir, extraEnv = {} }) {
     env: {
       ...process.env,
       PORT: String(port),
-      FREETOK_DATA: dataDir,
+      NEXORA_DATA: dataDir,
       NODE_ENV: 'test',
       ...extraEnv,
     },
@@ -147,7 +147,7 @@ function startMockLlm() {
 }
 
 test('persistence/adapter y migrations: WAL, FK, savepoints anidados, rollback y migraciones idempotentes', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'freetok-c1-persist-'))
+  const dir = mkdtempSync(join(tmpdir(), 'nexora-c1-persist-'))
   try {
     const dbPath = join(dir, 'compat.db')
     const adapter = openSqliteAdapter(dbPath)
@@ -218,8 +218,8 @@ test('persistence/adapter y migrations: WAL, FK, savepoints anidados, rollback y
 })
 
 test('Fase C1 end-to-end: roles base, Memory Engine con persistencia tras reinicio, 4 especialistas y Coordinator', async (t) => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'freetok-c1-e2e-'))
-  const workDir = mkdtempSync(join(tmpdir(), 'freetok-c1-ws-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'nexora-c1-e2e-'))
+  const workDir = mkdtempSync(join(tmpdir(), 'nexora-c1-ws-'))
   const mock = await startMockLlm()
   let srv = null
 
@@ -235,9 +235,9 @@ test('Fase C1 end-to-end: roles base, Memory Engine con persistencia tras reinic
     port: port1,
     dataDir,
     extraEnv: {
-      FREETOK_ALLOW_REGISTRATION: 'true',
-      FREETOK_DEFAULT_ROLE: 'viewer',
-      FREETOK_WORKSPACE_ROOT: workDir,
+      NEXORA_ALLOW_REGISTRATION: 'true',
+      NEXORA_DEFAULT_ROLE: 'viewer',
+      NEXORA_WORKSPACE_ROOT: workDir,
     },
   })
 
@@ -245,7 +245,7 @@ test('Fase C1 end-to-end: roles base, Memory Engine con persistencia tras reinic
   assert.equal(srv.health.ok, true)
   assert.equal(srv.health.agents >= 12, true)
 
-  // 1) Roles base: first user -> owner (even if trying to send role='viewer'), second user -> viewer (FREETOK_DEFAULT_ROLE=viewer)
+  // 1) Roles base: first user -> owner (even if trying to send role='viewer'), second user -> viewer (NEXORA_DEFAULT_ROLE=viewer)
   const regOwner = await fetch(`${srv.baseUrl}/api/auth/register`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
@@ -358,7 +358,7 @@ test('Fase C1 end-to-end: roles base, Memory Engine con persistencia tras reinic
     headers: { 'content-type': 'application/json', cookie: ownerCookie },
     body: JSON.stringify({
       title: 'Regla arquitectónica MarketAI Finance',
-      content: 'MarketAI es propietaria del sistema financiero y contable; FreeTok solo consulta con permisos controlados.',
+      content: 'MarketAI es propietaria del sistema financiero y contable; NEXORA solo consulta con permisos controlados.',
       scope: 'global',
       lifecycle: 'approved_decision',
       tags: ['marketai', 'finanzas', 'arquitectura'],
@@ -432,7 +432,7 @@ test('Fase C1 end-to-end: roles base, Memory Engine con persistencia tras reinic
   })
   const { entry: expMem } = await createExp.json()
   const { DatabaseSync } = await import('node:sqlite')
-  const dbBeforeRestart = new DatabaseSync(join(dataDir, 'freetok.db'))
+  const dbBeforeRestart = new DatabaseSync(join(dataDir, 'nexora.db'))
   dbBeforeRestart.prepare('UPDATE memory_entries SET expires_at = ? WHERE id = ?').run(Date.now() - 10_000, expMem.id)
   dbBeforeRestart.close()
 
@@ -457,9 +457,9 @@ test('Fase C1 end-to-end: roles base, Memory Engine con persistencia tras reinic
     port: port2,
     dataDir,
     extraEnv: {
-      FREETOK_ALLOW_REGISTRATION: 'true',
-      FREETOK_DEFAULT_ROLE: 'viewer',
-      FREETOK_WORKSPACE_ROOT: workDir,
+      NEXORA_ALLOW_REGISTRATION: 'true',
+      NEXORA_DEFAULT_ROLE: 'viewer',
+      NEXORA_WORKSPACE_ROOT: workDir,
     },
   })
 
@@ -569,7 +569,7 @@ test('Fase C1 end-to-end: roles base, Memory Engine con persistencia tras reinic
   assert.equal((await agentMemDetail.json()).memory.source_type, 'agent')
 
   // 6) Seed mock LLM provider and run a task assigned to 'planner' verifying Coordinator memory injection + memory_search tool
-  const dbMock = new DatabaseSync(join(dataDir, 'freetok.db'))
+  const dbMock = new DatabaseSync(join(dataDir, 'nexora.db'))
   dbMock.exec(`
     UPDATE providers SET enabled = 0 WHERE source = 'builtin';
     INSERT INTO providers (id, name, base_url, needs_key, keyless_chat, enabled, source, cost_tier, rpm)
@@ -610,7 +610,7 @@ test('Fase C1 end-to-end: roles base, Memory Engine con persistencia tras reinic
 })
 
 test('C1 Etapa 1: Migración 003 (con FK ON), huérfanos sin auto-asignación, inmutabilidad, cascadas users/projects, rollback y aislamiento org', async (t) => {
-  const extRoot = mkdtempSync(join(tmpdir(), 'freetok-etapa1-'))
+  const extRoot = mkdtempSync(join(tmpdir(), 'nexora-etapa1-'))
   t.after(() => {
     rmSync(extRoot, { recursive: true, force: true })
   })
@@ -898,7 +898,7 @@ test('C1 Etapa 1: Migración 003 (con FK ON), huérfanos sin auto-asignación, i
 })
 
 test('C1 Etapa 1 cierre: HTTP baja lógica, rollback 003, cascadas completas, referencias cruzadas, usuarios disabled, coordinator y sweep por org', async (t) => {
-  const extRoot = mkdtempSync(join(tmpdir(), 'freetok-etapa1-cierre-'))
+  const extRoot = mkdtempSync(join(tmpdir(), 'nexora-etapa1-cierre-'))
   const dataDir = join(extRoot, 'http-data')
   const workDir = join(extRoot, 'http-ws')
   let srv = null
@@ -1066,7 +1066,7 @@ test('C1 Etapa 1 cierre: HTTP baja lógica, rollback 003, cascadas completas, re
   srv = await startServer({
     port,
     dataDir,
-    extraEnv: { FREETOK_ALLOW_REGISTRATION: 'true', FREETOK_WORKSPACE_ROOT: workDir },
+    extraEnv: { NEXORA_ALLOW_REGISTRATION: 'true', NEXORA_WORKSPACE_ROOT: workDir },
   })
   const reg = await fetch(`${srv.baseUrl}/api/auth/register`, {
     method: 'POST',
@@ -1139,8 +1139,8 @@ test('Etapa 2 - Roles, permisos, scoping de tokens, ciclo de vida de usuario y r
   assert.equal(redactedObj.list[1].label, 'clean_item')
 
   // 2) Entorno aislado fuera de /app/applet
-  const dataDir = mkdtempSync(join(tmpdir(), 'freetok-stage2-data-'))
-  const workDir = mkdtempSync(join(tmpdir(), 'freetok-stage2-work-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'nexora-stage2-data-'))
+  const workDir = mkdtempSync(join(tmpdir(), 'nexora-stage2-work-'))
   let srv = null
 
   t.after(async () => {
@@ -1154,8 +1154,8 @@ test('Etapa 2 - Roles, permisos, scoping de tokens, ciclo de vida de usuario y r
     port,
     dataDir,
     extraEnv: {
-      FREETOK_ALLOW_REGISTRATION: 'true',
-      FREETOK_WORKSPACE_ROOT: workDir,
+      NEXORA_ALLOW_REGISTRATION: 'true',
+      NEXORA_WORKSPACE_ROOT: workDir,
     },
   })
 
@@ -1365,7 +1365,7 @@ test('Etapa 2 - Roles, permisos, scoping de tokens, ciclo de vida de usuario y r
   // Simular una solicitud de aprobación de memory_save con scope: 'global'
   const approvalIdOp = 'appr_test_mem_global_op'
   const approvalIdOwner = 'appr_test_mem_global_owner'
-  const adapter = openSqliteAdapter(join(dataDir, 'freetok.db'), { foreignKeys: true })
+  const adapter = openSqliteAdapter(join(dataDir, 'nexora.db'), { foreignKeys: true })
   adapter.run(`
     INSERT INTO approvals (id, user_id, execution_id, tool_name, category, risk_level, title, summary, payload_json, status, created_at)
     VALUES (?, ?, NULL, 'memory_save', 'memory', 'sensitive', 'Aprobar guardado global', 'Memoria de gobernanza', ?, 'pending', ?)
@@ -1527,25 +1527,25 @@ test('Etapa 2 - Roles, permisos, scoping de tokens, ciclo de vida de usuario y r
 })
 
 test('Etapa 2 auditoría 2: normalizeRole estricto y validación estricta de scopes en API tokens', async (t) => {
-  const unitDataDir = mkdtempSync(join(tmpdir(), 'freetok-audit2-unit-'))
-  const dataDir = mkdtempSync(join(tmpdir(), 'freetok-audit2-data-'))
-  const workDir = mkdtempSync(join(tmpdir(), 'freetok-audit2-work-'))
-  const prevFreetokData = process.env.FREETOK_DATA
+  const unitDataDir = mkdtempSync(join(tmpdir(), 'nexora-audit2-unit-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'nexora-audit2-data-'))
+  const workDir = mkdtempSync(join(tmpdir(), 'nexora-audit2-work-'))
+  const prevFreetokData = process.env.NEXORA_DATA
   let srv = null
   let unitDb = null
 
   t.after(async () => {
     if (srv?.child) await stopServer(srv.child)
     try { unitDb?.close?.() } catch { /* ignore */ }
-    if (prevFreetokData === undefined) delete process.env.FREETOK_DATA
-    else process.env.FREETOK_DATA = prevFreetokData
+    if (prevFreetokData === undefined) delete process.env.NEXORA_DATA
+    else process.env.NEXORA_DATA = prevFreetokData
     try { rmSync(unitDataDir, { recursive: true, force: true }) } catch { /* ignore */ }
     try { rmSync(dataDir, { recursive: true, force: true }) } catch { /* ignore */ }
     try { rmSync(workDir, { recursive: true, force: true }) } catch { /* ignore */ }
   })
 
-  // Importar auth.js apuntando FREETOK_DATA a un directorio temporal para no tocar /data real
-  process.env.FREETOK_DATA = unitDataDir
+  // Importar auth.js apuntando NEXORA_DATA a un directorio temporal para no tocar /data real
+  process.env.NEXORA_DATA = unitDataDir
   const { normalizeRole, requireRole, resolveTokenScope } = await import('../server/src/lib/auth.js')
   const dbMod = await import('../server/src/lib/db.js')
   unitDb = dbMod.db
@@ -1608,8 +1608,8 @@ test('Etapa 2 auditoría 2: normalizeRole estricto y validación estricta de sco
     port,
     dataDir,
     extraEnv: {
-      FREETOK_ALLOW_REGISTRATION: 'true',
-      FREETOK_WORKSPACE_ROOT: workDir,
+      NEXORA_ALLOW_REGISTRATION: 'true',
+      NEXORA_WORKSPACE_ROOT: workDir,
     },
   })
 
@@ -1696,30 +1696,30 @@ test('Etapa 2 auditoría 2: normalizeRole estricto y validación estricta de sco
   // Insertar tokens directos en SQLite para probar histórico NULL, malformados, vacíos, desconocidos y contradictorios
   const { sha256 } = await import('../server/src/lib/crypto.js')
   const { DatabaseSync } = await import('node:sqlite')
-  const srvDb = new DatabaseSync(join(dataDir, 'freetok.db'))
+  const srvDb = new DatabaseSync(join(dataDir, 'nexora.db'))
   const now = Date.now()
   const rawTokens = {
-    legacyOwner: 'ftk_legacy_owner_token_001',
-    legacyViewer: 'ftk_legacy_viewer_token_002',
-    malformed: 'ftk_malformed_json_token_003',
-    emptyArr: 'ftk_empty_array_token_004',
-    emptyStr: 'ftk_empty_string_token_005',
-    unknownScope: 'ftk_unknown_scope_token_006',
-    contradictory: 'ftk_contradictory_scope_token_007',
-    targetFull: 'ftk_target_full_token_008',
+    legacyOwner: 'nxr_legacy_owner_token_001',
+    legacyViewer: 'nxr_legacy_viewer_token_002',
+    malformed: 'nxr_malformed_json_token_003',
+    emptyArr: 'nxr_empty_array_token_004',
+    emptyStr: 'nxr_empty_string_token_005',
+    unknownScope: 'nxr_unknown_scope_token_006',
+    contradictory: 'nxr_contradictory_scope_token_007',
+    targetFull: 'nxr_target_full_token_008',
   }
 
   const insertTokenRow = srvDb.prepare(
     'INSERT INTO api_tokens (user_id, token_hash, prefix, name, scopes_json, created_at) VALUES (?, ?, ?, ?, ?, ?)',
   )
-  insertTokenRow.run(ownerId, sha256(rawTokens.legacyOwner), 'ftk_lego', 'legacy-owner', null, now)
-  insertTokenRow.run(viewerId, sha256(rawTokens.legacyViewer), 'ftk_legv', 'legacy-viewer', null, now)
-  insertTokenRow.run(ownerId, sha256(rawTokens.malformed), 'ftk_malf', 'malformed', '{bad-json', now)
-  insertTokenRow.run(ownerId, sha256(rawTokens.emptyArr), 'ftk_earr', 'empty-array', '[]', now)
-  insertTokenRow.run(ownerId, sha256(rawTokens.emptyStr), 'ftk_estr', 'empty-string', '', now)
-  insertTokenRow.run(ownerId, sha256(rawTokens.unknownScope), 'ftk_unkn', 'unknown-scope', '["admin"]', now)
-  insertTokenRow.run(ownerId, sha256(rawTokens.contradictory), 'ftk_cont', 'contradictory', '["full","read_only"]', now)
-  insertTokenRow.run(targetId, sha256(rawTokens.targetFull), 'ftk_targ', 'target-full', '["full"]', now)
+  insertTokenRow.run(ownerId, sha256(rawTokens.legacyOwner), 'nxr_lego', 'legacy-owner', null, now)
+  insertTokenRow.run(viewerId, sha256(rawTokens.legacyViewer), 'nxr_legv', 'legacy-viewer', null, now)
+  insertTokenRow.run(ownerId, sha256(rawTokens.malformed), 'nxr_malf', 'malformed', '{bad-json', now)
+  insertTokenRow.run(ownerId, sha256(rawTokens.emptyArr), 'nxr_earr', 'empty-array', '[]', now)
+  insertTokenRow.run(ownerId, sha256(rawTokens.emptyStr), 'nxr_estr', 'empty-string', '', now)
+  insertTokenRow.run(ownerId, sha256(rawTokens.unknownScope), 'nxr_unkn', 'unknown-scope', '["admin"]', now)
+  insertTokenRow.run(ownerId, sha256(rawTokens.contradictory), 'nxr_cont', 'contradictory', '["full","read_only"]', now)
+  insertTokenRow.run(targetId, sha256(rawTokens.targetFull), 'nxr_targ', 'target-full', '["full"]', now)
 
   // Token histórico (scopes_json = NULL) para owner funciona según su rol; para viewer sigue limitado a viewer (403)
   assert.equal((await fetch(`${srv.baseUrl}/v1/models`, {
