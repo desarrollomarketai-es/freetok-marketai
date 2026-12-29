@@ -692,7 +692,131 @@ function validateJointProjectExecution(organizationId, collaborationProjectId, u
   return { joint, project, tasks }
 }
 
+executiveRouter.get('/collaboration-projects', (req, res) => {
+  const organizationId = String(req.user.organization_id || 'marketai')
+  try {
+    organizationContext(organizationId)
+    const rows = db.prepare(`
+      SELECT cp.id, cp.project_id, cp.status, cp.plan_version, cp.updated_at,
+        p.name AS project_name,
+        (SELECT COUNT(*) FROM department_collaboration_project_tasks cpt
+          WHERE cpt.organization_id = cp.organization_id AND cpt.collaboration_project_id = cp.id) AS task_count,
+        (SELECT e.id FROM executions e
+          WHERE e.project_id = cp.project_id AND e.user_id = ?
+          ORDER BY e.created_at DESC LIMIT 1) AS latest_execution_id
+      FROM department_collaboration_projects cp
+      JOIN projects p ON p.id = cp.project_id AND p.organization_id = cp.organization_id
+      WHERE cp.organization_id = ?
+      ORDER BY cp.updated_at DESC
+      LIMIT 50
+    `).all(req.user.id, organizationId)
+    const projects = rows.map(row => ({
+      ...row,
+      collaboration_project: getInterdepartmentalProject(organizationId, row.id),
+      execution: row.latest_execution_id ? getExecutionDetails(row.latest_execution_id, req.user.id) : null,
+    }))
+    return res.json({ projects })
+  } catch (error) {
+    return res.status(error.status || 409).json({
+      error: { message: error.message || 'No se pudieron consultar los proyectos conjuntos', type: error.code || 'collaboration_projects_unavailable' },
+    })
+  }
+})
+
 executiveRouter.post('/collaboration-projects/:projectId/approve', (req, res) => {
+  const organizationId = String(req.user.organization_id || 'marketai')
+  try {
+    organizationContext(organizationId)
+    const updated = approveInterdepartmentalProject({
+      organizationId,
+      collaborationProjectId: req.params.projectId,
+      stage: 'dgo',
+      decision: req.body?.decision,
+      note: req.body?.note,
+      userId: req.user.id,
+    })
+    if (!updated) return res.status(404).json({ error: { message: 'Proyecto conjunto no encontrado', type: 'collaboration_project_not_found' } })
+    return res.json({ collaboration_project: getInterdepartmentalProject(organizationId, updated.id) })
+  } catch (error) {
+    return res.status(409).json({ error: { message: error.message || 'No se pudo registrar la decisión de Dirección General', type: 'collaboration_dgo_approval_conflict' } })
+  }
+})
+
+  const organizationId = String(req.user.organization_id || 'marketai')
+  try {
+    organizationContext(organizationId)
+    const updated = approveInterdepartmentalProject({
+      organizationId,
+      collaborationProjectId: req.params.projectId,
+      stage: 'dgo',
+      decision: req.body?.decision,
+      note: req.body?.note,
+      userId: req.user.id,
+    })
+    if (!updated) return res.status(404).json({ error: { message: 'Proyecto conjunto no encontrado', type: 'collaboration_project_not_found' } })
+    return res.json({ collaboration_project: getInterdepartmentalProject(organizationId, updated.id) })
+  } catch (error) {
+    return res.status(409).json({ error: { message: error.message || 'No se pudo registrar la decisión de Dirección General', type: 'collaboration_dgo_approval_conflict' } })
+  }
+})
+
+
+executiveRouter.post('/collaboration-projects/:projectId/run', (req, res) => {
+  const organizationId = String(req.user.organization_id || 'marketai')
+  try {
+    organizationContext(organizationId)
+    const { project, tasks } = validateJointProjectExecution(organizationId, req.params.projectId, req.user.id)
+    const started = startProjectExecution({ userId: req.user.id, project })
+    return res.status(202).json({
+      collaboration_project_id: req.params.projectId,
+      execution: started.execution,
+      task_count: tasks.length,
+    })
+  } catch (error) {
+    return res.status(error.status || 409).json({
+      error: { message: error.message || 'No se pudo iniciar el proyecto conjunto', type: error.code || 'collaboration_project_run_conflict' },
+    })
+  }
+})
+
+executiveRouter.post('/collaboration-projects/:projectId/executions/:executionId/pause', async (req, res) => {
+  const organizationId = String(req.user.organization_id || 'marketai')
+  try {
+    organizationContext(organizationId)
+    const { project } = validateJointProjectExecution(organizationId, req.params.projectId, req.user.id)
+    const execution = db.prepare('SELECT id, project_id FROM executions WHERE id = ? AND user_id = ?')
+      .get(req.params.executionId, req.user.id)
+    if (!execution || execution.project_id !== project.id) {
+      return res.status(404).json({ error: { message: 'Ejecución no encontrada en este proyecto', type: 'collaboration_execution_not_found' } })
+    }
+    const paused = await pauseExecution(execution.id, req.user.id)
+    return res.json({ execution: paused })
+  } catch (error) {
+    return res.status(error.status || 409).json({
+      error: { message: error.message || 'No se pudo pausar el proyecto conjunto', type: error.code || 'collaboration_project_pause_conflict' },
+    })
+  }
+})
+
+executiveRouter.post('/collaboration-projects/:projectId/executions/:executionId/resume', (req, res) => {
+  const organizationId = String(req.user.organization_id || 'marketai')
+  try {
+    organizationContext(organizationId)
+    const { project } = validateJointProjectExecution(organizationId, req.params.projectId, req.user.id)
+    const execution = db.prepare('SELECT id, project_id FROM executions WHERE id = ? AND user_id = ?')
+      .get(req.params.executionId, req.user.id)
+    if (!execution || execution.project_id !== project.id) {
+      return res.status(404).json({ error: { message: 'Ejecución no encontrada en este proyecto', type: 'collaboration_execution_not_found' } })
+    }
+    const resumed = resumeExecution(execution.id, req.user.id)
+    return res.status(202).json({ execution: resumed })
+  } catch (error) {
+    return res.status(error.status || 409).json({
+      error: { message: error.message || 'No se pudo reanudar el proyecto conjunto', type: error.code || 'collaboration_project_resume_conflict' },
+    })
+  }
+})
+
   const organizationId = String(req.user.organization_id || 'marketai')
   try {
     organizationContext(organizationId)
