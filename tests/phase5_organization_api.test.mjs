@@ -358,6 +358,30 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(approvedCollaboration.status, 'approved')
     assert.match(approvedCollaboration.decision_note, /no iniciar desarrollo/)
 
+    const technologyOfficeBeforeResponse = await fetch(`${baseUrl}/api/organization/departments/${technologyDept.id}/office`, { headers })
+    assert.equal(technologyOfficeBeforeResponse.status, 200)
+    const receivedBeforeResponse = (await technologyOfficeBeforeResponse.json()).received_collaboration_requests
+    assert.equal(receivedBeforeResponse.some((item) => item.id === collaboration.id && item.receiver_decision === null), true)
+
+    const receiverAcceptResponse = await fetch(`${baseUrl}/api/organization/departments/${technologyDept.id}/received-collaboration-requests/${collaboration.id}/response`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ decision: 'accept', note: 'Aceptamos realizar solo la evaluación técnica inicial.' }),
+    })
+    assert.equal(receiverAcceptResponse.status, 200)
+    const receiverAcceptance = (await receiverAcceptResponse.json()).response
+    assert.equal(receiverAcceptance.decision, 'accepted')
+
+    const duplicateReceiverResponse = await fetch(`${baseUrl}/api/organization/departments/${technologyDept.id}/received-collaboration-requests/${collaboration.id}/response`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ decision: 'reject' }),
+    })
+    assert.equal(duplicateReceiverResponse.status, 409)
+
+    const dgoInboxAfterAcceptance = await fetch(`${baseUrl}/api/executive/collaboration-requests`, { headers })
+    const acceptedInDgo = (await dgoInboxAfterAcceptance.json()).requests.find((item) => item.id === collaboration.id)
+    assert.equal(acceptedInDgo.receiver_decision, 'accepted')
+    assert.match(acceptedInDgo.receiver_note, /evaluación técnica/)
+
     const collaborationResearchOffice = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/office`, { headers })
     const refreshedCollaborationRequests = (await collaborationResearchOffice.json()).collaboration_requests
     assert.equal(refreshedCollaborationRequests.find((item) => item.id === collaboration.id).status, 'approved')
@@ -373,12 +397,17 @@ test('organization API initializes and protects the executive reporting hierarch
     })
     assert.equal(secondCollaborationResponse.status, 201)
     const secondCollaboration = (await secondCollaborationResponse.json()).request
-    const rejectedCollaborationResponse = await fetch(`${baseUrl}/api/executive/collaboration-requests/${secondCollaboration.id}/decision`, {
+    const approvedSecondCollaboration = await fetch(`${baseUrl}/api/executive/collaboration-requests/${secondCollaboration.id}/decision`, {
       method: 'POST', headers,
-      body: JSON.stringify({ decision: 'reject', decision_note: 'Prioridad insuficiente por el momento.' }),
+      body: JSON.stringify({ decision: 'approve', decision_note: 'Autorizada para revisión de arquitectura.' }),
     })
-    assert.equal(rejectedCollaborationResponse.status, 200)
-    assert.equal((await rejectedCollaborationResponse.json()).request.status, 'rejected')
+    assert.equal(approvedSecondCollaboration.status, 200)
+    const receiverRejectResponse = await fetch(`${baseUrl}/api/organization/departments/${technologyDept.id}/received-collaboration-requests/${secondCollaboration.id}/response`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ decision: 'reject', note: 'El equipo no tiene capacidad disponible este mes.' }),
+    })
+    assert.equal(receiverRejectResponse.status, 200)
+    assert.equal((await receiverRejectResponse.json()).response.decision, 'rejected')
 
     const invalidDecision = await fetch(`${baseUrl}/api/executive/collaboration-requests/${collaboration.id}/decision`, {
       method: 'POST', headers,
