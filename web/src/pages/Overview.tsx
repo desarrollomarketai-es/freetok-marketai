@@ -20,7 +20,6 @@ const STATUS: Record<string, string> = {
   completed: 'Completado', failed: 'Con fallos', archived: 'Archivado',
   pending: 'Pendiente', planned: 'Planificada',
 }
-const ACTIVE_EXEC = new Set(['queued', 'planning', 'running', 'consolidating'])
 
 function pct(value: number | null | undefined) {
   return value == null ? '—' : `${(value * 100).toFixed(1)}%`
@@ -184,7 +183,7 @@ export function Overview() {
       <section className="grid gap-5 xl:grid-cols-[1.15fr_0.85fr]">
         <div>
           <SectionHeading eyebrow="Estructura institucional" title="Organización y departamentos" action={<Link to="/organization" className="text-xs font-semibold text-blue hover:underline">Ver organigrama →</Link>} />
-          {!organizationLoaded ? (
+          {!organizationLoaded || !organization ? (
             <Card><p className="text-sm text-muted">No se pudo obtener la estructura organizativa.</p></Card>
           ) : organization.departments.length === 0 ? (
             <Card><EmptyState title="La organización todavía no está inicializada" body="Cuando se configure el organigrama, sus departamentos y responsables aparecerán en este espacio." action={<Link to="/organization" className="text-sm font-semibold text-blue">Configurar organización</Link>} /></Card>
