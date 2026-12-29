@@ -423,19 +423,19 @@ test('organization API initializes and protects the executive reporting hierarch
     const sourceApproval = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/collaboration-projects/${jointProject.id}/approve`, {
       method: 'POST', headers, body: JSON.stringify({ decision: 'approved', note: 'Alcance aceptado por origen.' }),
     })
-    assert.equal(sourceApproval.status, 200)
+    assert.equal(sourceApproval.status, 200, JSON.stringify(await sourceApproval.clone().json()))
     assert.equal((await sourceApproval.json()).collaboration_project.status, 'source_approved')
 
     const targetApproval = await fetch(`${baseUrl}/api/organization/departments/${technologyDept.id}/collaboration-projects/${jointProject.id}/approve`, {
       method: 'POST', headers, body: JSON.stringify({ decision: 'approved', note: 'Capacidad técnica confirmada.' }),
     })
-    assert.equal(targetApproval.status, 200)
+    assert.equal(targetApproval.status, 200, JSON.stringify(await targetApproval.clone().json()))
     assert.equal((await targetApproval.json()).collaboration_project.status, 'target_approved')
 
     const dgoApproval = await fetch(`${baseUrl}/api/executive/collaboration-projects/${jointProject.id}/approve`, {
       method: 'POST', headers, body: JSON.stringify({ decision: 'approved', note: 'Autorizado para comenzar cuando se habilite la ejecución supervisada.' }),
     })
-    assert.equal(dgoApproval.status, 200)
+    assert.equal(dgoApproval.status, 200, JSON.stringify(await dgoApproval.clone().json()))
     const dgoApprovedProject = (await dgoApproval.json()).collaboration_project
     assert.equal(dgoApprovedProject.status, 'ready')
     assert.equal(dgoApprovedProject.approvals.length, 3)
