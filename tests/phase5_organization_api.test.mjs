@@ -200,6 +200,28 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(invalidDirectorProfile.status, 409)
     assert.equal((await invalidDirectorProfile.json()).error.type, 'department_director_required')
 
+    const researchOfficeResponse = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/office`, { headers })
+    assert.equal(researchOfficeResponse.status, 200)
+    const researchOffice = await researchOfficeResponse.json()
+    assert.equal(researchOffice.director.agent_id, 'researcher')
+    assert.equal(researchOffice.director.assignment_id, researchLead.id)
+    assert.equal(researchOffice.team.some((member) => member.agent_id === 'architect'), true)
+    assert.equal(researchOffice.team.some((member) => member.agent_id === 'coordinator'), false)
+    assert.equal(researchOffice.conversation_id, null)
+    assert.deepEqual(researchOffice.messages, [])
+
+    const invalidDepartmentMessage = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/chat`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ message: '   ' }),
+    })
+    assert.equal(invalidDepartmentMessage.status, 400)
+    assert.equal((await invalidDepartmentMessage.json()).error.type, 'invalid_message')
+
+    const executiveOffice = await fetch(`${baseUrl}/api/organization/departments/${directorDept.id}/office`, { headers })
+    assert.equal(executiveOffice.status, 404)
+    assert.equal((await executiveOffice.json()).error.type, 'department_director_not_found')
+
     const repeatedInit = await fetch(`${baseUrl}/api/organization/initialize`, { method: 'POST', headers })
     assert.equal(repeatedInit.status, 409)
 
@@ -252,6 +274,11 @@ test('organization API initializes and protects the executive reporting hierarch
     })
     assert.equal(crossOrgExecutionStatus.status, 404)
     assert.equal((await crossOrgExecutionStatus.json()).error.type, 'project_not_found')
+
+    const crossOrgDepartmentOffice = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/office`, {
+      headers: { cookie: otherCookie, 'content-type': 'application/json' },
+    })
+    assert.equal(crossOrgDepartmentOffice.status, 404)
 
     const crossOrgRecoveryList = await fetch(`${baseUrl}/api/executive/projects/${statusProject.id}/recovery-proposals`, {
       headers: { cookie: otherCookie, 'content-type': 'application/json' },
