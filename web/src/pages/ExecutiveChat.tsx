@@ -103,18 +103,18 @@ export function ExecutiveChat() {
 
   async function analyzeExecutionFailure() {
     if (!plan || !execution || busy) return
-    const failedTasks = (plan.tasks || []).filter((task) => ['failed', 'paused', 'cancelled'].includes(task.status))
-    const failedSteps = (execution.steps || []).filter((step) => step.error || step.status === 'failed')
+    const failedTasks = (plan.tasks || []).filter((task) => ['failed', 'paused', 'cancelled'].includes(task.status)).map((task) => ({ id: task.id, title: task.title, agent: task.assigned_agent_id, status: task.status }))
+    const failedSteps = (execution.steps || []).filter((step) => step.error || step.status === 'failed').map((step) => ({ agent: step.agent_id, phase: step.phase, status: step.status, error: step.error?.slice(0, 1200), output: step.output_text?.slice(0, 1600) }))
     const diagnostic = [
       'Necesito que diagnostiques esta ejecución antes de autorizar cualquier reintento.',
       'Proyecto: ' + plan.project.name + ' (id: ' + plan.project.id + ').',
       'Estado de ejecución: ' + execution.status + '.',
-      'Error general: ' + (execution.error || 'Sin error general registrado.'),
+      'Error general: ' + (execution.error || 'Sin error general registrado.').slice(0, 1500),
       'Tareas fallidas o detenidas: ' + JSON.stringify(failedTasks),
       'Pasos de agentes con errores: ' + JSON.stringify(failedSteps),
-      'Resultado parcial: ' + (execution.final_output || 'No hay resultado consolidado.'),
+      'Resultado parcial: ' + (execution.final_output || 'No hay resultado consolidado.').slice(0, 1800),
       'Analizá causas probables usando solamente estos datos, indicá qué información falta, recomendá correcciones concretas y si corresponde reasignar tareas. No inicies ejecuciones, no cambies asignaciones ni afirmes que corregiste nada. Terminá con una propuesta de recuperación que yo pueda revisar y aprobar.'
-    ].join('\n')
+    ].join('\n').slice(0, 10500)
     setError(null)
     setMessages((current) => [...current, { role: 'user', content: diagnostic }])
     setBusy(true)
