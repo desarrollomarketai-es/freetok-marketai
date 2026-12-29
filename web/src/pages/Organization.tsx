@@ -66,13 +66,19 @@ export function Organization() {
   async function createDepartment(event: React.FormEvent) {
     event.preventDefault()
     if (!departmentName.trim()) return
+    const code = slugify(departmentName)
+    if (code.length < 2) {
+      setError('El nombre debe generar un código de al menos dos caracteres. Agregá alguna letra o número más.')
+      setNotice(null)
+      return
+    }
     setSaving(true)
     setError(null)
     setNotice(null)
     try {
       const result = await api.post<OrganizationStructure>('/api/organization/departments', {
         name: departmentName.trim(),
-        code: slugify(departmentName),
+        code,
         description: departmentDescription.trim(),
         parent_department_id: parentDepartmentId || null,
       })
