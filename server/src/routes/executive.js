@@ -393,7 +393,7 @@ executiveRouter.post('/projects/:projectId/recovery-proposals', (req, res) => {
     'SELECT * FROM projects WHERE id = ? AND user_id = ?',
   ).get(req.params.projectId, req.user.id)
   if (!project) return res.status(404).json({ error: { message: 'Proyecto no encontrado', type: 'project_not_found' } })
-  if (db.prepare('SELECT 1 FROM department_director_projects WHERE project_id = ?').get(project.id)) {
+  if (db.prepare('SELECT 1 FROM department_director_projects WHERE project_id = ?').get(project.id) || db.prepare('SELECT 1 FROM department_collaboration_projects WHERE project_id = ?').get(project.id)) {
     return res.status(409).json({ error: { message: 'La recuperación de tareas departamentales se habilitará junto con la aprobación supervisada del departamento.', type: 'department_project_workflow_pending' } })
   }
 
@@ -473,7 +473,7 @@ executiveRouter.post('/recovery-proposals/:proposalId/decision', requireRole('ow
     WHERE id = ? AND user_id = ? AND organization_id = ?
   `).get(req.params.proposalId, req.user.id, req.user.organization_id || 'marketai')
   if (!proposal) return res.status(404).json({ error: { message: 'Propuesta no encontrada', type: 'recovery_proposal_not_found' } })
-  if (db.prepare('SELECT 1 FROM department_director_projects WHERE project_id = ?').get(proposal.project_id)) {
+  if (db.prepare('SELECT 1 FROM department_director_projects WHERE project_id = ?').get(proposal.project_id) || db.prepare('SELECT 1 FROM department_collaboration_projects WHERE project_id = ?').get(proposal.project_id)) {
     return res.status(409).json({ error: { message: 'La recuperación de tareas departamentales se habilitará junto con la aprobación supervisada del departamento.', type: 'department_project_workflow_pending' } })
   }
   if (proposal.status !== 'pending_approval') {
