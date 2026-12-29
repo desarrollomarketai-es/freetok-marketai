@@ -277,6 +277,8 @@ export type OrganizationStructure = {
   departments: OrganizationDepartment[]
 }
 
+export type DepartmentDirectorMemory = { id: string; category: 'decision' | 'strategy' | 'project' | 'lesson' | 'context' | 'pending'; visibility: 'private' | 'shared_dgo'; title: string; content: string; source_ref: string | null; confidence: number; status: 'active' | 'archived'; created_at: number; updated_at: number; archived_at: number | null }
+
 export type DepartmentOffice = {
   organization: { id: string; name: string }
   department: OrganizationDepartment
@@ -291,6 +293,7 @@ export type DepartmentOffice = {
   team: Array<{ id: string; assignment_title: string; agent_id: string; agent_name: string; agent_role: string }>
   conversation_id: string | null
   messages: Array<{ id: number; role: 'user' | 'assistant'; content: string; created_at: number }>
+  memories: DepartmentDirectorMemory[]
 }
 
 export type TaskRoutingDecision = {
