@@ -69,6 +69,18 @@ test('organizational migration creates scoped departments and agent assignments 
       assert.ok(installer.includes('FOREIGN KEY (organization_id, source_department_id, source_director_assignment_id)'))
       assert.match(etl, /'department_collaboration_requests'/)
 
+      const collaborationResponses = new Set(db.prepare('PRAGMA table_info(department_collaboration_responses)').all().map((column) => column.name))
+      for (const column of ['organization_id', 'request_id', 'target_department_id', 'receiver_director_assignment_id', 'decision', 'created_by_user_id']) {
+        assert.ok(collaborationResponses.has(column), 'Missing collaboration response column: ' + column)
+      }
+      const responseForeignKeys = db.prepare('PRAGMA foreign_key_list(department_collaboration_responses)').all()
+      assert.ok(responseForeignKeys.some((foreignKey) => foreignKey.table === 'department_collaboration_requests' && foreignKey.from === 'request_id'))
+      assert.ok(responseForeignKeys.some((foreignKey) => foreignKey.table === 'department_agent_assignments' && foreignKey.from === 'receiver_director_assignment_id'))
+      assert.match(installer, /CREATE TABLE IF NOT EXISTS department_collaboration_responses/)
+      assert.ok(installer.includes('UNIQUE KEY uq_department_collaboration_org_id (organization_id, id)'))
+      assert.ok(installer.includes('UNIQUE KEY uq_department_collaboration_response_request (organization_id, request_id)'))
+      assert.match(etl, /'department_collaboration_responses'/)
+
       for (const column of ['organization_id', 'department_id', 'director_assignment_id', 'project_id', 'created_by_user_id']) {
         assert.ok(directorProjects.has(column), 'Missing department project ownership column: ' + column)
       }
