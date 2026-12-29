@@ -588,10 +588,11 @@ export function Projects() {
   const needsApproval = activeProject?.mode === 'auto' && activeProject.plan_status !== 'approved'
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7 pb-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-ink">Proyectos y orquestación</h1>
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-turquoise/25 bg-turquoise/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[.2em] text-turquoise">Orquestación inteligente · Operaciones</div>
+          <h1 className="text-3xl font-black tracking-tight text-ink md:text-4xl">Proyectos <span className="brand-text">& orquestación</span></h1>
           <p className="text-sm text-muted">
             Describí un objetivo para que el Coordinator planifique y asigne modelos, revisá el plan y aprobá antes de ejecutar.
           </p>
@@ -758,8 +759,8 @@ export function Projects() {
                   type="button"
                   onClick={() => setSelectedProjectId(p.id)}
                   className={cx(
-                    'w-full rounded-xl border p-3 text-left transition-colors',
-                    active ? 'border-accent bg-surface' : 'border-line bg-surface/70 hover:bg-raised/60',
+                    'w-full rounded-xl border p-3.5 text-left transition-all duration-200',
+                    active ? 'border-blue/50 bg-gradient-to-r from-blue/15 to-turquoise/[0.06] shadow-[0_10px_30px_-18px_rgba(49,92,245,.65)]' : 'border-line/80 bg-surface/65 hover:border-blue/30 hover:bg-raised/60',
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
