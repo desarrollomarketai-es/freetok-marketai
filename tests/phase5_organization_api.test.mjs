@@ -200,6 +200,14 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(invalidDirectorProfile.status, 409)
     assert.equal((await invalidDirectorProfile.json()).error.type, 'department_director_required')
 
+    const disableHeadWithActiveTeam = await fetch(`${baseUrl}/api/organization/assignments/${researchLead.id}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ enabled: false }),
+    })
+    assert.equal(disableHeadWithActiveTeam.status, 409)
+    assert.equal((await disableHeadWithActiveTeam.json()).error.type, 'assignment_has_reports')
+
     const researchOfficeResponse = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/office`, { headers })
     assert.equal(researchOfficeResponse.status, 200)
     const researchOffice = await researchOfficeResponse.json()
