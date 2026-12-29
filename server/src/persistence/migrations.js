@@ -419,6 +419,32 @@ export const C1_MIGRATIONS = [
       `)
     },
   },
+  {
+    version: '008_c1_department_director_projects',
+    name: 'Department-scoped draft projects owned by the current director assignment',
+    up(adapter) {
+      adapter.exec(`
+        CREATE TABLE IF NOT EXISTS department_director_projects (
+          id                       TEXT PRIMARY KEY,
+          organization_id          TEXT NOT NULL,
+          department_id            TEXT NOT NULL,
+          director_assignment_id   TEXT NOT NULL,
+          project_id               TEXT NOT NULL UNIQUE,
+          created_by_user_id       INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          created_at               INTEGER NOT NULL,
+          updated_at               INTEGER NOT NULL,
+          FOREIGN KEY (organization_id, department_id)
+            REFERENCES departments(organization_id, id) ON DELETE CASCADE,
+          FOREIGN KEY (organization_id, director_assignment_id)
+            REFERENCES department_agent_assignments(organization_id, id) ON DELETE RESTRICT,
+          FOREIGN KEY (organization_id, project_id)
+            REFERENCES projects(organization_id, id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_department_director_projects_scope
+          ON department_director_projects (organization_id, department_id, created_at DESC);
+      `)
+    },
+  },
 
 ]
 
