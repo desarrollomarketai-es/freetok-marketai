@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { DatabaseSync } from 'node:sqlite'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -611,6 +611,21 @@ test('organization API initializes and protects the executive reporting hierarch
     })
     assert.equal(overlappingWorkspaceProject.status, 409)
     assert.equal((await overlappingWorkspaceProject.json()).error.type, 'workspace_project_isolation_required')
+
+    // A symlink alias must not bypass isolation between different owners.
+    mkdirSync(isolatedWorkspacePath, { recursive: true })
+    const symlinkWorkspacePath = join(dataDir, 'workspaces', 'custom-workspace-isolation-alias')
+    symlinkSync(isolatedWorkspacePath, symlinkWorkspacePath, 'dir')
+    const symlinkWorkspaceProject = await fetch(`${baseUrl}/api/projects`, {
+      method: 'POST', headers: secondaryHeaders,
+      body: JSON.stringify({
+        name: 'Workspace por symlink',
+        objective: 'El alias no debe permitir compartir un workspace ajeno.',
+        workspace_path: symlinkWorkspacePath,
+      }),
+    })
+    assert.equal(symlinkWorkspaceProject.status, 409)
+    assert.equal((await symlinkWorkspaceProject.json()).error.type, 'workspace_project_isolation_required')
 
     const attackerProjectResponse = await fetch(`${baseUrl}/api/projects`, {
       method: 'POST', headers: secondaryHeaders,
