@@ -217,6 +217,18 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(crossOrgExecutionStatus.status, 404)
     assert.equal((await crossOrgExecutionStatus.json()).error.type, 'project_not_found')
 
+    const crossOrgRecoveryList = await fetch(`${baseUrl}/api/executive/projects/${statusProject.id}/recovery-proposals`, {
+      headers: { cookie: otherCookie, 'content-type': 'application/json' },
+    })
+    assert.equal(crossOrgRecoveryList.status, 404)
+
+    const crossOrgRecoveryDecision = await fetch(`${baseUrl}/api/executive/recovery-proposals/${recoveryProposal.id}/decision`, {
+      method: 'POST',
+      headers: { cookie: otherCookie, 'content-type': 'application/json' },
+      body: JSON.stringify({ decision: 'approve' }),
+    })
+    assert.equal(crossOrgRecoveryDecision.status, 404)
+
     const orgUsers = await fetch(`${baseUrl}/api/auth/users`, { headers })
     assert.equal(orgUsers.status, 200)
     const orgUsersJson = await orgUsers.json()
