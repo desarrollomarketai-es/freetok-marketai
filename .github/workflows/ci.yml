@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - refactor/nexora-identity
+      - feature/nexora-marketai-visual-foundation
 
 permissions:
   contents: read
