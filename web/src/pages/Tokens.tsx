@@ -33,7 +33,7 @@ const PY_SNIPPET = [
   '',
   'client = OpenAI(',
   `    base_url="${BASE_URL}",`,
-  '    api_key="ftk_TU_TOKEN",',
+  '    api_key="nxr_TU_TOKEN",',
   ')',
   'client.chat.completions.create(model="<model_id>", messages=[{"role": "user", "content": "pong"}])',
 ].join('\n')
@@ -146,7 +146,7 @@ export function Tokens() {
               <Badge tone="warn">se muestra una sola vez</Badge>
             </div>
             <p className="text-xs text-warn">
-              FreeTok guarda sólo el hash, así que no lo podemos volver a mostrar. Si lo perdés, borrá este token y creá otro.
+              NEXORA guarda sólo el hash, así que no lo podemos volver a mostrar. Si lo perdés, borrá este token y creá otro.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               <code className="min-w-0 flex-1 rounded-lg border border-line bg-surface px-3 py-2 font-mono text-sm break-all text-ink">
@@ -241,7 +241,7 @@ export function Tokens() {
             lo resuelve el router según disponibilidad y límites.
           </p>
           <pre className="scrollbar-thin overflow-x-auto rounded-lg border border-line bg-raised p-3 font-mono text-xs leading-relaxed text-ink">
-            {curlCon('ftk_TU_TOKEN')}
+            {curlCon('nxr_TU_TOKEN')}
           </pre>
           <pre className="scrollbar-thin overflow-x-auto rounded-lg border border-line bg-raised p-3 font-mono text-xs leading-relaxed text-ink">
             {PY_SNIPPET}
