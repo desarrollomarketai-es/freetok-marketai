@@ -5,6 +5,7 @@ import { Button } from '../components/ui'
 type ExecutiveTurn = { conversation_id: string; message: ChatMessage }
 type ExecutivePlan = { project: { id: string; name: string }; plan?: { summary: string; scope?: string }; tasks?: Array<{ id: string; title: string; assigned_agent_id?: string; status: string }> }
 type ExecutiveExecution = { execution: { id: string; status: string; total_steps?: number; completed_steps?: number; failed_steps?: number; error?: string | null; final_output?: string | null; steps?: Array<{ id: string; step_index: number; agent_id: string; phase: string; status: string; error: string | null; output_text: string | null }>; artifacts?: Array<{ id: string; title: string; kind: string }> } }
+type RecoveryProposal = { id: string; status: 'pending_approval' | 'applied' | 'rejected'; diagnosis: string; acceptance_criteria: string; proposed: { title: string; description: string; assigned_agent_id?: string | null }; decision_reason?: string | null }
 
 export function ExecutiveChat() {
   const [conversationId, setConversationId] = useState<string | null>(null)
@@ -16,6 +17,29 @@ export function ExecutiveChat() {
   const [planBusy, setPlanBusy] = useState(false)
   const [planApproved, setPlanApproved] = useState(false)
   const [execution, setExecution] = useState<ExecutiveExecution['execution'] | null>(null)
+  const [recoveryProposals, setRecoveryProposals] = useState<RecoveryProposal[]>([])
+  const [recoveryTaskId, setRecoveryTaskId] = useState('')
+  const [recoveryDiagnosis, setRecoveryDiagnosis] = useState('')
+  const [recoveryTitle, setRecoveryTitle] = useState('')
+  const [recoveryDescription, setRecoveryDescription] = useState('')
+  const [recoveryCriteria, setRecoveryCriteria] = useState('')
+  const [recoveryBusy, setRecoveryBusy] = useState(false)
+
+  useEffect(() => {
+    if (!plan?.project?.id) return
+    let active = true
+    api.get<{ proposals: RecoveryProposal[] }>(`/api/executive/projects/${plan.project.id}/recovery-proposals`)
+      .then((result) => { if (active) setRecoveryProposals(result.proposals || []) })
+      .catch(() => { /* proposal history is optional until first opened */ })
+    return () => { active = false }
+  }, [plan?.project?.id])
+
+  useEffect(() => {
+    if (!recoveryTaskId) {
+      const firstRecoverable = (plan?.tasks || []).find((task) => ['failed', 'paused', 'cancelled', 'pending', 'planned', 'waiting_approval'].includes(task.status))
+      if (firstRecoverable) setRecoveryTaskId(firstRecoverable.id)
+    }
+  }, [plan?.tasks, recoveryTaskId])
 
   useEffect(() => {
     if (!plan?.project?.id || !execution?.id) return
@@ -129,6 +153,45 @@ export function ExecutiveChat() {
       setBusy(false)
     }
   }
+  async function submitRecoveryProposal() {
+    if (!plan?.project?.id || !recoveryTaskId || recoveryBusy) return
+    setRecoveryBusy(true); setError(null)
+    try {
+      const result = await api.post<{ proposal: RecoveryProposal }>(`/api/executive/projects/${plan.project.id}/recovery-proposals`, {
+        task_id: recoveryTaskId,
+        diagnosis: recoveryDiagnosis,
+        proposed_title: recoveryTitle,
+        proposed_description: recoveryDescription,
+        acceptance_criteria: recoveryCriteria,
+      })
+      setRecoveryProposals((current) => [result.proposal, ...current])
+      setRecoveryDiagnosis(''); setRecoveryTitle(''); setRecoveryDescription(''); setRecoveryCriteria('')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo registrar la propuesta de recuperación')
+    } finally { setRecoveryBusy(false) }
+  }
+
+  async function decideRecoveryProposal(proposalId: string, decision: 'approve' | 'reject') {
+    if (recoveryBusy) return
+    const prompt = decision === 'approve'
+      ? '¿Aprobar esta propuesta y aplicar los cambios a la tarea? La tarea volverá a estado pendiente, pero no se ejecutará automáticamente.'
+      : '¿Rechazar esta propuesta? La tarea no se modificará.'
+    if (!window.confirm(prompt)) return
+    setRecoveryBusy(true); setError(null)
+    try {
+      await api.post(`/api/executive/recovery-proposals/${proposalId}/decision`, { decision })
+      setRecoveryProposals((current) => current.map((proposal) => proposal.id === proposalId
+        ? { ...proposal, status: decision === 'approve' ? 'applied' : 'rejected' }
+        : proposal))
+      if (decision === 'approve' && plan?.project?.id) {
+        const snapshot = await api.get<{ tasks: ExecutivePlan['tasks'] }>(`/api/executive/projects/${plan.project.id}/status`)
+        setPlan((current) => current ? { ...current, tasks: snapshot.tasks || current.tasks } : current)
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo resolver la propuesta')
+    } finally { setRecoveryBusy(false) }
+  }
+
   return (
     <div className="mx-auto flex h-[calc(100vh-7rem)] max-w-5xl flex-col">
       <div className="mb-5 flex items-start justify-between gap-4">
@@ -159,6 +222,34 @@ export function ExecutiveChat() {
         {busy && <p className="text-sm text-muted">Dirección General está analizando el objetivo…</p>}
       </div>
 
+      {plan && execution && typeof execution.failed_steps === 'number' && execution.failed_steps > 0 && ['failed', 'paused', 'cancelled', 'completed'].includes(execution.status) && (
+        <section className="mt-4 rounded-2xl border border-line bg-surface p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-accent">Recuperación supervisada</p>
+          <p className="mt-1 text-sm text-muted">Convertí el diagnóstico de Dirección en una propuesta registrada. La aprobación aplica los cambios, pero nunca inicia la ejecución.</p>
+          <form className="mt-3 grid gap-3" onSubmit={(event) => { event.preventDefault(); void submitRecoveryProposal() }}>
+            <label className="grid gap-1 text-xs font-medium text-muted">Tarea afectada
+              <select value={recoveryTaskId} onChange={(event) => setRecoveryTaskId(event.target.value)} required className="rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink">
+                <option value="">Seleccionar tarea</option>
+                {(plan.tasks || []).filter((task) => ['failed', 'paused', 'cancelled', 'pending', 'planned', 'waiting_approval'].includes(task.status)).map((task) => <option key={task.id} value={task.id}>{task.title} · {task.status}</option>)}
+              </select>
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-muted">Diagnóstico y evidencia
+              <textarea value={recoveryDiagnosis} onChange={(event) => setRecoveryDiagnosis(event.target.value)} required rows={2} maxLength={10000} className="rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink" placeholder="Qué falló y qué evidencia lo demuestra…" />
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-muted">Nuevo título
+              <input value={recoveryTitle} onChange={(event) => setRecoveryTitle(event.target.value)} required maxLength={140} className="rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink" />
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-muted">Instrucciones corregidas
+              <textarea value={recoveryDescription} onChange={(event) => setRecoveryDescription(event.target.value)} required rows={3} maxLength={20000} className="rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink" placeholder="Qué debe hacer el agente y qué debe entregar…" />
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-muted">Criterios verificables de aceptación
+              <textarea value={recoveryCriteria} onChange={(event) => setRecoveryCriteria(event.target.value)} required rows={2} maxLength={5000} className="rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink" placeholder="Cómo vamos a comprobar que quedó resuelto…" />
+            </label>
+            <div><Button type="submit" disabled={recoveryBusy || !recoveryTaskId || !recoveryDiagnosis.trim() || !recoveryTitle.trim() || !recoveryDescription.trim() || !recoveryCriteria.trim()}>{recoveryBusy ? 'Registrando…' : 'Registrar propuesta para aprobación'}</Button></div>
+          </form>
+          {recoveryProposals.length > 0 && <div className="mt-4 space-y-2"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Propuestas registradas</p>{recoveryProposals.map((proposal) => <div key={proposal.id} className="rounded-xl border border-line bg-raised p-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">{proposal.proposed.title}</p><span className="text-xs text-muted">{proposal.status === 'pending_approval' ? 'Pendiente de aprobación' : proposal.status === 'applied' ? 'Aplicada' : 'Rechazada'}</span></div><p className="mt-1 whitespace-pre-wrap text-xs text-muted">{proposal.diagnosis}</p><p className="mt-2 whitespace-pre-wrap text-sm">{proposal.proposed.description}</p><p className="mt-2 text-xs text-muted">Criterios: {proposal.acceptance_criteria}</p>{proposal.status === 'pending_approval' && <div className="mt-3 flex gap-2"><Button disabled={recoveryBusy} onClick={() => void decideRecoveryProposal(proposal.id, 'approve')}>Aprobar y aplicar</Button><Button variant="outline" disabled={recoveryBusy} onClick={() => void decideRecoveryProposal(proposal.id, 'reject')}>Rechazar</Button></div>}</div>)}</div>}
+        </section>
+      )}
       {plan && (
         <section className="mt-4 rounded-2xl border border-line bg-surface p-4">
           <p className="text-xs font-semibold uppercase tracking-wide text-accent">Plan de trabajo · {plan.project.name}</p>
