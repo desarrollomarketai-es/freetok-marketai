@@ -634,6 +634,86 @@ export const C1_MIGRATIONS = [
       `)
     },
   },
+,
+
+  {
+    version: '014_c1_interdepartmental_projects',
+    name: 'Governed interdepartmental project lifecycle and versioned approvals',
+    up(adapter) {
+      adapter.exec(`
+        CREATE TABLE IF NOT EXISTS department_collaboration_projects (
+          id TEXT PRIMARY KEY,
+          organization_id TEXT NOT NULL,
+          request_id TEXT NOT NULL,
+          project_id TEXT NOT NULL,
+          source_department_id TEXT NOT NULL,
+          source_director_assignment_id TEXT NOT NULL,
+          target_department_id TEXT NOT NULL,
+          target_director_assignment_id TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'draft'
+            CHECK (status IN ('draft','source_approved','target_approved','dgo_approved','ready','running','completed','rejected','blocked','cancelled')),
+          plan_version INTEGER NOT NULL DEFAULT 1 CHECK (plan_version >= 1),
+          plan_json TEXT NOT NULL DEFAULT '{}',
+          created_by_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL,
+          UNIQUE (organization_id, request_id),
+          UNIQUE (organization_id, project_id),
+          FOREIGN KEY (organization_id, request_id)
+            REFERENCES department_collaboration_requests(organization_id, id) ON DELETE RESTRICT,
+          FOREIGN KEY (organization_id, project_id)
+            REFERENCES projects(organization_id, id) ON DELETE RESTRICT,
+          FOREIGN KEY (organization_id, source_department_id)
+            REFERENCES departments(organization_id, id) ON DELETE RESTRICT,
+          FOREIGN KEY (organization_id, source_department_id, source_director_assignment_id)
+            REFERENCES department_agent_assignments(organization_id, department_id, id) ON DELETE RESTRICT,
+          FOREIGN KEY (organization_id, target_department_id)
+            REFERENCES departments(organization_id, id) ON DELETE RESTRICT,
+          FOREIGN KEY (organization_id, target_department_id, target_director_assignment_id)
+            REFERENCES department_agent_assignments(organization_id, department_id, id) ON DELETE RESTRICT
+        );
+        CREATE INDEX IF NOT EXISTS idx_collaboration_projects_status
+          ON department_collaboration_projects(organization_id, status, updated_at DESC);
+
+        CREATE TABLE IF NOT EXISTS department_collaboration_project_approvals (
+          id TEXT PRIMARY KEY,
+          organization_id TEXT NOT NULL,
+          collaboration_project_id TEXT NOT NULL,
+          stage TEXT NOT NULL CHECK (stage IN ('source','target','dgo')),
+          plan_version INTEGER NOT NULL CHECK (plan_version >= 1),
+          decision TEXT NOT NULL CHECK (decision IN ('approved','rejected')),
+          actor_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          note TEXT NOT NULL DEFAULT '',
+          created_at INTEGER NOT NULL,
+          UNIQUE (organization_id, collaboration_project_id, stage, plan_version),
+          FOREIGN KEY (organization_id, collaboration_project_id)
+            REFERENCES department_collaboration_projects(organization_id, id) ON DELETE RESTRICT
+        );
+        CREATE INDEX IF NOT EXISTS idx_collaboration_project_approvals
+          ON department_collaboration_project_approvals(organization_id, collaboration_project_id, plan_version);
+
+        CREATE TABLE IF NOT EXISTS department_collaboration_project_tasks (
+          id TEXT PRIMARY KEY,
+          organization_id TEXT NOT NULL,
+          collaboration_project_id TEXT NOT NULL,
+          task_id TEXT NOT NULL,
+          department_id TEXT NOT NULL,
+          director_assignment_id TEXT NOT NULL,
+          created_at INTEGER NOT NULL,
+          UNIQUE (organization_id, task_id),
+          FOREIGN KEY (organization_id, collaboration_project_id)
+            REFERENCES department_collaboration_projects(organization_id, id) ON DELETE RESTRICT,
+          FOREIGN KEY (organization_id, department_id)
+            REFERENCES departments(organization_id, id) ON DELETE RESTRICT,
+          FOREIGN KEY (organization_id, department_id, director_assignment_id)
+            REFERENCES department_agent_assignments(organization_id, department_id, id) ON DELETE RESTRICT,
+          FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE RESTRICT
+        );
+        CREATE INDEX IF NOT EXISTS idx_collaboration_project_tasks_scope
+          ON department_collaboration_project_tasks(organization_id, collaboration_project_id, department_id);
+      `)
+    },
+  },
 
 ]
 
