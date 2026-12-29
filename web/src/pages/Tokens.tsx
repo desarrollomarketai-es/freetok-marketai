@@ -128,18 +128,26 @@ export function Tokens() {
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold text-ink">Tokens de API</h1>
-          <p className="text-sm text-muted">
-            Son los que usan las herramientas externas contra <span className="font-mono">{BASE_URL}</span>.
-          </p>
+      <section className="relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-[#102344] via-[#101b31] to-[#17152f] p-5 shadow-[0_24px_70px_rgba(3,10,25,0.38)] sm:p-7">
+        <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-[#315CF5]/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 right-1/3 size-64 rounded-full bg-[#18B6A4]/10 blur-3xl" />
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
+          <div className="max-w-2xl">
+            <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#78a9ff]">Acceso programático · Seguridad</p>
+            <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Credenciales de <span className="bg-gradient-to-r from-[#7eb4ff] via-[#65d8d0] to-[#b39aff] bg-clip-text text-transparent">API NEXORA</span></h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">Administración de tokens para clientes externos y herramientas compatibles con la API de NEXORA.</p>
+          </div>
+          <Button variant="outline" size="sm" loading={loading} onClick={() => void load()}>Actualizar credenciales</Button>
         </div>
-        <Button variant="outline" size="sm" loading={loading} onClick={() => void load()}>Recargar</Button>
-      </div>
+        <div className="relative mt-6 grid grid-cols-1 gap-3 border-t border-white/10 pt-4 sm:grid-cols-3">
+          <div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">Tokens registrados</p><p className="mt-1 text-2xl font-semibold text-white tabular-nums">{tokens.length.toLocaleString('es-AR')}</p></div>
+          <div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">Con uso registrado</p><p className="mt-1 text-2xl font-semibold text-white tabular-nums">{tokens.filter((token) => token.last_used_at !== null).length.toLocaleString('es-AR')}</p></div>
+          <div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">Sin uso registrado</p><p className="mt-1 text-2xl font-semibold text-white tabular-nums">{tokens.filter((token) => token.last_used_at === null).length.toLocaleString('es-AR')}</p></div>
+        </div>
+      </section>
 
       {revealed && (
-        <Card className="border-warn/40 bg-warn/12">
+        <Card className="border-warn/40 bg-warn/12 shadow-[0_16px_48px_rgba(245,158,11,0.08)]">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-sm font-semibold text-ink">Token creado: copiá ahora</p>
@@ -169,7 +177,7 @@ export function Tokens() {
         </Card>
       )}
 
-      <Card>
+      <Card className="glass-panel">
         <form onSubmit={crear} className="flex flex-wrap items-end gap-3">
           <div className="min-w-64 flex-1">
             <Field label="Nombre del token" hint="Etiqueta para reconocerlo y revocarlo después.">
@@ -195,10 +203,10 @@ export function Tokens() {
       ) : tokens.length === 0 ? (
         <EmptyState title="Todavía no hay tokens" body="Creá uno para apuntar cualquier cliente OpenAI compatible al router." />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-line">
+        <div className="glass-panel overflow-hidden rounded-xl">
           <table className="w-full min-w-[640px] text-sm">
             <thead>
-              <tr className="border-b border-line bg-surface text-left text-xs uppercase tracking-wide text-muted">
+              <tr className="border-b border-line bg-raised/70 text-left text-xs uppercase tracking-wide text-muted">
                 <th className="px-4 py-2.5 font-medium">Token</th>
                 <th className="px-4 py-2.5 font-medium">Nombre</th>
                 <th className="px-4 py-2.5 font-medium">Creado</th>
@@ -233,7 +241,7 @@ export function Tokens() {
         </div>
       )}
 
-      <Card>
+      <Card className="glass-panel">
         <div className="space-y-3">
           <p className="text-sm font-semibold text-ink">Cómo usarlo</p>
           <p className="text-xs text-muted">
