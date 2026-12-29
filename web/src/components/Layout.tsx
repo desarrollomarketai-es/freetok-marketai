@@ -6,8 +6,9 @@ import { cx } from './ui'
 const NAV = [
   { to: '/', label: 'Uso y cuotas', icon: 'chart' },
   { to: '/projects', label: 'Proyectos y tareas', icon: 'layers' },
-  { to: '/tools', label: 'Herramientas y OpenCode', icon: 'wrench' },
+  { to: '/tools', label: 'Herramientas internas', icon: 'wrench' },
   { to: '/agents', label: 'Agentes', icon: 'cpu' },
+  { to: '/organization', label: 'Organización', icon: 'org' },
   { to: '/memory', label: 'Memoria', icon: 'memory' },
   { to: '/models/chat', label: 'Chat', icon: 'chat' },
   { to: '/providers', label: 'Proveedores y claves', icon: 'key' },
@@ -26,6 +27,7 @@ function Icon({ name, className }: { name: string; className?: string }) {
     grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     layers: 'M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5',
     cpu: 'M9 3v2M15 3v2M9 19v2M15 19v2M3 9h2M3 15h2M19 9h2M19 15h2M6 6h12v12H6zM9 9h6v6H9z',
+    org: 'M3 21h18M5 21V7l7-4 7 4v14M9 21v-5h6v5M9 9h.01M15 9h.01M9 12h.01M15 12h.01',
     memory: 'M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0M4 6v6a8 3 0 0 0 16 0V6M4 12v6a8 3 0 0 0 16 0v-6',
     chat: 'M21 12a8 8 0 0 1-8 8H7l-4 3V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z',
     plug: 'M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4',
