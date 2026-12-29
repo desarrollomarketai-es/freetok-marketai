@@ -480,6 +480,18 @@ test('organization API initializes and protects the executive reporting hierarch
     const jointTask = (await jointTaskResponse.json()).task
     assert.equal(jointTask.assigned_agent_id, technologySpecialist.agent_id)
 
+    const genericJointProjectMutation = await fetch(`${baseUrl}/api/projects/${jointProject.project_id}`, {
+      method: 'PATCH', headers, body: JSON.stringify({ name: 'Intento de bypass del proyecto conjunto' }),
+    })
+    assert.equal(genericJointProjectMutation.status, 409)
+    assert.equal((await genericJointProjectMutation.json()).error.type, 'department_project_workflow_pending')
+
+    const genericJointProjectDeletion = await fetch(`${baseUrl}/api/projects/${jointProject.project_id}`, {
+      method: 'DELETE', headers,
+    })
+    assert.equal(genericJointProjectDeletion.status, 409)
+    assert.equal((await genericJointProjectDeletion.json()).error.type, 'department_project_workflow_pending')
+
     // Joint project ownership can differ from the DGO operator who owns its supervised execution.
     const secondaryRegister = await fetch(`${baseUrl}/api/auth/register`, {
       method: 'POST',
@@ -531,18 +543,6 @@ test('organization API initializes and protects the executive reporting hierarch
     })
     assert.equal(genericJointTaskMutation.status, 409)
     assert.equal((await genericJointTaskMutation.json()).error.type, 'department_project_workflow_pending')
-
-    const genericJointProjectMutation = await fetch(`${baseUrl}/api/projects/${jointProject.project_id}`, {
-      method: 'PATCH', headers, body: JSON.stringify({ name: 'Intento de bypass del proyecto conjunto' }),
-    })
-    assert.equal(genericJointProjectMutation.status, 409)
-    assert.equal((await genericJointProjectMutation.json()).error.type, 'department_project_workflow_pending')
-
-    const genericJointProjectDeletion = await fetch(`${baseUrl}/api/projects/${jointProject.project_id}`, {
-      method: 'DELETE', headers,
-    })
-    assert.equal(genericJointProjectDeletion.status, 409)
-    assert.equal((await genericJointProjectDeletion.json()).error.type, 'department_project_workflow_pending')
 
     const editedJointPlan = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/collaboration-projects/${jointProject.id}/plan`, {
       method: 'PATCH', headers,
