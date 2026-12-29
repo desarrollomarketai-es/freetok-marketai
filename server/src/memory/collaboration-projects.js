@@ -156,6 +156,14 @@ export function approveInterdepartmentalProject({ organizationId, collaborationP
         throw new Error('Dirección General solo puede decidir después de las dos aprobaciones departamentales')
       }
     }
+    const priorDecision = db.prepare(`
+      SELECT decision FROM department_collaboration_project_approvals
+      WHERE organization_id = ? AND collaboration_project_id = ? AND stage = ? AND plan_version = ?
+      LIMIT 1
+    `).get(organizationId, collaborationProjectId, stage, project.plan_version)
+    if (priorDecision) {
+      throw new Error('Esta etapa ya registró una decisión para la versión vigente. Para volver a evaluarla, primero debe revisarse y guardarse una nueva versión del plan.')
+    }
     const now = Date.now()
     db.prepare(`
       INSERT INTO department_collaboration_project_approvals
