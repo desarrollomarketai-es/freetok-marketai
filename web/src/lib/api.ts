@@ -277,6 +277,24 @@ export type OrganizationStructure = {
   departments: OrganizationDepartment[]
 }
 
+export type DepartmentOffice = {
+  organization: { id: string; name: string }
+  department: OrganizationDepartment
+  director: {
+    assignment_id: string
+    agent_id: string
+    agent_name: string
+    assignment_title: string
+    mission: string
+    instructions: string
+    responsibilities: string[]
+    delegation_policy: { approval_mode?: string; allow_cross_department?: false; max_specialists?: number }
+  }
+  team: Array<{ id: string; assignment_title: string; agent_id: string; agent_name: string; agent_role: string }>
+  conversation_id: string | null
+  messages: Array<{ id: number; role: 'user' | 'assistant'; content: string; created_at: number }>
+}
+
 export type TaskRoutingDecision = {
   agent_id: string
   effective_profile: string
