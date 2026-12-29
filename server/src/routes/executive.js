@@ -640,7 +640,7 @@ function validateJointProjectExecution(organizationId, collaborationProjectId, u
   }
 
   const tasks = db.prepare(`
-    SELECT t.*, cpt.department_id, cpt.director_assignment_id,
+    SELECT t.*, cpt.department_id, cpt.director_assignment_id, cpt.plan_version AS task_plan_version,
       da.id AS current_assignment_id, da.enabled AS assignment_enabled,
       da.is_department_head, d.status AS department_status,
       specialist.agent_id AS assigned_agent_in_department,
@@ -678,7 +678,7 @@ function validateJointProjectExecution(organizationId, collaborationProjectId, u
     error.code = 'collaboration_project_no_tasks'
     throw error
   }
-  if (tasks.some(task => !task.department_id || !task.director_assignment_id ||
+  if (tasks.some(task => !task.department_id || !task.director_assignment_id || task.task_plan_version !== joint.plan_version ||
       !task.current_assignment_id || !task.assignment_enabled || !task.is_department_head ||
       task.department_status !== 'active' || !task.assigned_agent_in_department || !task.active_agent_id || !task.agent_enabled ||
       task.agent_user_id !== null || task.agent_source !== 'builtin')) {
