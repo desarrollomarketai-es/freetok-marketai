@@ -81,8 +81,10 @@ providerRouter.put('/:id/key', sensitiveActionLimiter, (req, res) => {
 })
 
 providerRouter.post('/:id/resume', (req, res) => {
+  const provider = db.prepare('SELECT needs_key FROM providers WHERE id = ?').get(req.params.id)
+  if (!provider) return res.status(404).json({ error: { message: 'Proveedor desconocido', type: 'invalid_request_error' } })
   const ownKey = db.prepare('SELECT 1 FROM provider_keys WHERE user_id = ? AND provider_id = ?').get(req.user.id, req.params.id)
-  resume(req.params.id, 'manual', { userId: req.user.id, keyed: Boolean(ownKey) })
+  resume(req.params.id, 'manual', { userId: req.user.id, keyed: Boolean(provider.needs_key || ownKey) })
   res.json({ ok: true })
 })
 
