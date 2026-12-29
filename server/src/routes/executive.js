@@ -85,10 +85,6 @@ function ownedConversation(id, userId) {
   return db.prepare('SELECT * FROM conversations WHERE id = ? AND user_id = ?').get(id, userId) ?? null
 }
 
-function parseMessageRows(rows) {
-  return rows.map((row) => ({ role: row.role, content: row.content }))
-}
-
 executiveRouter.post('/chat', async (req, res) => {
   const message = typeof req.body?.message === 'string' ? req.body.message.trim() : ''
   if (!message || message.length > 12000) {
