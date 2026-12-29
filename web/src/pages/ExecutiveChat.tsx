@@ -64,6 +64,19 @@ export function ExecutiveChat() {
   }, [])
 
   useEffect(() => {
+    if (!jointProjects.some((project) => ['queued', 'planning', 'running', 'consolidating'].includes(project.execution?.status || ''))) return
+    let active = true
+    const refresh = async () => {
+      try {
+        const result = await api.get<{ projects: ExecutiveJointProject[] }>('/api/executive/collaboration-projects')
+        if (active) setJointProjects(result.projects || [])
+      } catch { /* Keep the last known execution snapshot visible. */ }
+    }
+    const timer = window.setInterval(() => { void refresh() }, 4000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [jointProjects])
+
+  useEffect(() => {
     if (!plan?.project?.id) return
     let active = true
     api.get<{ proposals: RecoveryProposal[] }>(`/api/executive/projects/${plan.project.id}/recovery-proposals`)
