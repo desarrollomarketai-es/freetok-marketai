@@ -49,7 +49,11 @@ function getStructure(organizationId, userId) {
     organization,
     departments: departments.map((department) => ({
       ...department,
-      assignments: assignments.filter((assignment) => assignment.department_id === department.id),
+      assignments: assignments.filter((assignment) => assignment.department_id === department.id).map((assignment) => ({
+        ...assignment,
+        responsibilities: (() => { try { return JSON.parse(assignment.responsibilities_json || '[]') } catch { return [] } })(),
+        delegation_policy: (() => { try { return JSON.parse(assignment.delegation_policy_json || '{"approval_mode":"strict","allow_cross_department":false}') } catch { return { approval_mode: 'strict', allow_cross_department: false } } })(),
+      })),
     })),
   }
 }
@@ -324,5 +328,47 @@ organizationRouter.delete('/assignments/:id', mutate, (req, res) => {
     return res.status(409).json({ error: { message: 'Hay agentes que reportan a esta asignación; reasignalos antes de eliminarla', type: 'assignment_has_reports' } })
   }
   db.prepare('DELETE FROM department_agent_assignments WHERE id = ? AND organization_id = ?').run(existing.id, organizationId)
+  return respondWithStructure(req, res)
+})
+
+
+organizationRouter.patch('/assignments/:id/director-profile', mutate, (req, res) => {
+  const organizationId = orgId(req)
+  const assignment = validAssignment(organizationId, req.params.id)
+  if (!assignment) return res.status(404).json({ error: { message: 'Asignación no encontrada', type: 'assignment_not_found' } })
+  if (!assignment.is_department_head) {
+    return res.status(409).json({ error: { message: 'Solo el responsable del departamento puede tener un perfil de dirección', type: 'department_director_required' } })
+  }
+  const department = validDepartment(organizationId, assignment.department_id)
+  if (!department || department.status !== 'active' || !assignment.enabled) {
+    return res.status(409).json({ error: { message: 'El departamento y su responsable deben estar activos', type: 'department_director_inactive' } })
+  }
+
+  const mission = req.body?.mission !== undefined ? cleanText(req.body.mission, 2000) : (assignment.mission || department.description || '')
+  const instructions = req.body?.instructions !== undefined ? cleanText(req.body.instructions, 12000) : (assignment.instructions || '')
+  const responsibilities = req.body?.responsibilities !== undefined ? req.body.responsibilities : (() => {
+    try { return JSON.parse(assignment.responsibilities_json || '[]') } catch { return [] }
+  })()
+  if (!mission || !instructions || !Array.isArray(responsibilities) ||
+      responsibilities.length > 30 ||
+      responsibilities.some((item) => typeof item !== 'string' || !item.trim() || item.length > 300)) {
+    return res.status(400).json({ error: { message: 'La misión, las instrucciones y hasta 30 responsabilidades válidas son obligatorias', type: 'invalid_director_profile' } })
+  }
+
+  const policyInput = req.body?.delegation_policy
+  const currentPolicy = (() => {
+    try { return JSON.parse(assignment.delegation_policy_json || '{}') } catch { return {} }
+  })()
+  const policy = {
+    approval_mode: policyInput?.approval_mode === 'owner_approval' ? 'owner_approval' : 'strict',
+    allow_cross_department: false,
+    max_specialists: Math.max(1, Math.min(10, Number(policyInput?.max_specialists) || Number(currentPolicy.max_specialists) || 5)),
+  }
+
+  db.prepare(`
+    UPDATE department_agent_assignments
+    SET mission = ?, instructions = ?, responsibilities_json = ?, delegation_policy_json = ?, updated_at = ?
+    WHERE id = ? AND organization_id = ?
+  `).run(mission, instructions, JSON.stringify(responsibilities.map((item) => item.trim())), JSON.stringify(policy), Date.now(), assignment.id, organizationId)
   return respondWithStructure(req, res)
 })
