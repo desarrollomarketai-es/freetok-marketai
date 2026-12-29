@@ -28,6 +28,8 @@ export function DepartmentOffice() {
   const [savingMemory, setSavingMemory] = useState(false)
   const [extractingMemories, setExtractingMemories] = useState(false)
   const [reviewingProposalId, setReviewingProposalId] = useState<string | null>(null)
+  const [generatingReport, setGeneratingReport] = useState(false)
+  const [publishingReportId, setPublishingReportId] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -142,6 +144,42 @@ export function DepartmentOffice() {
     }
   }
 
+
+  async function generateDepartmentReport() {
+    if (generatingReport) return
+    setGeneratingReport(true)
+    setError(null)
+    try {
+      const result = await api.post<{ report: DepartmentOfficeData['reports'][number] }>(
+        `/api/organization/departments/${departmentId}/reports/generate`,
+      )
+      setOffice((current) => current ? { ...current, reports: [result.report, ...current.reports] } : current)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo generar el informe departamental')
+    } finally {
+      setGeneratingReport(false)
+    }
+  }
+
+  async function publishDepartmentReport(reportId: string) {
+    if (publishingReportId) return
+    setPublishingReportId(reportId)
+    setError(null)
+    try {
+      const result = await api.post<{ report: DepartmentOfficeData['reports'][number] }>(
+        `/api/organization/departments/${departmentId}/reports/${reportId}/publish`,
+      )
+      setOffice((current) => current ? {
+        ...current,
+        reports: current.reports.map((item) => item.id === reportId ? result.report : item),
+      } : current)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo publicar el informe')
+    } finally {
+      setPublishingReportId(null)
+    }
+  }
+
   async function archiveMemory(memoryId: string) {
     try {
       await api.post(`/api/organization/departments/${departmentId}/memories/${memoryId}/archive`)
@@ -245,6 +283,43 @@ export function DepartmentOffice() {
           </form>
         </Card>
       )}
+
+
+      <Card className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-semibold text-ink">Informes a Dirección General</h2>
+            <p className="mt-1 text-xs text-muted">El director analiza la actividad real del departamento y prepara un borrador. Solo se comparte cuando un responsable lo publica.</p>
+          </div>
+          {!isViewer && (
+            <Button type="button" size="sm" loading={generatingReport} onClick={generateDepartmentReport}>
+              Generar informe con IA
+            </Button>
+          )}
+        </div>
+        {office.reports.length === 0 ? (
+          <p className="border-t border-line pt-3 text-xs text-muted">Todavía no hay informes departamentales.</p>
+        ) : office.reports.map((report) => (
+          <div key={report.id} className="space-y-2 border-t border-line pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-sm font-medium text-ink">{report.title}</p>
+              <div className="flex items-center gap-2">
+                <span className="rounded-full border border-line px-2 py-1 text-[10px] text-muted">{report.priority}</span>
+                <span className="rounded-full border border-line px-2 py-1 text-[10px] text-muted">{report.status === 'draft' ? 'Borrador' : report.status === 'published' ? 'Publicado' : 'Archivado'}</span>
+              </div>
+            </div>
+            <p className="text-xs leading-5 text-muted">{report.summary}</p>
+            {report.details && <details className="text-xs text-muted"><summary className="cursor-pointer">Ver detalles y evidencia</summary><p className="mt-2 whitespace-pre-wrap leading-5">{report.details}</p></details>}
+            <p className="text-[10px] text-muted">Tipo: {report.category} · {report.source_project_id ? 'Vinculado a un proyecto departamental' : 'Informe general del área'}</p>
+            {!isViewer && report.status === 'draft' && (
+              <Button type="button" size="sm" loading={publishingReportId === report.id} disabled={Boolean(publishingReportId)} onClick={() => publishDepartmentReport(report.id)}>
+                Publicar para Dirección General
+              </Button>
+            )}
+            {report.status === 'published' && report.published_at && <p className="text-[10px] text-ok">Publicado el {new Date(report.published_at).toLocaleString()}</p>}
+          </div>
+        ))}
+      </Card>
 
       {plans.length > 0 && (
         <Card className="space-y-3">
