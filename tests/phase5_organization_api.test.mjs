@@ -344,6 +344,13 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(collaboration.source_department_id, researchDept.id)
     assert.equal(collaboration.target_department_id, technologyDept.id)
 
+    const prematureReceiverResponse = await fetch(`${baseUrl}/api/organization/departments/${technologyDept.id}/received-collaboration-requests/${collaboration.id}/response`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ decision: 'accept' }),
+    })
+    assert.equal(prematureReceiverResponse.status, 409)
+    assert.equal((await prematureReceiverResponse.json()).error.type, 'collaboration_response_not_actionable')
+
     const dgoInboxBefore = await fetch(`${baseUrl}/api/executive/collaboration-requests`, { headers })
     assert.equal(dgoInboxBefore.status, 200)
     const pendingRequests = (await dgoInboxBefore.json()).requests
