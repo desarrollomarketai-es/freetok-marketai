@@ -319,6 +319,9 @@ test('Fase 2: Sistema multiagente real (agentes, proyectos, planificación, dele
   stateDb.prepare(`
     INSERT INTO provider_state (scope_id, provider_id, status, parked_until, reason, strikes, parked_at, updated_at)
     VALUES (?, 'mock_vault', 'parked', ?, 'quota A', 1, ?, ?)
+    ON CONFLICT (scope_id, provider_id) DO UPDATE SET
+      status = 'parked', parked_until = excluded.parked_until, reason = excluded.reason,
+      strikes = excluded.strikes, parked_at = excluded.parked_at, updated_at = excluded.updated_at
   `).run(`user:${userA}`, cooldownUntil, Date.now(), Date.now())
 
   const previewA = await fetch(`${baseUrl}/api/router/preview`, {
