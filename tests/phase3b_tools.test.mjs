@@ -544,6 +544,33 @@ test('Fase B integración completa: test_runner, web_search, web_fetch, permisos
   const strictTestPayload = await strictTestPending.json()
   assert.equal(strictTestPayload.pending_approval, true)
 
+  // Approval records are private to their requesting user, even within the same organization.
+  const secondUserReg = await fetch(`${baseUrl}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'faseb-second@nexora.local', password: 'password1234', name: 'FaseB Second' }),
+  })
+  assert.equal(secondUserReg.status, 201)
+  const secondUserCookie = cookieFrom(secondUserReg)
+
+  const secondUserApprovals = await fetch(`${baseUrl}/api/approvals`, {
+    headers: { cookie: secondUserCookie },
+  })
+  assert.equal(secondUserApprovals.status, 200)
+  assert.equal((await secondUserApprovals.json()).approvals.some((item) => item.id === strictTestPayload.approval.id), false)
+
+  const secondUserApprovalDetail = await fetch(`${baseUrl}/api/approvals/${strictTestPayload.approval.id}`, {
+    headers: { cookie: secondUserCookie },
+  })
+  assert.equal(secondUserApprovalDetail.status, 404)
+
+  const secondUserApprovalDecision = await fetch(`${baseUrl}/api/approvals/${strictTestPayload.approval.id}/decide`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie: secondUserCookie },
+    body: JSON.stringify({ decision: 'approve', note: 'No autorizado' }),
+  })
+  assert.equal(secondUserApprovalDecision.status, 404)
+
   const decideRes = await fetch(`${baseUrl}/api/approvals/${strictTestPayload.approval.id}/decide`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie },
