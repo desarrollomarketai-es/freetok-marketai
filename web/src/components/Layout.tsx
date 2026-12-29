@@ -9,6 +9,7 @@ const NAV = [
   { to: '/tools', label: 'Herramientas internas', icon: 'wrench' },
   { to: '/agents', label: 'Agentes', icon: 'cpu' },
   { to: '/organization', label: 'Organización', icon: 'org' },
+  { to: '/executive', label: 'Dirección General', icon: 'chat' },
   { to: '/memory', label: 'Memoria', icon: 'memory' },
   { to: '/models/chat', label: 'Chat', icon: 'chat' },
   { to: '/providers', label: 'Proveedores y claves', icon: 'key' },
