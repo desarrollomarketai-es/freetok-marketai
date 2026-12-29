@@ -393,6 +393,63 @@ test('organization API initializes and protects the executive reporting hierarch
     const refreshedCollaborationRequests = (await collaborationResearchOffice.json()).collaboration_requests
     assert.equal(refreshedCollaborationRequests.find((item) => item.id === collaboration.id).status, 'approved')
 
+
+    const jointProjectResponse = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/collaboration-requests/${collaboration.id}/project`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ name: 'Evaluación de oportunidad Android', objective: 'Validar técnica y comercialmente la oportunidad detectada.' }),
+    })
+    assert.equal(jointProjectResponse.status, 201)
+    const jointProject = (await jointProjectResponse.json()).collaboration_project
+    assert.equal(jointProject.status, 'draft')
+    assert.equal(jointProject.request_status, 'approved')
+    assert.equal(jointProject.receiver_decision, 'accepted')
+
+    const jointPlan = {
+      title: 'Evaluación técnica y comercial',
+      objective: 'Determinar viabilidad y oportunidad.',
+      scope: 'Investigación y Tecnología realizan una evaluación sin iniciar desarrollo.',
+      deliverables: ['Informe de demanda', 'Evaluación técnica'],
+      acceptance_criteria: ['Demanda documentada', 'Riesgos técnicos identificados'],
+      milestones: [{ name: 'Diagnóstico', order: 1 }],
+      estimated_budget: { currency: 'ARS', amount: 0 },
+      risks: ['Información de mercado incompleta'],
+    }
+    const savedJointPlan = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/collaboration-projects/${jointProject.id}/plan`, {
+      method: 'PATCH', headers, body: JSON.stringify({ plan: jointPlan }),
+    })
+    assert.equal(savedJointPlan.status, 200)
+    assert.equal((await savedJointPlan.json()).collaboration_project.plan_version, 2)
+
+    const sourceApproval = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/collaboration-projects/${jointProject.id}/approve`, {
+      method: 'POST', headers, body: JSON.stringify({ decision: 'approved', note: 'Alcance aceptado por origen.' }),
+    })
+    assert.equal(sourceApproval.status, 200)
+    assert.equal((await sourceApproval.json()).collaboration_project.status, 'source_approved')
+
+    const targetApproval = await fetch(`${baseUrl}/api/organization/departments/${technologyDept.id}/collaboration-projects/${jointProject.id}/approve`, {
+      method: 'POST', headers, body: JSON.stringify({ decision: 'approved', note: 'Capacidad técnica confirmada.' }),
+    })
+    assert.equal(targetApproval.status, 200)
+    assert.equal((await targetApproval.json()).collaboration_project.status, 'target_approved')
+
+    const dgoApproval = await fetch(`${baseUrl}/api/executive/collaboration-projects/${jointProject.id}/approve`, {
+      method: 'POST', headers, body: JSON.stringify({ decision: 'approved', note: 'Autorizado para comenzar cuando se habilite la ejecución supervisada.' }),
+    })
+    assert.equal(dgoApproval.status, 200)
+    const dgoApprovedProject = (await dgoApproval.json()).collaboration_project
+    assert.equal(dgoApprovedProject.status, 'ready')
+    assert.equal(dgoApprovedProject.approvals.length, 3)
+
+    const editedJointPlan = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/collaboration-projects/${jointProject.id}/plan`, {
+      method: 'PATCH', headers,
+      body: JSON.stringify({ plan: { ...jointPlan, scope: 'Alcance revisado: solo diagnóstico documental.' } }),
+    })
+    assert.equal(editedJointPlan.status, 200)
+    const changedProject = (await editedJointPlan.json()).collaboration_project
+    assert.equal(changedProject.plan_version, 3)
+    assert.equal(changedProject.status, 'draft')
+    assert.equal(changedProject.approvals.length, 3)
+
     const secondCollaborationResponse = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/collaboration-requests`, {
       method: 'POST', headers,
       body: JSON.stringify({
