@@ -103,6 +103,19 @@ function ownedConversation(id, userId) {
   return db.prepare('SELECT * FROM conversations WHERE id = ? AND user_id = ?').get(id, userId) ?? null
 }
 
+
+executiveRouter.get('/reports', (req, res) => {
+  const organizationId = String(req.user.organization_id || 'marketai')
+  try {
+    organizationContext(organizationId)
+    return res.json({ reports: listDgoDepartmentReports(organizationId, 100) })
+  } catch (error) {
+    return res.status(error.status || 500).json({
+      error: { message: error.message || 'No se pudieron consultar los informes departamentales', type: error.code || 'department_reports_unavailable' },
+    })
+  }
+})
+
 executiveRouter.post('/chat', async (req, res) => {
   const message = typeof req.body?.message === 'string' ? req.body.message.trim() : ''
   if (!message || message.length > 12000) {
