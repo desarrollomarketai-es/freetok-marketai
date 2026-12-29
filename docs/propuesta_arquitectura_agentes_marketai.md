@@ -2,7 +2,7 @@
 
 ## 1. Visión, Alcance y Estado Actual
 
-FreeTok actúa como el **Sistema Operativo Central de Inteligencia Artificial de MarketAI**. Coordina de forma unificada:
+NEXORA actúa como el **Sistema Operativo Central de Inteligencia Artificial de MarketAI**. Coordina de forma unificada:
 - Departamentos empresariales y agentes especialistas autónomos.
 - Enrutamiento inteligente y dinámico de LLMs (con failover y optimización de costos).
 - Memoria organizacional persistente con aislamiento por organización y auditoría inmutable.
@@ -31,7 +31,7 @@ Para evitar ambigüedades entre lo ya operativo y la hoja de ruta de las siguien
 
 ## 2. Organización Departamental Escalable de MarketAI
 
-La estructura organizacional de MarketAI se ordena ejecutivamente en **cinco grandes áreas**, diseñadas de forma modular para que **Desarrollo, Producto, Marketing, Ventas, Investigación, Atención al Cliente, Administración, Finanzas y Operaciones** puedan crecer e incorporarse como unidades independientes sin modificar ni reconstruir el núcleo de FreeTok:
+La estructura organizacional de MarketAI se ordena ejecutivamente en **cinco grandes áreas**, diseñadas de forma modular para que **Desarrollo, Producto, Marketing, Ventas, Investigación, Atención al Cliente, Administración, Finanzas y Operaciones** puedan crecer e incorporarse como unidades independientes sin modificar ni reconstruir el núcleo de NEXORA:
 
 ```
                                   ┌────────────────────────────────────┐
@@ -90,7 +90,7 @@ La estructura organizacional de MarketAI se ordena ejecutivamente en **cinco gra
 
 ### Extensibilidad sin Reconstruir el Núcleo
 
-La incorporación de nuevos departamentos o agentes en etapas futuras no requiere rediseñar FreeTok porque el núcleo ya provee los contratos de extensión:
+La incorporación de nuevos departamentos o agentes en etapas futuras no requiere rediseñar NEXORA porque el núcleo ya provee los contratos de extensión:
 - **Registro declarativo de agentes (`agents`):** Cada agente se define mediante datos (`role`, `system_prompt`, `route_profile`, `allowed_tools`, `memory_scope`, `max_memory_items`, `enabled`), ya sea en catálogo integrado o personalizado.
 - **Desacoplamiento del router LLM:** Los agentes solicitan capacidades mediante perfiles (`coding`, `reasoning`, `research`, `analysis`, `quality`, `balanced`, `fast`), sin acoplarse a un proveedor específico.
 - **Catálogo modular de herramientas (`TOOL_CATALOG`):** Las capacidades de acción se asignan por lista blanca (`allowed_tools`) por agente y se evalúan bajo políticas de riesgo/aprobación.
