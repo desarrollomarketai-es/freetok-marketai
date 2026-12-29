@@ -5,7 +5,7 @@ import { Button } from '../components/ui'
 type ExecutiveTurn = { conversation_id: string; message: ChatMessage }
 type ExecutivePlan = { project: { id: string; name: string }; plan?: { summary: string; scope?: string }; tasks?: Array<{ id: string; title: string; assigned_agent_id?: string; status: string }> }
 type ExecutiveExecution = { execution: { id: string; status: string; total_steps?: number; completed_steps?: number; failed_steps?: number; error?: string | null; final_output?: string | null; steps?: Array<{ id: string; step_index: number; agent_id: string; phase: string; status: string; error: string | null; output_text: string | null }>; artifacts?: Array<{ id: string; title: string; kind: string }> } }
-type RecoveryProposal = { id: string; status: 'pending_approval' | 'applied' | 'rejected'; diagnosis: string; acceptance_criteria: string; proposed: { title: string; description: string; assigned_agent_id?: string | null }; decision_reason?: string | null }
+type RecoveryProposal = { id: string; status: 'pending_approval' | 'applied' | 'rejected'; diagnosis: string; acceptance_criteria: string; proposed: { title: string; description: string; assigned_agent_id?: string | null }; decision_reason?: string | null }\ntype ExecutiveDepartmentReport = { id: string; department_name: string; category: string; priority: string; title: string; summary: string; details: string; published_at: number }
 
 export function ExecutiveChat() {
   const [conversationId, setConversationId] = useState<string | null>(null)
@@ -25,6 +25,15 @@ export function ExecutiveChat() {
   const [recoveryCriteria, setRecoveryCriteria] = useState('')
   const [recoveryAgentId, setRecoveryAgentId] = useState('')
   const [recoveryBusy, setRecoveryBusy] = useState(false)
+  const [departmentReports, setDepartmentReports] = useState<ExecutiveDepartmentReport[]>([])
+
+  useEffect(() => {
+    let active = true
+    api.get<{ reports: ExecutiveDepartmentReport[] }>('/api/executive/reports')
+      .then((result) => { if (active) setDepartmentReports(result.reports || []) })
+      .catch(() => { /* The executive conversation remains available if the report inbox cannot load. */ })
+    return () => { active = false }
+  }, [])
 
   useEffect(() => {
     if (!plan?.project?.id) return
@@ -204,6 +213,31 @@ export function ExecutiveChat() {
         </div>
         <Button variant="outline" onClick={() => { setConversationId(null); setMessages([]); setError(null) }}>Nueva conversación</Button>
       </div>
+
+      {departmentReports.length > 0 && (
+        <section className="mb-3 rounded-2xl border border-line bg-surface p-4">
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-ink">Informes de los departamentos</h2>
+              <p className="mt-1 text-xs text-muted">Comunicaciones publicadas por los directores vigentes.</p>
+            </div>
+            <span className="rounded-full border border-line px-2 py-1 text-[10px] text-muted">{departmentReports.length}</span>
+          </div>
+          <div className="mt-3 max-h-48 space-y-2 overflow-y-auto">
+            {departmentReports.slice(0, 12).map((report) => (
+              <details key={report.id} className="rounded-lg border border-line bg-raised p-3">
+                <summary className="cursor-pointer text-xs font-medium text-ink">
+                  {report.department_name} · {report.title}
+                  <span className="ml-2 text-[10px] text-muted">{report.priority}</span>
+                </summary>
+                <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-muted">{report.summary}</p>
+                {report.details && <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-muted">{report.details}</p>}
+                <p className="mt-2 text-[10px] text-muted">Publicado: {new Date(report.published_at).toLocaleString()}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      )}
 
       <div className="flex-1 space-y-4 overflow-y-auto rounded-2xl border border-line bg-surface p-5">
         {messages.length === 0 && (
