@@ -97,10 +97,11 @@ test('M0 DDL includes provider quota state used by the runtime', () => {
   const quotaRuntime = fs.readFileSync(quotaRuntimePath, 'utf8')
 
   assert.match(quotaRuntime, /CREATE TABLE IF NOT EXISTS quota_state/)
-  assert.match(ddl, /CREATE TABLE IF NOT EXISTS quota_state/)
-  assert.match(ddl, /CONSTRAINT fk_quota_state_provider FOREIGN KEY \(provider_id\)/)
-  assert.match(ddl, /REFERENCES providers\(id\) ON DELETE CASCADE/)
-  for (const column of ['requests_remaining', 'requests_total', 'tokens_remaining', 'tokens_total', 'resets_at', 'source', 'detail', 'observed_at']) {
-    assert.match(ddl, new RegExp('\\b' + column + '\\b'), `quota_state must define ${column}`)
+  const quotaTable = ddl.match(/CREATE TABLE IF NOT EXISTS quota_state \(([\s\S]*?)\) ENGINE=InnoDB/)
+  assert.ok(quotaTable, 'M0 DDL must define quota_state')
+  assert.match(quotaTable[1], /FOREIGN KEY \(provider_id\)/)
+  assert.match(quotaTable[1], /REFERENCES providers\(id\) ON DELETE CASCADE/)
+  for (const column of ['provider_id', 'requests_remaining', 'requests_total', 'tokens_remaining', 'tokens_total', 'resets_at', 'source', 'detail', 'observed_at']) {
+    assert.ok(new RegExp('\\b' + column + '\\b').test(quotaTable[1]), \`quota_state must define \${column}\`)
   }
 })
