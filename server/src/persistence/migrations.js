@@ -322,6 +322,10 @@ export const C1_MIGRATIONS = [
         CREATE INDEX IF NOT EXISTS idx_department_assignments_agent
           ON department_agent_assignments (organization_id, agent_id, enabled);
 
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_org_general_director
+          ON department_agent_assignments (organization_id)
+          WHERE agent_id = 'general_director_operativo';
+
         CREATE TRIGGER IF NOT EXISTS trg_departments_parent_same_org_insert
         BEFORE INSERT ON departments
         WHEN NEW.parent_department_id IS NOT NULL
