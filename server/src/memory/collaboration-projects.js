@@ -27,6 +27,14 @@ function currentDirector(organizationId, departmentId, assignmentId) {
   `).get(organizationId, departmentId, assignmentId) ?? null
 }
 
+export function hasCurrentInterdepartmentalProjectDirectors(project) {
+  if (!project) return false
+  return Boolean(
+    currentDirector(project.organization_id, project.source_department_id, project.source_director_assignment_id) &&
+    currentDirector(project.organization_id, project.target_department_id, project.target_director_assignment_id)
+  )
+}
+
 function readProject(organizationId, projectId) {
   return db.prepare(`
     SELECT cp.*, r.status AS request_status,
@@ -136,6 +144,9 @@ export function approveInterdepartmentalProject({ organizationId, collaborationP
         project.source_department_status !== 'active' || project.target_department_status !== 'active') {
       throw new Error('La colaboración dejó de cumplir sus precondiciones')
     }
+    if (!hasCurrentInterdepartmentalProjectDirectors(project)) {
+      throw new Error('Ambos departamentos deben conservar los directores que aprobaron esta versión del proyecto')
+    }
     if (stage === 'source' && !currentDirector(organizationId, project.source_department_id, project.source_director_assignment_id)) {
       throw new Error('El director del departamento de origen ya no está vigente')
     }
@@ -211,6 +222,7 @@ export function createInterdepartmentalProjectTask({
   return inTransaction(() => {
     const project = readProject(organizationId, collaborationProjectId)
     if (!project || project.status !== 'ready') throw new Error('El proyecto debe tener las tres aprobaciones vigentes antes de crear tareas')
+    if (!hasCurrentInterdepartmentalProjectDirectors(project)) throw new Error('Los directores que aprobaron el proyecto ya no están vigentes')
     if (![project.source_department_id, project.target_department_id].includes(departmentId)) {
       throw new Error('El departamento no participa en este proyecto')
     }
