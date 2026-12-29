@@ -44,7 +44,9 @@ function workspacePathsOverlap(left, right) {
 function validateProjectWorkspaceIsolation(workspacePath, projectId = null) {
   const candidate = resolve(workspacePath)
   const sharedRoot = resolve(WORKSPACES_DIR)
-  if (workspacePathsOverlap(candidate, sharedRoot)) {
+  const workspaceToSharedRoot = relative(candidate, sharedRoot)
+  const candidateContainsSharedRoot = workspaceToSharedRoot === '' || (!workspaceToSharedRoot.startsWith('..' + sep) && workspaceToSharedRoot !== '..')
+  if (candidateContainsSharedRoot) {
     throw Object.assign(new Error('El workspace personalizado no puede ser la raíz compartida de proyectos.'), {
       code: 'workspace_project_isolation_required', status: 409,
     })
