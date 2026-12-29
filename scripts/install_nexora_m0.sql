@@ -384,6 +384,31 @@ CREATE TABLE IF NOT EXISTS department_director_conversations (
     FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS department_director_projects (
+  id                       CHAR(36) NOT NULL,
+  organization_id          VARCHAR(64) NOT NULL,
+  department_id            CHAR(36) NOT NULL,
+  director_assignment_id   CHAR(36) NOT NULL,
+  project_id               CHAR(36) NOT NULL,
+  created_by_user_id       BIGINT UNSIGNED NOT NULL,
+  created_at               BIGINT UNSIGNED NOT NULL,
+  updated_at               BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_department_director_project (project_id),
+  KEY idx_department_director_projects_scope (organization_id, department_id, created_at),
+  CONSTRAINT fk_department_director_projects_department
+    FOREIGN KEY (organization_id, department_id)
+    REFERENCES departments(organization_id, id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_director_projects_assignment
+    FOREIGN KEY (organization_id, director_assignment_id)
+    REFERENCES department_agent_assignments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_director_projects_project
+    FOREIGN KEY (organization_id, project_id)
+    REFERENCES projects(organization_id, id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_director_projects_user
+    FOREIGN KEY (created_by_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS projects (
   id                     CHAR(36) NOT NULL,
   organization_id        VARCHAR(64) NOT NULL,
