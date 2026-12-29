@@ -589,10 +589,13 @@ export function Projects() {
 
   return (
     <div className="space-y-7 pb-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
+      <div className="relative overflow-hidden rounded-3xl border border-blue/20 bg-gradient-to-br from-[#10264a] via-[#111b34] to-[#211b42] p-6 shadow-[0_24px_70px_-34px_rgba(49,92,245,0.48)] sm:p-8">
+        <div className="pointer-events-none absolute -right-12 -top-24 size-72 rounded-full bg-blue/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 right-1/3 size-64 rounded-full bg-violet/20 blur-3xl" />
+        <div className="relative flex flex-wrap items-center justify-between gap-5">
         <div>
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-turquoise/25 bg-turquoise/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[.2em] text-turquoise">Orquestación inteligente · Operaciones</div>
-          <h1 className="text-3xl font-black tracking-tight text-ink md:text-4xl">Proyectos <span className="brand-text">& orquestación</span></h1>
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-turquoise/25 bg-turquoise/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[.2em] text-turquoise">NEXORA · ORQUESTACIÓN INTELIGENTE</div>
+          <h1 className="text-3xl font-black tracking-tight text-white md:text-4xl">Proyectos <span className="brand-text">& orquestación</span></h1>
           <p className="text-sm text-muted">
             Describí un objetivo para que el Coordinator planifique y asigne modelos, revisá el plan y aprobá antes de ejecutar.
           </p>
@@ -605,6 +608,7 @@ export function Projects() {
         >
           {showNewProject ? 'Cerrar formulario' : 'Nuevo proyecto'}
         </Button>
+        </div>
       </div>
 
       {error && (
@@ -612,7 +616,7 @@ export function Projects() {
       )}
 
       {showNewProject && (
-        <Card className="space-y-5">
+        <Card className="space-y-5 border-white/[0.09] bg-gradient-to-br from-surface/95 to-raised/70 shadow-[0_20px_55px_-38px_rgba(49,92,245,0.38)]">
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
             <div>
               <h2 className="text-base font-semibold text-ink">Crear proyecto</h2>
