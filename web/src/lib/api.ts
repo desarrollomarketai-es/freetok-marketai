@@ -310,6 +310,22 @@ export type DepartmentReport = {
   published_at: number | null
 }
 
+export type DepartmentCollaborationRequest = {
+  id: string
+  source_department_id: string
+  source_department_name: string
+  target_department_id: string
+  target_department_name: string
+  title: string
+  justification: string
+  requested_scope: string
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled'
+  decision_note: string
+  created_at: number
+  updated_at: number
+  reviewed_at: number | null
+}
+
 export type DepartmentOffice = {
   organization: { id: string; name: string }
   department: OrganizationDepartment
@@ -327,6 +343,8 @@ export type DepartmentOffice = {
   memories: DepartmentDirectorMemory[]
   memory_proposals: DepartmentDirectorMemoryProposal[]
   reports: DepartmentReport[]
+  collaboration_requests: DepartmentCollaborationRequest[]
+  collaboration_targets: Array<{ id: string; name: string }>
 }
 
 export type TaskRoutingDecision = {
