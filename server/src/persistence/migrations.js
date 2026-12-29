@@ -717,6 +717,19 @@ export const C1_MIGRATIONS = [
   },
 
   {
+    version: '016_c1_collaboration_task_plan_version',
+    name: 'Bind collaboration tasks to the exact approved plan version',
+    up(adapter) {
+      adapter.exec(`
+        ALTER TABLE department_collaboration_project_tasks
+          ADD COLUMN plan_version INTEGER NOT NULL DEFAULT 0 CHECK (plan_version >= 0);
+        CREATE INDEX IF NOT EXISTS idx_collaboration_tasks_plan_version
+          ON department_collaboration_project_tasks(organization_id, collaboration_project_id, plan_version);
+      `);
+    },
+  },
+
+  {
     version: '015_c1_collaboration_project_composite_key',
     name: 'Ensure organization-scoped composite key for collaboration project references',
     up(adapter) {
