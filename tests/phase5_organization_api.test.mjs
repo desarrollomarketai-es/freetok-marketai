@@ -445,6 +445,11 @@ test('organization API initializes and protects the executive reporting hierarch
       'approved',
       'DGO approval must open the coordinator execution gate',
     )
+    const runWithoutTasks = await fetch(`${baseUrl}/api/executive/collaboration-projects/${jointProject.id}/run`, {
+      method: 'POST', headers,
+    })
+    assert.equal(runWithoutTasks.status, 409)
+    assert.equal((await runWithoutTasks.json()).error.type, 'collaboration_project_no_tasks')
 
     const technologySpecialist = technologyDept.assignments.find((assignment) => !assignment.is_department_head)
     assert.ok(technologySpecialist)
@@ -460,6 +465,14 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(jointTaskResponse.status, 201)
     const jointTask = (await jointTaskResponse.json()).task
     assert.equal(jointTask.assigned_agent_id, technologySpecialist.agent_id)
+
+    approvalDb.prepare('UPDATE agents SET enabled = 0 WHERE id = ?').run(technologySpecialist.agent_id)
+    const runWithDisabledAgent = await fetch(`${baseUrl}/api/executive/collaboration-projects/${jointProject.id}/run`, {
+      method: 'POST', headers,
+    })
+    assert.equal(runWithDisabledAgent.status, 409)
+    assert.equal((await runWithDisabledAgent.json()).error.type, 'collaboration_task_assignment_invalid')
+    approvalDb.prepare('UPDATE agents SET enabled = 1 WHERE id = ?').run(technologySpecialist.agent_id)
 
     const genericJointTaskMutation = await fetch(`${baseUrl}/api/tasks/${jointTask.id}`, {
       method: 'PATCH', headers, body: JSON.stringify({ title: 'Intento de bypass' }),
