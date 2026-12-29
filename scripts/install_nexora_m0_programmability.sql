@@ -1320,6 +1320,8 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON nexora.provider_keys TO 'nexora_app_m0'@
 GRANT SELECT, INSERT, UPDATE, DELETE ON nexora.conversations TO 'nexora_app_m0'@'%';
 GRANT SELECT, INSERT, UPDATE, DELETE ON nexora.messages TO 'nexora_app_m0'@'%';
 GRANT SELECT, INSERT, UPDATE ON nexora.providers TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON nexora.provider_state TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON nexora.quota_state TO 'nexora_app_m0'@'%';
 GRANT SELECT, INSERT, UPDATE ON nexora.models TO 'nexora_app_m0'@'%';
 GRANT SELECT, INSERT ON nexora.request_log TO 'nexora_app_m0'@'%';
 GRANT SELECT, INSERT, UPDATE, DELETE ON nexora.agents TO 'nexora_app_m0'@'%';
