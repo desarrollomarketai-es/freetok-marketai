@@ -5,7 +5,7 @@ import { requireAuth, requireRole } from '../lib/auth.js'
 import { getAgentForUser } from '../agents/registry.js'
 import { runAgentTurn } from '../agents/runner.js'
 import { approveProjectPlan, planProject, startProjectExecution } from '../agents/coordinator.js'
-import { archiveDirectorMemory, createDirectorMemory, createDirectorMemoryProposal, listDirectorMemories, listDirectorMemoryProposals, reviewDirectorMemoryProposal } from '../memory/director.js'
+import { archiveDirectorMemory, createDepartmentReport, createDirectorMemory, createDirectorMemoryProposal, listDepartmentReports, listDirectorMemories, listDirectorMemoryProposals, publishDepartmentReport, reviewDirectorMemoryProposal } from '../memory/director.js'
 
 export const organizationRouter = Router()
 organizationRouter.use(requireAuth)
@@ -494,6 +494,11 @@ organizationRouter.get('/departments/:id/office', (req, res) => {
     departmentId: office.department.id,
     assignmentId: office.director.assignment_id,
   })
+  office.reports = listDepartmentReports({
+    organizationId: orgId(req),
+    departmentId: office.department.id,
+    assignmentId: office.director.assignment_id,
+  })
   const publicDirector = { ...office.director }
   delete publicDirector.instructions
   delete publicDirector.delegation_policy
@@ -740,6 +745,56 @@ organizationRouter.post('/departments/:id/memory-proposals/:proposalId/review', 
   } catch (error) {
     return res.status(400).json({ error: { message: error.message, type: 'invalid_director_memory_review' } })
   }
+})
+
+
+organizationRouter.post('/departments/:id/reports', mutate, (req, res) => {
+  const organizationId = orgId(req)
+  const office = getDepartmentOffice(organizationId, req.params.id, req.user.id)
+  if (!office) return res.status(404).json({ error: { message: 'Director departamental no encontrado', type: 'department_director_not_found' } })
+  const body = req.body || {}
+  const sourceProjectId = typeof body.source_project_id === 'string' && body.source_project_id.trim() ? body.source_project_id.trim() : null
+  const sourceExecutionId = typeof body.source_execution_id === 'string' && body.source_execution_id.trim() ? body.source_execution_id.trim() : null
+  if (sourceProjectId) {
+    const project = db.prepare(`
+      SELECT p.id FROM projects p
+      JOIN department_director_projects dp
+        ON dp.project_id = p.id AND dp.organization_id = p.organization_id
+      WHERE p.id = ? AND p.organization_id = ? AND p.user_id = ?
+        AND dp.department_id = ? AND dp.director_assignment_id = ?
+    `).get(sourceProjectId, organizationId, req.user.id, office.department.id, office.director.assignment_id)
+    if (!project) return res.status(404).json({ error: { message: 'El proyecto de origen no pertenece a esta oficina', type: 'department_report_project_not_found' } })
+    if (sourceExecutionId) {
+      const execution = db.prepare('SELECT id FROM executions WHERE id = ? AND project_id = ?').get(sourceExecutionId, sourceProjectId)
+      if (!execution) return res.status(404).json({ error: { message: 'La ejecución de origen no pertenece al proyecto indicado', type: 'department_report_execution_not_found' } })
+    }
+  } else if (sourceExecutionId) {
+    return res.status(400).json({ error: { message: 'Una ejecución de origen requiere su proyecto', type: 'department_report_source_invalid' } })
+  }
+  try {
+    const report = createDepartmentReport({
+      organizationId, departmentId: office.department.id,
+      assignmentId: office.director.assignment_id, userId: req.user.id,
+      sourceProjectId, sourceExecutionId,
+      category: body.category, priority: body.priority,
+      title: body.title, summary: body.summary, details: body.details,
+    })
+    return res.status(201).json({ report })
+  } catch (error) {
+    return res.status(400).json({ error: { message: error.message, type: 'invalid_department_report' } })
+  }
+})
+
+organizationRouter.post('/departments/:id/reports/:reportId/publish', mutate, (req, res) => {
+  const office = getDepartmentOffice(orgId(req), req.params.id, req.user.id)
+  if (!office) return res.status(404).json({ error: { message: 'Director departamental no encontrado', type: 'department_director_not_found' } })
+  const report = publishDepartmentReport({
+    organizationId: orgId(req), departmentId: office.department.id,
+    assignmentId: office.director.assignment_id, reportId: req.params.reportId,
+    userId: req.user.id,
+  })
+  if (!report) return res.status(404).json({ error: { message: 'Informe no encontrado, ya publicado o perteneciente a otro director', type: 'department_report_not_found' } })
+  return res.json({ report })
 })
 
 organizationRouter.post('/departments/:id/memories/:memoryId/archive', mutate, (req, res) => {
