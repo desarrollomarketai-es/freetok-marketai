@@ -63,6 +63,7 @@ export function Overview() {
   const [probing, setProbing] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [lastUpdated, setLastUpdated] = useState<number | null>(null)
 
   const load = useCallback(async (quiet = false) => {
     if (quiet) setRefreshing(true)
@@ -79,6 +80,7 @@ export function Overview() {
       setProviders(p.providers)
       setRoutable(m.data.length)
       setUsage(u)
+      setLastUpdated(Date.now())
 
       const optional = await Promise.allSettled([
         api.get<{ projects: Project[] }>('/api/projects'),
@@ -336,7 +338,7 @@ export function Overview() {
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4 text-[11px] text-muted">
         <span>Datos obtenidos de los servicios reales de NEXORA. No se generan métricas ficticias.</span>
-        <span>Última actualización: {dateTime(Date.now())}</span>
+        <span>Última actualización: {dateTime(lastUpdated)}</span>
       </div>
     </div>
   )
