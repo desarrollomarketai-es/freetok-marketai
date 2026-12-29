@@ -5,7 +5,7 @@ import { requireAuth, requireRole } from '../lib/auth.js'
 import { getAgentForUser } from '../agents/registry.js'
 import { runAgentTurn } from '../agents/runner.js'
 import { approveProjectPlan, planProject, startProjectExecution } from '../agents/coordinator.js'
-import { archiveDirectorMemory, createDepartmentCollaborationRequest, createDepartmentReport, createDirectorMemory, createDirectorMemoryProposal, listDepartmentCollaborationRequests, listDepartmentReports, listDirectorMemories, listDirectorMemoryProposals, publishDepartmentReport, reviewDirectorMemoryProposal } from '../memory/director.js'
+import { archiveDirectorMemory, createDepartmentCollaborationRequest, createDepartmentReport, createDirectorMemory, createDirectorMemoryProposal, listDepartmentCollaborationRequests, listDepartmentReceivedCollaborationRequests, listDepartmentReports, listDirectorMemories, listDirectorMemoryProposals, publishDepartmentReport, respondToDepartmentCollaborationRequest, reviewDirectorMemoryProposal } from '../memory/director.js'
 
 export const organizationRouter = Router()
 organizationRouter.use(requireAuth)
@@ -506,6 +506,11 @@ organizationRouter.get('/departments/:id/office', (req, res) => {
   })
   office.collaboration_targets = db.prepare("SELECT id, name FROM departments WHERE organization_id = ? AND status = 'active' AND id <> ? ORDER BY name")
     .all(orgId(req), office.department.id)
+  office.received_collaboration_requests = listDepartmentReceivedCollaborationRequests({
+    organizationId: orgId(req),
+    departmentId: office.department.id,
+    assignmentId: office.director.assignment_id,
+  })
   const publicDirector = { ...office.director }
   delete publicDirector.instructions
   delete publicDirector.delegation_policy
@@ -531,6 +536,30 @@ organizationRouter.post('/departments/:id/collaboration-requests', mutate, (req,
     return res.status(201).json({ request, approval_required: true })
   } catch (error) {
     return res.status(400).json({ error: { message: error.message || 'No se pudo crear la solicitud de colaboración', type: 'invalid_collaboration_request' } })
+  }
+})
+
+
+organizationRouter.post('/departments/:id/received-collaboration-requests/:requestId/response', mutate, (req, res) => {
+  const organizationId = orgId(req)
+  const office = getDepartmentOffice(organizationId, req.params.id, req.user.id)
+  if (!office) return res.status(404).json({ error: { message: 'No existe un director departamental activo para esta oficina', type: 'department_director_not_found' } })
+  const decision = req.body?.decision === 'accept' ? 'accepted' : req.body?.decision === 'reject' ? 'rejected' : ''
+  if (!decision) return res.status(400).json({ error: { message: 'La respuesta debe ser accept o reject', type: 'invalid_collaboration_response' } })
+  try {
+    const response = respondToDepartmentCollaborationRequest({
+      organizationId,
+      departmentId: office.department.id,
+      assignmentId: office.director.assignment_id,
+      requestId: req.params.requestId,
+      userId: req.user.id,
+      decision,
+      note: req.body?.note,
+    })
+    if (!response) return res.status(409).json({ error: { message: 'La solicitud no está autorizada, no pertenece a esta área o ya recibió respuesta', type: 'collaboration_response_not_actionable' } })
+    return res.json({ response })
+  } catch (error) {
+    return res.status(409).json({ error: { message: error.message || 'No se pudo registrar la respuesta del departamento receptor', type: 'collaboration_response_conflict' } })
   }
 })
 
