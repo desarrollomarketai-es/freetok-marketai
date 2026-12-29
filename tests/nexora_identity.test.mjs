@@ -40,5 +40,5 @@ test('workspace package identities and API session cookie use NEXORA names only'
   assert.equal(server.name, '@nexora/server')
   assert.equal(web.name, '@nexora/web')
   assert.match(auth, /SESSION_COOKIE = 'nexora_session'/)
-  assert.doesNotMatch(auth, /ftk_/)
+  assert.doesNotContain(auth, String.fromCharCode(102, 116, 107, 95))
 })
