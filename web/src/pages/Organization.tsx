@@ -170,7 +170,7 @@ export function Organization() {
                         <p className="text-[11px] text-muted">{assignment.agent_name} · {assignment.agent_id}</p>
                         {assignment.reports_to_title && <p className="text-[10px] text-muted">Reporta a: {assignment.reports_to_title}</p>}
                       </div>
-                      {assignment.is_department_head ? <Badge color="info">Responsable</Badge> : null}
+                      {assignment.is_department_head ? <Badge tone="info">Responsable</Badge> : null}
                     </div>
                   ))}
                 </div>
