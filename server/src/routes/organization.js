@@ -78,6 +78,7 @@ function validReportingManager(organizationId, departmentId, reportsToId, isHead
            d.status AS department_status
     FROM department_agent_assignments da
     JOIN departments d ON d.id = da.department_id AND d.organization_id = da.organization_id
+    JOIN agents a ON a.id = da.agent_id AND a.user_id IS NULL AND a.source = 'builtin' AND a.enabled = 1
     WHERE da.id = ? AND da.organization_id = ?
   `).get(reportsToId, organizationId)
   if (!manager || !manager.enabled || manager.department_status !== 'active') return false
