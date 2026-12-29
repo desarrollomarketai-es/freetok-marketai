@@ -154,12 +154,13 @@ export function Organization() {
   const assignmentOptions = assignments.filter((assignment) => assignment.enabled)
 
   return (
-    <div className="space-y-6">
+    <div className="relative space-y-7 pb-8">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-ink">Organización y departamentos</h1>
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-turquoise/25 bg-turquoise/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] text-turquoise"><span className="size-1.5 rounded-full bg-turquoise shadow-[0_0_12px_2px_rgba(37,201,180,.55)]" /> Arquitectura corporativa</div>
+          <h1 className="text-3xl font-black tracking-tight text-ink md:text-4xl">Organización <span className="brand-text">& departamentos</span></h1>
           <p className="mt-1 text-sm text-muted">
-            {structure?.organization?.name ?? 'Organización'} · Organigrama, responsables y agentes asignados.
+            {structure?.organization?.name ?? 'Organización'} · Centro de arquitectura empresarial: estructura, liderazgo, especialidades y líneas de responsabilidad.
           </p>
         </div>
       </div>
@@ -180,12 +181,12 @@ export function Organization() {
         </Card>
       ) : (
         <>
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
             {departments.map((department) => (
-              <Card key={department.id} className="space-y-3">
+              <Card key={department.id} className="group relative isolate space-y-4 overflow-hidden border-line/80 bg-gradient-to-br from-surface via-surface to-blue/[0.055] p-5 shadow-[0_20px_55px_-38px_rgba(0,0,0,.9)] transition-all duration-300 hover:-translate-y-1 hover:border-blue/40 hover:shadow-[0_24px_65px_-34px_rgba(49,92,245,.28)]">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h2 className="text-sm font-semibold text-ink">{department.name}</h2>
+                    <h2 className="text-base font-bold tracking-tight text-ink">{department.name}</h2>
                     <p className="mt-1 text-xs text-muted">{department.description || 'Sin descripción'}</p>
                   </div>
                   <Badge tone={department.status === 'active' ? 'ok' : 'neutral'}>{department.status === 'active' ? 'Activo' : 'Inactivo'}</Badge>
@@ -196,18 +197,18 @@ export function Organization() {
                 {department.assignments.some((assignment) => assignment.is_department_head && assignment.agent_id !== 'general_director_operativo' && assignment.enabled) && (
                   <Link
                     to={`/departments/${department.id}`}
-                    className="inline-flex items-center gap-2 rounded-lg border border-accent/30 bg-accent/10 px-3 py-2 text-xs font-medium text-accent transition-colors hover:bg-accent/15"
+                    className="inline-flex items-center gap-2 rounded-xl border border-blue/30 bg-blue/10 px-3.5 py-2.5 text-xs font-bold text-blue shadow-[0_0_24px_-12px_rgba(71,114,255,.8)] transition-all hover:border-turquoise/40 hover:bg-turquoise/10 hover:text-turquoise"
                   >
                     Abrir oficina del director <span aria-hidden>→</span>
                   </Link>
                 )}
-                <div className="space-y-2 border-t border-line pt-3">
+                <div className="space-y-3 border-t border-line/80 pt-4">
                   {department.assignments.length === 0 ? (
                     <p className="text-xs text-muted">Sin agentes asignados.</p>
                   ) : department.assignments.map((assignment) => (
-                    <div key={assignment.id} className="flex items-start justify-between gap-2">
+                    <div key={assignment.id} className="flex items-start justify-between gap-3 rounded-xl border border-line/70 bg-raised/35 p-3 transition-colors hover:border-blue/25 hover:bg-raised/60">
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-medium text-ink">{assignment.assignment_title}</p>
+                        <p className="truncate text-xs font-bold text-ink">{assignment.assignment_title}</p>
                         <p className="text-[11px] text-muted">{assignment.agent_name} · {assignment.agent_id}</p>
                         {assignment.reports_to_title && <p className="text-[10px] text-muted">Reporta a: {assignment.reports_to_title}</p>}
                         {assignment.is_department_head && assignment.mission && <p className="mt-1 text-[11px] text-muted">Misión: {assignment.mission}</p>}
@@ -241,7 +242,7 @@ export function Organization() {
             <div className="grid gap-4 xl:grid-cols-2">
               <Card>
                 <form onSubmit={createDepartment} className="space-y-3">
-                  <h2 className="text-sm font-semibold text-ink">Agregar departamento</h2>
+                  <h2 className="text-base font-bold text-ink">Crear unidad organizativa</h2>
                   <Field label="Nombre">
                     <Input value={departmentName} onChange={(event) => setDepartmentName(event.target.value)} placeholder="Ej.: Alianzas estratégicas" required />
                   </Field>
@@ -260,7 +261,7 @@ export function Organization() {
 
               <Card>
                 <form onSubmit={createAssignment} className="space-y-3">
-                  <h2 className="text-sm font-semibold text-ink">Asignar agente</h2>
+                  <h2 className="text-base font-bold text-ink">Incorporar especialista</h2>
                   <Field label="Departamento">
                     <select value={assignmentDepartmentId} onChange={(event) => setAssignmentDepartmentId(event.target.value)} className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink" required>
                       <option value="">Seleccionar departamento</option>
