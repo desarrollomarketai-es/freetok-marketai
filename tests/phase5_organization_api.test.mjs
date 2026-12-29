@@ -220,7 +220,7 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(privateMemoryResponse.status, 201)
     const privateMemory = (await privateMemoryResponse.json()).memory
     assert.equal(privateMemory.visibility, 'private')
-    assert.equal(privateMemory.director_assignment_id, undefined)
+    assert.equal(privateMemory.director_assignment_id, researchLead.id)
 
     const sharedMemoryResponse = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/memories`, {
       method: 'POST', headers,
