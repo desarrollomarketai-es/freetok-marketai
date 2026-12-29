@@ -157,7 +157,14 @@ export function Organization() {
 
   const departments = structure?.departments ?? []
   const assignments = departments.flatMap((department) => department.assignments)
-  const assignmentOptions = assignments.filter((assignment) => assignment.enabled)
+  const generalDirectorAssignment = assignments.find((assignment) =>
+    assignment.agent_id === 'general_director_operativo' && assignment.enabled
+  )
+  const assignmentOptions = assignmentIsHead
+    ? (generalDirectorAssignment ? [generalDirectorAssignment] : [])
+    : assignments.filter((assignment) =>
+        assignment.enabled && assignment.department_id === assignmentDepartmentId
+      )
 
   return (
     <div className="relative space-y-7 pb-8">
@@ -269,9 +276,9 @@ export function Organization() {
                 <form onSubmit={createAssignment} className="space-y-3">
                   <h2 className="text-base font-bold text-ink">Incorporar especialista</h2>
                   <Field label="Departamento">
-                    <select value={assignmentDepartmentId} onChange={(event) => setAssignmentDepartmentId(event.target.value)} className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink" required>
+                    <select value={assignmentDepartmentId} onChange={(event) => { setAssignmentDepartmentId(event.target.value); setReportsToId('') }} className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink" required>
                       <option value="">Seleccionar departamento</option>
-                      {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+                      {departments.filter((department) => department.status === 'active').map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
                     </select>
                   </Field>
                   <Field label="Agente especialista">
@@ -289,9 +296,10 @@ export function Organization() {
                   </label>
                   <Field label="Reporta a">
                     <select value={reportsToId} onChange={(event) => setReportsToId(event.target.value)} className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink">
-                      <option value="">Sin responsable asignado</option>
+                      <option value="">{assignmentIsHead ? 'Seleccionar Dirección General' : 'Sin responsable asignado'}</option>
                       {assignmentOptions.map((assignment) => <option key={assignment.id} value={assignment.id}>{assignment.assignment_title} · {assignment.agent_name}</option>)}
                     </select>
+                    <p className="mt-1 text-[10px] text-muted">{assignmentIsHead ? 'Los responsables departamentales reportan directamente a Dirección General Operativa.' : 'Los especialistas reportan dentro de su propio departamento.'}</p>
                   </Field>
                   <div className="flex justify-end"><Button type="submit" loading={saving}>Asignar agente</Button></div>
                 </form>
