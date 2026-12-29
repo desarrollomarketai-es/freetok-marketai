@@ -583,11 +583,15 @@ test('organization API initializes and protects the executive reporting hierarch
     )
 
     // Project-level tool calls cannot bypass the task-scoped workflow by omitting task_id.
+    const jointProjectRecord = approvalDb.prepare(
+      'SELECT project_id FROM department_collaboration_projects WHERE id = ?',
+    ).get(jointProject.id)
+    assert.ok(jointProjectRecord?.project_id)
     const directJointProjectToolCall = await fetch(`${baseUrl}/api/tools/execute`, {
       method: 'POST',
       headers,
       body: JSON.stringify({
-        project_id: jointProject.project_id,
+        project_id: jointProjectRecord.project_id,
         tool_name: 'list_files',
         args: { path: '.' },
       }),
