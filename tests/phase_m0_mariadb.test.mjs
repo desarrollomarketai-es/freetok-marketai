@@ -105,3 +105,16 @@ test('M0 DDL includes provider quota state used by the runtime', () => {
     assert.ok(new RegExp('\\b' + column + '\\b').test(quotaTable[1]), \`quota_state must define \${column}\`)
   }
 })
+
+
+test('M0 programmability targets the production schema and exact app SQL identity', () => {
+  const sqlPath = path.resolve(process.cwd(), 'scripts/install_nexora_m0_programmability.sql')
+  const sql = fs.readFileSync(sqlPath, 'utf8')
+
+  assert.match(sql, /^USE nexora;/m)
+  assert.doesNotMatch(sql, /nexora_m0_test/)
+  assert.match(sql, /CREATE USER IF NOT EXISTS 'nexora_app_m0'/)
+  assert.equal((sql.match(/SUBSTRING_INDEX\\(USER\\(\\), '@', 1\\) = 'nexora_app_m0'/g) || []).length, 2)
+  assert.match(sql, /GRANT SELECT ON nexora\\.budget_reservations TO 'nexora_app_m0'@'%'/)
+  assert.doesNotMatch(sql, /TO 'nexora'@'%'/)
+})
