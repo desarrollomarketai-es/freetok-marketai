@@ -105,6 +105,45 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(ownSnapshot.project.id, statusProject.id)
     assert.deepEqual(ownSnapshot.tasks, [])
     assert.equal(ownSnapshot.execution, null)
+
+    const recoveryTaskResponse = await fetch(`${baseUrl}/api/projects/${statusProject.id}/tasks`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ title: 'Tarea con fallo', description: 'Instrucciones originales' }),
+    })
+    assert.equal(recoveryTaskResponse.status, 201)
+    const recoveryTask = (await recoveryTaskResponse.json()).task
+    const recoveryProposalResponse = await fetch(`${baseUrl}/api/executive/projects/${statusProject.id}/recovery-proposals`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        task_id: recoveryTask.id,
+        diagnosis: 'Las instrucciones originales no especifican el resultado esperado.',
+        proposed_title: 'Tarea corregida',
+        proposed_description: 'Entregar el resultado y adjuntar evidencia verificable.',
+        acceptance_criteria: 'La tarea finaliza y contiene evidencia comprobable.',
+      }),
+    })
+    assert.equal(recoveryProposalResponse.status, 201)
+    const recoveryProposal = (await recoveryProposalResponse.json()).proposal
+    assert.equal(recoveryProposal.status, 'pending_approval')
+    assert.equal(recoveryProposal.approval_required, undefined)
+
+    const appliedRecovery = await fetch(`${baseUrl}/api/executive/recovery-proposals/${recoveryProposal.id}/decision`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ decision: 'approve', reason: 'Aprobado por el propietario para prueba.' }),
+    })
+    assert.equal(appliedRecovery.status, 200)
+    const appliedRecoveryJson = await appliedRecovery.json()
+    assert.equal(appliedRecoveryJson.status, 'applied')
+    assert.equal(appliedRecoveryJson.task.title, 'Tarea corregida')
+    assert.equal(appliedRecoveryJson.task.description, 'Entregar el resultado y adjuntar evidencia verificable.')
+    assert.equal(appliedRecoveryJson.task.status, 'pending')
+
+    const recoveryList = await fetch(`${baseUrl}/api/executive/projects/${statusProject.id}/recovery-proposals`, { headers })
+    assert.equal(recoveryList.status, 200)
+    assert.equal((await recoveryList.json()).proposals[0].status, 'applied')
     assert.equal(structure.departments.length, 7)
     const byCode = new Map(structure.departments.map((department) => [department.code, department]))
     const directorDept = byCode.get('direccion-general')
