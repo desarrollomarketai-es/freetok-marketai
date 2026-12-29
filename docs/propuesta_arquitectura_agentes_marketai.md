@@ -181,9 +181,19 @@ Las herramientas actuales se agrupan por nivel de riesgo:
 - La UI muestra propuestas pendientes y su estado; la IA no puede asignar visibilidad compartida ni escribir directamente en memoria definitiva. Para compartir con DGO, un responsable debe aprobar y marcar explícitamente el registro como compartido desde el flujo de memoria autorizado.
 - SQLite, instalador MariaDB y ETL incluyen `department_director_memory_proposals`. La validación física en MariaDB/VPS sigue pendiente.
 
-### 6.4 Próxima etapa
+### 6.4 Informes operativos a Dirección General
 
-- Extender la extracción curada a resultados de ejecuciones y artefactos, además de conversaciones.
+- Cada oficina departamental puede solicitar a su director un informe basado en un snapshot de datos reales: planes del departamento, tareas, estados, resultados registrados y última ejecución.
+- La IA devuelve exclusivamente un borrador estructurado (resumen, progreso, decisión, riesgo o necesidad; prioridad; título; resumen y detalles). El servidor valida y persiste el borrador; la IA no puede publicarlo ni ejecutar acciones.
+- Owner/operator revisa el borrador y lo publica explícitamente. Solo los informes publicados se incorporan al contexto de Dirección General y a su bandeja de informes.
+- Los informes están ligados a organización, departamento y asignación de director; Dirección General solo recibe informes de directores vigentes y departamentos activos. Al cambiar el director, los informes anteriores dejan de aparecer como comunicaciones vigentes.
+- Los informes pueden vincularse a un proyecto y a una ejecución del propio departamento. El backend valida que el proyecto pertenezca a la oficina y que la ejecución corresponda a ese proyecto.
+- SQLite, instalador MariaDB y ETL incluyen `department_reports`, con claves compuestas, índices de consulta y trazabilidad de autor/publicador.
+- La generación no equivale a aprobación de presupuesto, autorización de cambios organizativos ni permiso para delegar fuera del departamento.
+
+### 6.5 Próxima etapa
+
+- Extender la extracción curada de memoria a resultados de ejecuciones y artefactos, manteniendo revisión humana.
 - Añadir historial de cambios, edición controlada y búsqueda semántica/FTS de memoria departamental.
-- Completar informes estructurados de cada director a Dirección General y permitir solicitudes de información entre áreas con autorización.
+- Solicitudes de información entre áreas con autorización de Dirección General.
 - Delegación entre departamentos únicamente cuando Dirección General autorice formalmente una colaboración.
