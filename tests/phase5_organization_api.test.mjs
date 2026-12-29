@@ -561,6 +561,15 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(genericJointTaskMutation.status, 409)
     assert.equal((await genericJointTaskMutation.json()).error.type, 'department_project_workflow_pending')
 
+    const projectStatusBeforePlanLock = approvalDb.prepare('SELECT status FROM projects WHERE id = ?').get(jointProject.project_id).status
+    approvalDb.prepare("UPDATE projects SET status = 'running' WHERE id = ?").run(jointProject.project_id)
+    const planEditDuringExecution = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/collaboration-projects/${jointProject.id}/plan`, {
+      method: 'PATCH', headers,
+      body: JSON.stringify({ plan: { ...jointPlan, scope: 'No debe poder modificarse durante la ejecución.' } }),
+    })
+    assert.equal(planEditDuringExecution.status, 409)
+    approvalDb.prepare('UPDATE projects SET status = ? WHERE id = ?').run(projectStatusBeforePlanLock, jointProject.project_id)
+
     const editedJointPlan = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/collaboration-projects/${jointProject.id}/plan`, {
       method: 'PATCH', headers,
       body: JSON.stringify({ plan: { ...jointPlan, scope: 'Alcance revisado: solo diagnóstico documental.' } }),
