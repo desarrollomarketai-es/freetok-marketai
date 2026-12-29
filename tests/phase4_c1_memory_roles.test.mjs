@@ -629,6 +629,14 @@ test('C1 Etapa 1: Migración 003 (con FK ON), huérfanos sin auto-asignación, i
       password_hash TEXT NOT NULL,
       created_at INTEGER NOT NULL
     );
+    CREATE TABLE conversations (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT,
+      model TEXT,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
     CREATE TABLE api_tokens (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
