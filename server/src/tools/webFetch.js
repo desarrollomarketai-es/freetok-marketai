@@ -374,7 +374,7 @@ function defaultPinnedTransport(url, pinnedAddress, { method = 'GET', headers = 
       path: `${url.pathname}${url.search}`,
       method,
       headers: {
-        'User-Agent': 'FreeTok-WebFetch/1.0 (+controlled-agent)',
+        'User-Agent': 'NEXORA-WebFetch/1.0 (+controlled-agent)',
         Accept: 'text/html,application/xhtml+xml,text/plain,text/markdown,application/json,application/xml;q=0.9,*/*;q=0.1',
         'Accept-Encoding': 'identity',
         ...headers,
