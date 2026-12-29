@@ -481,8 +481,6 @@ export const C1_MIGRATIONS = [
           archived_at INTEGER,
           FOREIGN KEY (organization_id, department_id)
             REFERENCES departments(organization_id, id) ON DELETE RESTRICT,
-          FOREIGN KEY (organization_id, director_assignment_id)
-            REFERENCES department_agent_assignments(organization_id, id) ON DELETE RESTRICT
         );
         CREATE INDEX IF NOT EXISTS idx_director_memory_instance
           ON department_director_memories(organization_id, department_id, director_assignment_id, status, updated_at DESC);
