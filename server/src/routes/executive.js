@@ -624,8 +624,8 @@ function validateJointProjectExecution(organizationId, collaborationProjectId, u
     throw error
   }
 
-  const project = db.prepare('SELECT * FROM projects WHERE id = ? AND organization_id = ? AND user_id = ?')
-    .get(joint.project_id, organizationId, userId)
+  const project = db.prepare('SELECT * FROM projects WHERE id = ? AND organization_id = ?')
+    .get(joint.project_id, organizationId)
   if (!project || project.plan_status !== 'approved') {
     const error = new Error('El proyecto base no está disponible o su plan no está aprobado')
     error.status = 409
