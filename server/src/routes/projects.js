@@ -39,7 +39,10 @@ function ownedTask(taskId, userId) {
 }
 
 function departmentManagedProject(projectId) {
-  return Boolean(db.prepare('SELECT 1 FROM department_director_projects WHERE project_id = ?').get(projectId))
+  return Boolean(
+    db.prepare('SELECT 1 FROM department_director_projects WHERE project_id = ?').get(projectId) ||
+    db.prepare('SELECT 1 FROM department_collaboration_projects WHERE project_id = ?').get(projectId)
+  )
 }
 
 projectsRouter.use((req, res, next) => {
