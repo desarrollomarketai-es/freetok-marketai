@@ -72,7 +72,7 @@ export class SqliteAdapter {
       throw new TypeError('transaction(fn) requires a callback function')
     }
     const isTopLevel = this._txDepth === 0
-    const spName = isTopLevel ? null : `ftk_sp_${++this._savepointSeq}`
+    const spName = isTopLevel ? null : `nexora_sp_${++this._savepointSeq}`
     if (isTopLevel) {
       this.db.exec('BEGIN IMMEDIATE')
     } else {
