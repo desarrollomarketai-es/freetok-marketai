@@ -423,7 +423,18 @@ export const C1_MIGRATIONS = [
     version: '008_c1_department_director_projects',
     name: 'Department-scoped draft projects owned by the current director assignment',
     up(adapter) {
+      // Projects predate the organizational model; add and backfill their tenant key
+      // before enforcing a composite department-project relationship.
+      addColumnIfMissing(adapter, 'projects', 'organization_id', "TEXT NOT NULL DEFAULT 'marketai'")
       adapter.exec(`
+        UPDATE projects
+        SET organization_id = COALESCE(
+          (SELECT u.organization_id FROM users u WHERE u.id = projects.user_id),
+          organization_id
+        );
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_projects_org_id
+          ON projects (organization_id, id);
+
         CREATE TABLE IF NOT EXISTS department_director_projects (
           id                       TEXT PRIMARY KEY,
           organization_id          TEXT NOT NULL,
