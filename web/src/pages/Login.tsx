@@ -45,7 +45,7 @@ export function Login() {
       <div className="w-full max-w-md">
         <div className="mb-6 flex items-center gap-2 px-1">
           <span className="size-2 rounded-full bg-ok" />
-          <span className="text-sm font-semibold tracking-tight">FreeTok</span>
+          <span className="text-sm font-semibold tracking-tight">NEXORA</span>
         </div>
         <div className="rounded-2xl border border-line bg-surface p-7">
           <h1 className="text-2xl font-semibold tracking-tight">
