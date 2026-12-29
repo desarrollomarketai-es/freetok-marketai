@@ -13,7 +13,6 @@ import { discoveryRouter } from './routes/discovery.js'
 import { routerApiRouter } from './routes/router.js'
 import { agentsRouter } from './routes/agents.js'
 import { approvalsRouter } from './routes/approvals.js'
-import { integrationsRouter } from './routes/integrations.js'
 import { memoryRouter } from './routes/memory.js'
 import { executionsRouter, projectsRouter, tasksRouter } from './routes/projects.js'
 import { toolsRouter } from './routes/tools.js'
@@ -88,7 +87,6 @@ app.use('/api/tasks', tasksRouter)
 app.use('/api/executions', executionsRouter)
 app.use('/api/tools', toolsRouter)
 app.use('/api/approvals', approvalsRouter)
-app.use('/api/integrations', integrationsRouter)
 app.use('/api/memory', memoryRouter)
 app.use('/v1', v1Router)
 app.use('/api/usage', usageRouter)
