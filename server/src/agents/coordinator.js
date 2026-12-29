@@ -1926,11 +1926,20 @@ export function resumeExecution(executionId, userId) {
       status: 400,
     })
   }
-  const project = db.prepare('SELECT * FROM projects WHERE id = ? AND user_id = ?').get(exec.project_id, userId)
+  const collaborativeTask = exec.task_id
+    ? db.prepare('SELECT 1 FROM department_collaboration_project_tasks WHERE task_id = ?').get(exec.task_id)
+    : null
+  const collaborativeProject = db.prepare('SELECT 1 FROM department_collaboration_projects WHERE project_id = ?').get(exec.project_id)
+  const isCollaborativeExecution = Boolean(collaborativeTask || collaborativeProject)
+  const project = isCollaborativeExecution
+    ? db.prepare('SELECT * FROM projects WHERE id = ?').get(exec.project_id)
+    : db.prepare('SELECT * FROM projects WHERE id = ? AND user_id = ?').get(exec.project_id, userId)
   if (!project) return null
 
   if (exec.task_id) {
-    const task = db.prepare('SELECT * FROM tasks WHERE id = ? AND user_id = ?').get(exec.task_id, userId)
+    const task = isCollaborativeExecution
+      ? db.prepare('SELECT * FROM tasks WHERE id = ?').get(exec.task_id)
+      : db.prepare('SELECT * FROM tasks WHERE id = ? AND user_id = ?').get(exec.task_id, userId)
     if (!task) return null
     return startExecution({
       userId,
