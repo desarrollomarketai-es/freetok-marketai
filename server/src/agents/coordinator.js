@@ -2388,6 +2388,67 @@ async function runProjectExecution({ executionId, userId, project, allRootTasks,
     return
   }
 
+  // Revalidate every joint-project task immediately before consolidation. A director,
+  // specialist, approval or plan change during the final agent call must not be
+  // accepted as a successful project result.
+  const taskIds = orderedTargets.map((task) => task.id)
+  if (taskIds.length) {
+    const placeholders = taskIds.map(() => '?').join(',')
+    const staleJointAssignments = db.prepare(`
+      SELECT COUNT(*) AS count
+      FROM department_collaboration_project_tasks cpt
+      JOIN department_collaboration_projects cp
+        ON cp.id = cpt.collaboration_project_id AND cp.organization_id = cpt.organization_id
+      JOIN tasks t ON t.id = cpt.task_id
+      WHERE cpt.task_id IN (${placeholders}) AND (
+        cpt.plan_version <> cp.plan_version OR cp.status <> 'ready' OR
+        (SELECT COUNT(*) FROM department_collaboration_project_approvals approval
+          WHERE approval.organization_id = cp.organization_id
+            AND approval.collaboration_project_id = cp.id
+            AND approval.plan_version = cp.plan_version AND approval.decision = 'approved') <> 3 OR
+        NOT EXISTS (
+          SELECT 1
+          FROM department_agent_assignments director
+          JOIN agents director_agent ON director_agent.id = director.agent_id
+            AND director_agent.user_id IS NULL AND director_agent.source = 'builtin' AND director_agent.enabled = 1
+          JOIN departments director_department ON director_department.id = director.department_id
+            AND director_department.organization_id = director.organization_id AND director_department.status = 'active'
+          WHERE director.organization_id = cp.organization_id
+            AND director.id = CASE
+              WHEN cpt.department_id = cp.source_department_id THEN cp.source_director_assignment_id
+              WHEN cpt.department_id = cp.target_department_id THEN cp.target_director_assignment_id
+              ELSE NULL
+            END
+            AND director.department_id = cpt.department_id
+            AND director.enabled = 1 AND director.is_department_head = 1
+        ) OR
+        NOT EXISTS (
+          SELECT 1
+          FROM department_agent_assignments specialist
+          JOIN agents specialist_agent ON specialist_agent.id = specialist.agent_id
+            AND specialist_agent.user_id IS NULL AND specialist_agent.source = 'builtin' AND specialist_agent.enabled = 1
+          JOIN departments specialist_department ON specialist_department.id = specialist.department_id
+            AND specialist_department.organization_id = specialist.organization_id AND specialist_department.status = 'active'
+          WHERE specialist.organization_id = cpt.organization_id
+            AND specialist.department_id = cpt.department_id
+            AND specialist.agent_id = t.assigned_agent_id
+            AND specialist.enabled = 1 AND specialist.is_department_head = 0
+        )
+      )
+    `).get(...taskIds).count
+    if (staleJointAssignments > 0) {
+      const reason = 'La estructura departamental, el plan o las aprobaciones cambiaron durante la ejecución; se bloqueó la consolidación.'
+      markStepSkipped(consolidateStepId, reason)
+      const now = Date.now()
+      db.prepare(`
+        UPDATE executions SET status = 'failed', error = ?, attempts = ?, finished_at = ?, updated_at = ? WHERE id = ?
+      `).run(reason, totalAttempts, now, now, executionId)
+      db.prepare("UPDATE projects SET status = 'failed', updated_at = ? WHERE id = ?").run(now, project.id)
+      updateExecutionCounts(executionId)
+      return
+    }
+  }
+
   // Coordinator consolidation across all completed project deliverables
   db.prepare(`UPDATE executions SET status = 'consolidating', attempts = ?, updated_at = ? WHERE id = ?`)
     .run(totalAttempts, Date.now(), executionId)
