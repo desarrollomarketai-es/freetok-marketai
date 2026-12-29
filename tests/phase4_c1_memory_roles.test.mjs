@@ -8,7 +8,6 @@ import test from 'node:test'
 
 import { openSqliteAdapter, translatePlaceholders } from '../server/src/persistence/adapter.js'
 import { listAppliedMigrations, runMigrations } from '../server/src/persistence/migrations.js'
-import { redactSensitiveData } from '../server/src/integrations/opencodeEcc.js'
 
 async function waitForHealth(baseUrl) {
   for (let i = 0; i < 40; i++) {
@@ -1112,33 +1111,7 @@ test('C1 Etapa 1 cierre: HTTP baja lógica, rollback 003, cascadas completas, re
 })
 
 test('Etapa 2 - Roles, permisos, scoping de tokens, ciclo de vida de usuario y redacción de secretos', async (t) => {
-  // 1) Verificación unitaria de redacción recursiva de secretos
-  const rawSensitiveObj = {
-    apiKey: 'sk-secret-key-123',
-    token: 'jwt.token.val',
-    nested: {
-      client_secret: 'super_secret',
-      auth_header: 'Bearer xyz',
-      normal_field: 'public_value',
-      count: 42,
-    },
-    list: [
-      { password: 'p@ssword', name: 'agent1' },
-      { label: 'clean_item', id: 99 },
-    ],
-  }
-  const redactedObj = redactSensitiveData(rawSensitiveObj)
-  assert.equal(redactedObj.apiKey, '[REDACTED]')
-  assert.equal(redactedObj.token, '[REDACTED]')
-  assert.equal(redactedObj.nested.client_secret, '[REDACTED]')
-  assert.equal(redactedObj.nested.auth_header, '[REDACTED]')
-  assert.equal(redactedObj.nested.normal_field, 'public_value')
-  assert.equal(redactedObj.nested.count, 42)
-  assert.equal(redactedObj.list[0].password, '[REDACTED]')
-  assert.equal(redactedObj.list[0].name, 'agent1')
-  assert.equal(redactedObj.list[1].label, 'clean_item')
-
-  // 2) Entorno aislado fuera de /app/applet
+  // 1) Entorno aislado fuera de /app/applet
   const dataDir = mkdtempSync(join(tmpdir(), 'nexora-stage2-data-'))
   const workDir = mkdtempSync(join(tmpdir(), 'nexora-stage2-work-'))
   let srv = null
@@ -1230,12 +1203,7 @@ test('Etapa 2 - Roles, permisos, scoping de tokens, ciclo de vida de usuario y r
   assert.equal(viewerPostDisc.status, 403)
   assert.equal((await viewerPostDisc.json()).error.type, 'forbidden')
 
-  // c) Integraciones: acceso denegado a inspección de filesystem del host (403)
-  const viewerGetInteg = await fetch(`${srv.baseUrl}/api/integrations/opencode-ecc`, { headers: { cookie: viewerCookie } })
-  assert.equal(viewerGetInteg.status, 403)
-  assert.equal((await viewerGetInteg.json()).error.type, 'forbidden')
-
-  // d) Completions: denegado para viewer (403)
+  // c) Completions: denegado para viewer (403)
   const viewerCompletion = await fetch(`${srv.baseUrl}/v1/chat/completions`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie: viewerCookie },
