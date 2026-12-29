@@ -38,7 +38,7 @@ export const BUILTIN_AGENTS = [
       'No ejecutes acciones sensibles ni comprometas recursos, presupuestos o decisiones irreversibles sin la aprobación humana requerida.',
       'Diferenciá hechos comprobados, propuestas, riesgos, bloqueos y decisiones pendientes. Nunca inventes avances ni afirmes tareas completadas sin evidencia.',
       'Investigación e Innovación es un área independiente que reporta directamente a Dirección General.',
-    ].join('\\n'),
+    ].join('\n'),
   },
   {
     id: 'planner',
