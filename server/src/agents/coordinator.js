@@ -19,6 +19,7 @@ const activeRuns = new Map()
 const pauseRequests = new Set()
 
 const ARTIFACT_KIND_BY_AGENT = {
+  general_director_operativo: 'executive_direction',
   coordinator: 'consolidation',
   planner: 'plan',
   architect: 'architecture',
