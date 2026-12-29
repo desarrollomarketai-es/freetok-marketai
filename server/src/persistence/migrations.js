@@ -384,6 +384,16 @@ export const C1_MIGRATIONS = [
       `);
     },
   },
+  {
+    version: '006_c1_department_director_profiles',
+    name: 'Department director identity, mission, responsibilities and delegation policy',
+    up(adapter) {
+      addColumnIfMissing(adapter, 'department_agent_assignments', 'mission', 'TEXT')
+      addColumnIfMissing(adapter, 'department_agent_assignments', 'instructions', 'TEXT')
+      addColumnIfMissing(adapter, 'department_agent_assignments', 'responsibilities_json', 'TEXT')
+      addColumnIfMissing(adapter, 'department_agent_assignments', 'delegation_policy_json', 'TEXT')
+    },
+  },
 
 ]
 
