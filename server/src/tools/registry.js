@@ -297,7 +297,21 @@ function safeJson(raw, fallback = null) {
 }
 
 function assertCurrentCollaborationTaskScope({ projectId, taskId }) {
-  if (!taskId) return
+  if (!taskId) {
+    // A direct project-level tool call must not bypass the department workflow
+    // by omitting taskId when its project belongs to an interdepartmental effort.
+    const collaboration = projectId
+      ? db.prepare('SELECT id FROM department_collaboration_projects WHERE project_id = ? LIMIT 1').get(projectId)
+      : null
+    if (collaboration) {
+      throw new WorkspaceSecurityError(
+        'Las herramientas de un proyecto interdepartamental deben ejecutarse desde una tarea con asignación autorizada.',
+        'collaboration_scope_invalid',
+        409,
+      )
+    }
+    return
+  }
   const task = db.prepare('SELECT project_id FROM tasks WHERE id = ?').get(taskId)
   if (!task) {
     throw new WorkspaceSecurityError(
