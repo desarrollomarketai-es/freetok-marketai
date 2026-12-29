@@ -917,8 +917,6 @@ CREATE TABLE IF NOT EXISTS department_director_memories (
   KEY idx_director_memory_dgo (organization_id, visibility, status, updated_at),
   CONSTRAINT fk_director_memory_department FOREIGN KEY (organization_id, department_id)
     REFERENCES departments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
-  CONSTRAINT fk_director_memory_assignment FOREIGN KEY (organization_id, director_assignment_id)
-    REFERENCES department_agent_assignments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT fk_director_memory_creator FOREIGN KEY (created_by_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT fk_director_memory_approver FOREIGN KEY (approved_by_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT chk_director_memory_confidence CHECK (confidence >= 0 AND confidence <= 1)
