@@ -258,7 +258,6 @@ export const C1_MIGRATIONS = [
       `)
     },
   },
-  ,
   {
     version: '004_c1_organizational_structure',
     name: 'Organizations, departments and organization-scoped agent assignments',
