@@ -4,7 +4,7 @@ import { db } from '../lib/db.js'
 import { requireAuth, requireRole } from '../lib/auth.js'
 import { getAgentForUser } from '../agents/registry.js'
 import { runAgentTurn } from '../agents/runner.js'
-import { getExecutionDetails, planProject, resolveTaskRoutingDecision, serializeProject, serializeTask } from '../agents/coordinator.js'
+import { getExecutionDetails, planProject, resolveTaskRoutingDecision, serializeProject, serializeTask, startProjectExecution, pauseExecution, resumeExecution } from '../agents/coordinator.js'
 import { approveInterdepartmentalProject, getInterdepartmentalProject } from '../memory/collaboration-projects.js'
 import { decideDepartmentCollaborationRequest, listDgoCollaborationRequests, listDgoDepartmentReports, listDgoSharedDirectorMemories } from '../memory/director.js'
 
@@ -598,6 +598,98 @@ executiveRouter.get('/projects/:projectId/status', (req, res) => {
 export { organizationContext }
 
 
+function validateJointProjectExecution(organizationId, collaborationProjectId, userId) {
+  const joint = getInterdepartmentalProject(organizationId, collaborationProjectId)
+  if (!joint) {
+    const error = new Error('Proyecto conjunto no encontrado')
+    error.status = 404
+    error.code = 'collaboration_project_not_found'
+    throw error
+  }
+  if (joint.status !== 'ready') {
+    const error = new Error('El proyecto debe conservar las tres aprobaciones vigentes de su versión actual')
+    error.status = 409
+    error.code = 'collaboration_project_not_approved'
+    throw error
+  }
+  const approvals = db.prepare(`
+    SELECT stage, decision FROM department_collaboration_project_approvals
+    WHERE organization_id = ? AND collaboration_project_id = ? AND plan_version = ?
+  `).all(organizationId, collaborationProjectId, joint.plan_version)
+  const decisions = new Map(approvals.map(row => [row.stage, row.decision]))
+  if (['source', 'target', 'dgo'].some(stage => decisions.get(stage) !== 'approved')) {
+    const error = new Error('Faltan aprobaciones vigentes para la versión actual del plan')
+    error.status = 409
+    error.code = 'collaboration_approvals_incomplete'
+    throw error
+  }
+
+  const project = db.prepare('SELECT * FROM projects WHERE id = ? AND organization_id = ? AND user_id = ?')
+    .get(joint.project_id, organizationId, userId)
+  if (!project || project.plan_status !== 'approved') {
+    const error = new Error('El proyecto base no está disponible o su plan no está aprobado')
+    error.status = 409
+    error.code = 'collaboration_base_project_not_approved'
+    throw error
+  }
+
+  const tasks = db.prepare(`
+    SELECT t.*, cpt.department_id, cpt.director_assignment_id,
+      da.id AS current_assignment_id, da.enabled AS assignment_enabled,
+      da.is_department_head, d.status AS department_status,
+      a.id AS active_agent_id, a.enabled AS agent_enabled, a.user_id AS agent_user_id, a.source AS agent_source
+    FROM tasks t
+    LEFT JOIN department_collaboration_project_tasks cpt
+      ON cpt.task_id = t.id AND cpt.organization_id = ?
+      AND cpt.collaboration_project_id = ?
+    LEFT JOIN department_agent_assignments da
+      ON da.id = cpt.director_assignment_id AND da.organization_id = ?
+      AND da.department_id = cpt.department_id
+    LEFT JOIN departments d
+      ON d.id = cpt.department_id AND d.organization_id = ?
+    LEFT JOIN department_agent_assignments specialist
+      ON specialist.organization_id = ? AND specialist.department_id = cpt.department_id
+      AND specialist.agent_id = t.assigned_agent_id AND specialist.enabled = 1 AND specialist.is_department_head = 0
+    LEFT JOIN agents a
+      ON a.id = t.assigned_agent_id AND a.user_id IS NULL AND a.source = 'builtin' AND a.enabled = 1
+    WHERE t.project_id = ? AND t.parent_task_id IS NULL
+    ORDER BY t.seq, t.created_at
+  `).all(organizationId, collaborationProjectId, organizationId, organizationId, organizationId, joint.project_id)
+
+  if (!tasks.length) {
+    const error = new Error('El proyecto conjunto no tiene tareas asignadas')
+    error.status = 409
+    error.code = 'collaboration_project_no_tasks'
+    throw error
+  }
+  if (tasks.some(task => !task.department_id || !task.director_assignment_id ||
+      !task.current_assignment_id || !task.assignment_enabled || !task.is_department_head ||
+      task.department_status !== 'active' || !task.active_agent_id || !task.agent_enabled ||
+      task.agent_user_id !== null || task.agent_source !== 'builtin')) {
+    const error = new Error('Hay tareas cuyo departamento, director o agente ya no cumple el organigrama activo')
+    error.status = 409
+    error.code = 'collaboration_task_assignment_invalid'
+    throw error
+  }
+  if (tasks.some(task => ![joint.source_department_id, joint.target_department_id].includes(task.department_id))) {
+    const error = new Error('El proyecto contiene tareas asignadas a departamentos ajenos')
+    error.status = 409
+    error.code = 'collaboration_task_department_invalid'
+    throw error
+  }
+  const mapped = db.prepare(`
+    SELECT COUNT(*) AS count FROM department_collaboration_project_tasks
+    WHERE organization_id = ? AND collaboration_project_id = ?
+  `).get(organizationId, collaborationProjectId).count
+  if (Number(mapped) !== tasks.length) {
+    const error = new Error('Todas las tareas del proyecto deben tener una asignación departamental explícita')
+    error.status = 409
+    error.code = 'collaboration_task_mapping_incomplete'
+    throw error
+  }
+  return { joint, project, tasks }
+}
+
 executiveRouter.post('/collaboration-projects/:projectId/approve', (req, res) => {
   const organizationId = String(req.user.organization_id || 'marketai')
   try {
@@ -614,5 +706,80 @@ executiveRouter.post('/collaboration-projects/:projectId/approve', (req, res) =>
     return res.json({ collaboration_project: getInterdepartmentalProject(organizationId, updated.id) })
   } catch (error) {
     return res.status(409).json({ error: { message: error.message || 'No se pudo registrar la decisión de Dirección General', type: 'collaboration_dgo_approval_conflict' } })
+  }
+})
+
+  const organizationId = String(req.user.organization_id || 'marketai')
+  try {
+    organizationContext(organizationId)
+    const updated = approveInterdepartmentalProject({
+      organizationId,
+      collaborationProjectId: req.params.projectId,
+      stage: 'dgo',
+      decision: req.body?.decision,
+      note: req.body?.note,
+      userId: req.user.id,
+    })
+    if (!updated) return res.status(404).json({ error: { message: 'Proyecto conjunto no encontrado', type: 'collaboration_project_not_found' } })
+    return res.json({ collaboration_project: getInterdepartmentalProject(organizationId, updated.id) })
+  } catch (error) {
+    return res.status(409).json({ error: { message: error.message || 'No se pudo registrar la decisión de Dirección General', type: 'collaboration_dgo_approval_conflict' } })
+  }
+})
+
+
+executiveRouter.post('/collaboration-projects/:projectId/run', (req, res) => {
+  const organizationId = String(req.user.organization_id || 'marketai')
+  try {
+    organizationContext(organizationId)
+    const { project, tasks } = validateJointProjectExecution(organizationId, req.params.projectId, req.user.id)
+    const started = startProjectExecution({ userId: req.user.id, project })
+    return res.status(202).json({
+      collaboration_project_id: req.params.projectId,
+      execution: started.execution,
+      task_count: tasks.length,
+    })
+  } catch (error) {
+    return res.status(error.status || 409).json({
+      error: { message: error.message || 'No se pudo iniciar el proyecto conjunto', type: error.code || 'collaboration_project_run_conflict' },
+    })
+  }
+})
+
+executiveRouter.post('/collaboration-projects/:projectId/executions/:executionId/pause', async (req, res) => {
+  const organizationId = String(req.user.organization_id || 'marketai')
+  try {
+    organizationContext(organizationId)
+    const { project } = validateJointProjectExecution(organizationId, req.params.projectId, req.user.id)
+    const execution = db.prepare('SELECT id, project_id FROM executions WHERE id = ? AND user_id = ?')
+      .get(req.params.executionId, req.user.id)
+    if (!execution || execution.project_id !== project.id) {
+      return res.status(404).json({ error: { message: 'Ejecución no encontrada en este proyecto', type: 'collaboration_execution_not_found' } })
+    }
+    const paused = await pauseExecution(execution.id, req.user.id)
+    return res.json({ execution: paused })
+  } catch (error) {
+    return res.status(error.status || 409).json({
+      error: { message: error.message || 'No se pudo pausar el proyecto conjunto', type: error.code || 'collaboration_project_pause_conflict' },
+    })
+  }
+})
+
+executiveRouter.post('/collaboration-projects/:projectId/executions/:executionId/resume', (req, res) => {
+  const organizationId = String(req.user.organization_id || 'marketai')
+  try {
+    organizationContext(organizationId)
+    const { project } = validateJointProjectExecution(organizationId, req.params.projectId, req.user.id)
+    const execution = db.prepare('SELECT id, project_id FROM executions WHERE id = ? AND user_id = ?')
+      .get(req.params.executionId, req.user.id)
+    if (!execution || execution.project_id !== project.id) {
+      return res.status(404).json({ error: { message: 'Ejecución no encontrada en este proyecto', type: 'collaboration_execution_not_found' } })
+    }
+    const resumed = resumeExecution(execution.id, req.user.id)
+    return res.status(202).json({ execution: resumed })
+  } catch (error) {
+    return res.status(error.status || 409).json({
+      error: { message: error.message || 'No se pudo reanudar el proyecto conjunto', type: error.code || 'collaboration_project_resume_conflict' },
+    })
   }
 })
