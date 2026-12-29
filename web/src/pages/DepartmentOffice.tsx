@@ -331,13 +331,24 @@ export function DepartmentOffice() {
   const isViewer = user?.role === 'viewer'
   return (
     <div className="mx-auto max-w-[1440px] space-y-6 pb-10">
-      <div className="relative overflow-hidden rounded-3xl border border-blue/25 bg-gradient-to-br from-[#101d35] via-[#0c1729] to-[#10152a] p-6 shadow-[0_25px_80px_-40px_rgba(49,92,245,.45)] md:p-8">\n        <div className="pointer-events-none absolute -right-20 -top-28 size-80 rounded-full bg-blue/20 blur-3xl" />\n        <div className="pointer-events-none absolute -bottom-28 right-1/3 size-64 rounded-full bg-turquoise/10 blur-3xl" />\n        <div className="relative flex flex-wrap items-end justify-between gap-5">
+      <div className="relative overflow-hidden rounded-3xl border border-blue/25 bg-gradient-to-br from-[#101d35] via-[#0c1729] to-[#10152a] p-6 shadow-[0_25px_80px_-40px_rgba(49,92,245,.45)] md:p-8">
+        <div className="pointer-events-none absolute -right-20 -top-28 size-80 rounded-full bg-blue/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 right-1/3 size-64 rounded-full bg-turquoise/10 blur-3xl" />
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
         <div>
           <Link to="/organization" className="text-xs font-semibold text-turquoise hover:underline">← Centro de organización</Link>
-          <div className="mb-2 mt-3 text-[10px] font-bold uppercase tracking-[.22em] text-turquoise">NEXORA · Unidad operativa</div>\n          <h1 className="text-3xl font-black tracking-tight text-white md:text-4xl">{office.department.name}</h1>
+          <div className="mb-2 mt-3 text-[10px] font-bold uppercase tracking-[.22em] text-turquoise">NEXORA · Unidad operativa</div>
+          <h1 className="text-3xl font-black tracking-tight text-white md:text-4xl">{office.department.name}</h1>
           <p className="mt-2 text-sm text-slate-300">Oficina de {office.director.assignment_title} · {office.director.agent_name}</p>
         </div>
         <span className="inline-flex items-center gap-2 rounded-full border border-turquoise/30 bg-turquoise/10 px-3 py-2 text-xs font-bold text-turquoise"><span className="size-2 rounded-full bg-turquoise shadow-[0_0_12px_2px_rgba(37,201,180,.6)]" /> Director activo</span>
+        </div>
+        <div className="relative mt-7 grid grid-cols-2 gap-3 border-t border-white/10 pt-5 sm:grid-cols-4">
+          <div><p className="text-2xl font-black text-white">{office.team.length}</p><p className="mt-1 text-[10px] uppercase tracking-wider text-slate-400">Especialistas</p></div>
+          <div><p className="text-2xl font-black text-white">{plans.length}</p><p className="mt-1 text-[10px] uppercase tracking-wider text-slate-400">Planes registrados</p></div>
+          <div><p className="text-2xl font-black text-white">{office.memories.length}</p><p className="mt-1 text-[10px] uppercase tracking-wider text-slate-400">Memorias validadas</p></div>
+          <div><p className="text-2xl font-black text-white">{office.reports.length}</p><p className="mt-1 text-[10px] uppercase tracking-wider text-slate-400">Informes</p></div>
+        </div>
       </div>
 
       {!isViewer && (
