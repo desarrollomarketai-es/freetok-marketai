@@ -75,6 +75,22 @@ test('organization API initializes and protects the executive reporting hierarch
     const initialized = await fetch(`${baseUrl}/api/organization/initialize`, { method: 'POST', headers })
     assert.equal(initialized.status, 201)
     const structure = await initialized.json()
+
+    const invalidExecutiveRequest = await fetch(`${baseUrl}/api/executive/delegate`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ objective: '   ', allowedAgentIds: ['coder'] }),
+    })
+    assert.equal(invalidExecutiveRequest.status, 400)
+    assert.equal((await invalidExecutiveRequest.json()).error.type, 'invalid_delegation_request')
+
+    const invalidExecutiveChat = await fetch(`${baseUrl}/api/executive/chat`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ message: '   ' }),
+    })
+    assert.equal(invalidExecutiveChat.status, 400)
+    assert.equal((await invalidExecutiveChat.json()).error.type, 'invalid_message')
     assert.equal(structure.departments.length, 7)
     const byCode = new Map(structure.departments.map((department) => [department.code, department]))
     const directorDept = byCode.get('direccion-general')
