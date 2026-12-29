@@ -86,6 +86,20 @@ export function ExecutiveChat() {
     catch (err) { setError(err instanceof ApiError ? err.message : 'No se pudo iniciar la ejecución') }
     finally { setPlanBusy(false) }
   }
+
+  async function retryFailedTasks() {
+    if (!plan?.project?.id || !execution || planBusy) return
+    if (!window.confirm('¿Reintentar las tareas fallidas o pendientes de este proyecto? Se ejecutarán nuevamente con las instrucciones actuales.')) return
+    setPlanBusy(true); setError(null)
+    try {
+      const result = await api.post<ExecutiveExecution>('/api/projects/' + plan.project.id + '/run', { retry_failed: true })
+      setExecution(result.execution)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudieron reintentar las tareas')
+    } finally {
+      setPlanBusy(false)
+    }
+  }
   return (
     <div className="mx-auto flex h-[calc(100vh-7rem)] max-w-5xl flex-col">
       <div className="mb-5 flex items-start justify-between gap-4">
@@ -125,7 +139,7 @@ export function ExecutiveChat() {
           <div className="mt-3 flex gap-2">
             {!planApproved && !execution && <Button variant="outline" disabled={planBusy} onClick={() => void approvePlan()}>Aprobar plan</Button>}
             {planApproved && !execution && <Button disabled={planBusy} onClick={() => void startPlan()}>Iniciar ejecución</Button>}
-            {execution && <div className="text-sm text-muted">Ejecución {execution.id}: <strong className="text-ink">{execution.status}</strong>{typeof execution.total_steps === 'number' && <span> · {execution.completed_steps || 0}/{execution.total_steps} pasos completados</span>}{typeof execution.failed_steps === 'number' && execution.failed_steps > 0 && <span className="text-bad"> · {execution.failed_steps} con error</span>}</div>}
+            {execution && <div className="flex flex-wrap items-center gap-3 text-sm text-muted"><span>Ejecución {execution.id}: <strong className="text-ink">{execution.status}</strong>{typeof execution.total_steps === 'number' && <span> · {execution.completed_steps || 0}/{execution.total_steps} pasos completados</span>}{typeof execution.failed_steps === 'number' && execution.failed_steps > 0 && <span className="text-bad"> · {execution.failed_steps} con error</span>}</span>{typeof execution.failed_steps === 'number' && execution.failed_steps > 0 && ['failed', 'paused', 'cancelled', 'completed'].includes(execution.status) && <Button variant="outline" disabled={planBusy} onClick={() => void retryFailedTasks()}>{planBusy ? 'Reintentando…' : 'Reintentar tareas pendientes/fallidas'}</Button>}</div>}
           </div>
           {execution?.error && <p className="mt-2 text-sm text-bad">{execution.error}</p>}
           {execution?.steps && execution.steps.length > 0 && <div className="mt-3 space-y-2"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Actividad de los agentes</p>{execution.steps.map((step) => <div key={step.id} className="rounded-lg bg-raised p-3"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium">{step.step_index + 1}. {step.agent_id} · {step.phase}</span><span className="text-xs text-muted">{step.status}</span></div>{step.error && <p className="mt-1 text-xs text-bad">{step.error}</p>}{step.output_text && <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-muted">{step.output_text.slice(0, 1200)}</p>}</div>)}</div>}
