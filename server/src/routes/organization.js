@@ -17,6 +17,13 @@ function organizationExists(id) {
   return db.prepare("SELECT id, name, status FROM organizations WHERE id = ? AND status = 'active'").get(id) ?? null
 }
 
+organizationRouter.use((req, res, next) => {
+  if (!organizationExists(orgId(req))) {
+    return res.status(404).json({ error: { message: 'Organización no encontrada o deshabilitada', type: 'organization_not_found' } })
+  }
+  next()
+})
+
 function getStructure(organizationId, userId) {
   const organization = db.prepare('SELECT id, name, status FROM organizations WHERE id = ?').get(organizationId)
   const departments = db.prepare(`
