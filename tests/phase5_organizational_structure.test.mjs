@@ -1,0 +1,45 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { spawnSync } from 'node:child_process'
+
+test('organizational migration creates scoped departments and agent assignments safely', () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'nexora-org-'))
+  try {
+    const script = `
+      import assert from 'node:assert/strict'
+      import { db, dbAdapter } from './server/src/lib/db.js'
+      import { seedAgents } from './server/src/agents/registry.js'
+      import { C1_MIGRATIONS, runMigrations } from './server/src/persistence/migrations.js'
+
+      seedAgents()
+      assert.equal(db.prepare("SELECT COUNT(*) AS n FROM organizations WHERE id = 'marketai'").get().n, 1)
+      assert.equal(db.prepare("SELECT COUNT(*) AS n FROM agents WHERE id = 'general_director_operativo'").get().n, 1)
+
+      db.prepare("INSERT INTO organizations (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)").run('org-a', 'Org A')
+      db.prepare("INSERT INTO organizations (id, name, created_at, updated_at) VALUES (?, ?, 1, 1)").run('org-b', 'Org B')
+      db.prepare("INSERT INTO departments (id, organization_id, code, name, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 1)").run('dept-a', 'org-a', 'root', 'Root A')
+      db.prepare("INSERT INTO departments (id, organization_id, code, name, created_at, updated_at) VALUES (?, ?, ?, ?, 1, 1)").run('dept-b', 'org-b', 'root', 'Root B')
+
+      assert.throws(() => db.prepare("INSERT INTO departments (id, organization_id, parent_department_id, code, name, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, 1)").run('cross-dept', 'org-b', 'dept-a', 'child', 'Cross Org'), /same organization/)
+
+      db.prepare("INSERT INTO department_agent_assignments (id, organization_id, department_id, agent_id, assignment_title, is_department_head, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, 1, 1)").run('assignment-a', 'org-a', 'dept-a', 'general_director_operativo', 'Directora General')
+      db.prepare("INSERT INTO department_agent_assignments (id, organization_id, department_id, agent_id, assignment_title, is_department_head, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, 1, 1)").run('assignment-b', 'org-b', 'dept-b', 'general_director_operativo', 'Directora General')
+      assert.throws(() => db.prepare("INSERT INTO department_agent_assignments (id, organization_id, department_id, agent_id, assignment_title, reports_to_assignment_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, 1)").run('cross-report', 'org-b', 'dept-b', 'planner', 'Planner', 'assignment-a'))
+
+      assert.deepEqual(runMigrations(dbAdapter, C1_MIGRATIONS).applied, [])
+      assert.equal(db.prepare("SELECT COUNT(*) AS n FROM department_agent_assignments WHERE agent_id = 'general_director_operativo'").get().n, 2)
+      assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0)
+    `
+    const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+      cwd: process.cwd(),
+      encoding: 'utf8',
+      env: { ...process.env, NEXORA_DATA: dataDir },
+    })
+    assert.equal(result.status, 0, result.stderr || result.stdout)
+  } finally {
+    rmSync(dataDir, { recursive: true, force: true })
+  }
+})
