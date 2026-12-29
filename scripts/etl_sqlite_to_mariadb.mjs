@@ -52,6 +52,7 @@ async function runEtl() {
     'department_director_conversations',
     'projects',
     'department_director_projects',
+    'department_director_memories',
     'tasks',
     'task_recovery_proposals',
     'executions',
