@@ -777,12 +777,7 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 -- 6. PROVISIONAMIENTO DE CUENTAS MARIADB CON EXIGENCIA M_TLS / X.509 (H-01 / H-08)
 -- ============================================================================
 
--- Revocar privilegios globales por defecto y crear cuentas con restricciones criptográficas
-REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'nexora_app_m0'@'%';
-REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'nexora_sys_worker_m0'@'%';
-REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'nexora_etl_migrator_m0'@'LOCALHOST';
-REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'nexora_sec_admin_m0'@'LOCALHOST';
-
+-- Provisionamiento de cuentas y saneamiento de privilegios.
 -- 1. nexora_app_m0: Aplicación web Express (sin acceso a procedimientos SYSTEM)
 CREATE USER IF NOT EXISTS 'nexora_app_m0'@'%' IDENTIFIED BY 'CHANGE_ME_SECURE_APP_PASSWORD'
   REQUIRE SSL;
@@ -799,6 +794,13 @@ CREATE USER IF NOT EXISTS 'nexora_etl_migrator_m0'@'LOCALHOST' IDENTIFIED BY 'CH
 -- 4. nexora_sec_admin_m0: Administración de seguridad y auditoría
 CREATE USER IF NOT EXISTS 'nexora_sec_admin_m0'@'LOCALHOST' IDENTIFIED BY 'CHANGE_ME_SEC_ADMIN_PASSWORD'
   REQUIRE SSL;
+
+
+-- Revocar privilegios globales después de garantizar que las cuentas existan.
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'nexora_app_m0'@'%';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'nexora_sys_worker_m0'@'%';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'nexora_etl_migrator_m0'@'LOCALHOST';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'nexora_sec_admin_m0'@'LOCALHOST';
 
 -- Consultas de verificación de privilegios efectivos (SHOW GRANTS)
 -- SHOW GRANTS FOR 'nexora_app_m0'@'%';
