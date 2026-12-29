@@ -414,6 +414,8 @@ test('Fase B integración completa: test_runner, web_search, web_fetch, permisos
   assert.equal(names.has('test_runner'), true)
   assert.equal(names.has('web_search'), true)
   assert.equal(names.has('web_fetch'), true)
+  assert.equal(names.has('ecc_catalog'), false)
+  assert.equal(names.has('opencode_run'), false)
 
   const agentsRes = await fetch(`${baseUrl}/api/agents`, { headers: { cookie } })
   assert.equal(agentsRes.status, 200)
