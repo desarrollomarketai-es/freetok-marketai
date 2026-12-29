@@ -322,6 +322,20 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(invalidDepartmentMessage.status, 400)
     assert.equal((await invalidDepartmentMessage.json()).error.type, 'invalid_message')
 
+    const researchOffice = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/office`, { headers })
+    assert.equal(researchOffice.status, 200)
+    const researchOfficeData = await researchOffice.json()
+    assert.deepEqual(researchOfficeData.memory_proposals, [])
+    const extractWithoutConversation = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/memory-proposals/extract`, {
+      method: 'POST', headers,
+    })
+    assert.equal(extractWithoutConversation.status, 409)
+    assert.equal((await extractWithoutConversation.json()).error.type, 'department_conversation_empty')
+    const invalidMemoryReview = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/memory-proposals/not-a-proposal/review`, {
+      method: 'POST', headers, body: JSON.stringify({ decision: 'approve' }),
+    })
+    assert.equal(invalidMemoryReview.status, 404)
+
     const executiveOffice = await fetch(`${baseUrl}/api/organization/departments/${directorDept.id}/office`, { headers })
     assert.equal(executiveOffice.status, 404)
     assert.equal((await executiveOffice.json()).error.type, 'department_director_not_found')
