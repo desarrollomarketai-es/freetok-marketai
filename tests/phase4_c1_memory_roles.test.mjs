@@ -715,7 +715,7 @@ test('C1 Etapa 1: Migración 003 (con FK ON), huérfanos sin auto-asignación, i
   assert.equal(adapter.get('PRAGMA foreign_keys')?.foreign_keys, 1)
 
   // Apply Migration 003 with PRAGMA foreign_keys = ON active!
-  const mig003 = runMigrations(adapter, C1_MIGRATIONS)
+  const mig003 = runMigrations(adapter, C1_MIGRATIONS.slice(0, 3))
   assert.deepEqual(mig003.applied, ['003_c1_audit_and_org_isolation'])
   assert.equal(runMigrations(adapter, C1_MIGRATIONS).applied.length, 0)
 
@@ -941,7 +941,7 @@ test('C1 Etapa 1 cierre: HTTP baja lógica, rollback 003, cascadas completas, re
   assert.equal(rollbackDb.pragma('table_info(memory_history)').some((c) => c.name === 'classification_status'), false)
 
   // Re-run genuine 003 succeeds cleanly after rollback
-  assert.deepEqual(runMigrations(rollbackDb, C1_MIGRATIONS).applied, ['003_c1_audit_and_org_isolation'])
+  assert.deepEqual(runMigrations(rollbackDb, C1_MIGRATIONS.slice(0, 3)).applied, ['003_c1_audit_and_org_isolation'])
   rollbackDb.close()
 
   // 2) Full cascades (projects -> tasks -> executions -> memory_entries; users -> projects/memories),
