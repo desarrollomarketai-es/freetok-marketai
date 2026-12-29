@@ -323,6 +323,7 @@ export function Memory() {
           )}
         </div>
       </div>
+      </section>
 
       {isViewer && (
         <div className="rounded-lg border border-line bg-raised/40 px-4 py-2.5 text-xs text-muted">
