@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { DatabaseSync } from 'node:sqlite'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
@@ -124,6 +125,38 @@ test('organization API initializes and protects the executive reporting hierarch
       }),
     })
     assert.equal(plannerAssignment.status, 201)
+
+    const otherRegister = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'other-org@nexora.test', password: 'password123' }),
+    })
+    assert.equal(otherRegister.status, 201)
+    const otherUser = await otherRegister.json()
+    const rawDb = new DatabaseSync(join(dataDir, 'nexora.db'))
+    rawDb.exec('PRAGMA busy_timeout = 5000')
+    rawDb.prepare("INSERT INTO organizations (id, name, created_at, updated_at) VALUES ('org-isolated', 'Other Org', 1, 1)").run()
+    rawDb.prepare("UPDATE users SET organization_id = 'org-isolated' WHERE id = ?").run(otherUser.user.id)
+    rawDb.close()
+
+    const orgUsers = await fetch(`${baseUrl}/api/auth/users`, { headers })
+    assert.equal(orgUsers.status, 200)
+    const orgUsersJson = await orgUsers.json()
+    assert.equal(orgUsersJson.users.some((entry) => entry.id === otherUser.user.id), false)
+
+    const crossOrgRoleChange = await fetch(`${baseUrl}/api/auth/users/${otherUser.user.id}/role`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ role: 'viewer' }),
+    })
+    assert.equal(crossOrgRoleChange.status, 404)
+
+    const crossOrgDisable = await fetch(`${baseUrl}/api/auth/users/${otherUser.user.id}/status`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ status: 'disabled' }),
+    })
+    assert.equal(crossOrgDisable.status, 404)
 
     const directorDelete = await fetch(`${baseUrl}/api/organization/assignments/${director.id}`, {
       method: 'DELETE',
