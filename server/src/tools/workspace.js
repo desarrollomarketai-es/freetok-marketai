@@ -4,6 +4,7 @@ import { config, DATA_DIR, ROOT, WORKSPACES_DIR } from '../config.js'
 
 const BLOCKED_FILENAMES = new Set([
   '.vault.key',
+  'nexora.db',
   'freetok.db',
   'freetok.db-wal',
   'freetok.db-shm',
@@ -18,6 +19,7 @@ const BLOCKED_RELATIVE_PREFIXES = [
   `.git${sep}hooks`,
   `.git${sep}credentials`,
   `data${sep}.vault.key`,
+  `data${sep}nexora.db`,
   `data${sep}freetok.db`,
 ]
 
@@ -31,8 +33,8 @@ export class WorkspaceSecurityError extends Error {
 }
 
 export function getAllowedWorkspaceRoots() {
-  // Never expose FreeTok server source ROOT by default; require explicit opt-in via
-  // FREETOK_ALLOW_SELF_WORKSPACE=1 or explicit FREETOK_WORKSPACE_ROOT entries.
+  // Never expose NEXORA server source ROOT by default; require explicit opt-in via
+  // NEXORA_ALLOW_SELF_WORKSPACE=1 or explicit NEXORA_WORKSPACE_ROOT entries.
   const roots = [resolve(WORKSPACES_DIR)]
   if (config.allowSelfWorkspace) {
     roots.push(resolve(ROOT))
@@ -108,7 +110,7 @@ export function validateWorkspaceRoot(rawPath) {
   const realDataDir = nearestExistingRealpath(dataDirResolved)
   const realWorkspacesDir = nearestExistingRealpath(workspacesResolved)
   if (realTarget === realDataDir || (isPathInsideRoot(realTarget, realDataDir) && !isPathInsideRoot(realTarget, realWorkspacesDir))) {
-    throw new WorkspaceSecurityError('El workspace real apunta al directorio protegido de FreeTok', 'protected_data_dir', 403)
+    throw new WorkspaceSecurityError('El workspace real apunta al directorio protegido de NEXORA', 'protected_data_dir', 403)
   }
 
   return resolved
@@ -145,14 +147,14 @@ export function assertNotBlockedFile(workspaceRoot, candidatePath) {
     resolvedCandidate === dataDirResolved
     || (isPathInsideRoot(resolvedCandidate, dataDirResolved) && !isPathInsideRoot(resolvedCandidate, workspacesResolved))
   ) {
-    throw new WorkspaceSecurityError('Acceso denegado a archivos de bóveda o SQLite de FreeTok', 'blocked_vault_access', 403)
+    throw new WorkspaceSecurityError('Acceso denegado a archivos de bóveda o SQLite de NEXORA', 'blocked_vault_access', 403)
   }
   if (existsSync(resolvedCandidate)) {
     const realCandidate = realpathSync(resolvedCandidate)
     const realData = nearestExistingRealpath(dataDirResolved)
     const realWorkspaces = nearestExistingRealpath(workspacesResolved)
     if (realCandidate === realData || (isPathInsideRoot(realCandidate, realData) && !isPathInsideRoot(realCandidate, realWorkspaces))) {
-      throw new WorkspaceSecurityError('Acceso denegado a archivos de bóveda o SQLite de FreeTok', 'blocked_vault_access', 403)
+      throw new WorkspaceSecurityError('Acceso denegado a archivos de bóveda o SQLite de NEXORA', 'blocked_vault_access', 403)
     }
   }
 }
