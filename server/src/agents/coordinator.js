@@ -97,6 +97,9 @@ function parsePlanStructure(parsed, enabledAgents) {
 
   const byId = new Map()
   for (const a of enabledAgents) {
+    // Coordinator is the planning/consolidation engine, never a department specialist.
+    // The executive director also cannot be assigned as an ordinary worker.
+    if (a.id === 'coordinator' || a.id === 'general_director_operativo') continue
     byId.set(a.id.toLowerCase(), a)
     byId.set(a.name.toLowerCase(), a)
   }
