@@ -6,6 +6,7 @@ import { Agents } from './pages/Agents'
 import { Analytics } from './pages/Analytics'
 import { Chat } from './pages/Chat'
 import { Discovery } from './pages/Discovery'
+import { DepartmentOffice } from './pages/DepartmentOffice'
 import { ExecutiveChat } from './pages/ExecutiveChat'
 import { Login } from './pages/Login'
 import { Memory } from './pages/Memory'
@@ -37,6 +38,7 @@ export function App() {
         <Route path="tools" element={<Tools />} />
         <Route path="agents" element={<Agents />} />
         <Route path="organization" element={<Organization />} />
+        <Route path="departments/:departmentId" element={<DepartmentOffice />} />
         <Route path="executive" element={<ExecutiveChat />} />
         <Route path="memory" element={<Memory />} />
         <Route path="models" element={<Models />} />
