@@ -1,0 +1,235 @@
+import { useCallback, useEffect, useState } from 'react'
+import { api, ApiError, type Agent, type OrganizationStructure } from '../lib/api'
+import { useAuth } from '../lib/auth'
+import { Badge, Button, Card, Field, Input, Spinner } from '../components/ui'
+
+function slugify(value: string) {
+  return value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 64)
+}
+
+export function Organization() {
+  const { user } = useAuth()
+  const isViewer = user?.role === 'viewer'
+  const [structure, setStructure] = useState<OrganizationStructure | null>(null)
+  const [agents, setAgents] = useState<Agent[]>([])
+  const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [departmentName, setDepartmentName] = useState('')
+  const [departmentDescription, setDepartmentDescription] = useState('')
+  const [parentDepartmentId, setParentDepartmentId] = useState('')
+  const [assignmentDepartmentId, setAssignmentDepartmentId] = useState('')
+  const [assignmentAgentId, setAssignmentAgentId] = useState('')
+  const [assignmentTitle, setAssignmentTitle] = useState('')
+  const [reportsToId, setReportsToId] = useState('')
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const [org, agentResult] = await Promise.all([
+        api.get<OrganizationStructure>('/api/organization/structure'),
+        api.get<{ agents: Agent[] }>('/api/agents'),
+      ])
+      setStructure(org)
+      setAgents(agentResult.agents.filter((agent) => agent.source === 'builtin' && agent.enabled))
+      setAssignmentDepartmentId((current) => current || org.departments[0]?.id || '')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo cargar el organigrama')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => { void load() }, [load])
+
+  async function initialize() {
+    setSaving(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const result = await api.post<OrganizationStructure>('/api/organization/initialize')
+      setStructure(result)
+      setNotice('Estructura inicial creada. Podés ajustar departamentos y asignaciones.')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo inicializar la organización')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function createDepartment(event: React.FormEvent) {
+    event.preventDefault()
+    if (!departmentName.trim()) return
+    setSaving(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const result = await api.post<OrganizationStructure>('/api/organization/departments', {
+        name: departmentName.trim(),
+        code: slugify(departmentName),
+        description: departmentDescription.trim(),
+        parent_department_id: parentDepartmentId || null,
+      })
+      setStructure(result)
+      setDepartmentName('')
+      setDepartmentDescription('')
+      setNotice('Departamento creado.')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo crear el departamento')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function createAssignment(event: React.FormEvent) {
+    event.preventDefault()
+    if (!assignmentDepartmentId || !assignmentAgentId || !assignmentTitle.trim()) return
+    setSaving(true)
+    setError(null)
+    setNotice(null)
+    try {
+      const result = await api.post<OrganizationStructure>('/api/organization/assignments', {
+        department_id: assignmentDepartmentId,
+        agent_id: assignmentAgentId,
+        assignment_title: assignmentTitle.trim(),
+        reports_to_assignment_id: reportsToId || null,
+      })
+      setStructure(result)
+      setAssignmentTitle('')
+      setAssignmentAgentId('')
+      setReportsToId('')
+      setNotice('Agente asignado al departamento.')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo asignar el agente')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (loading) {
+    return <div className="flex justify-center py-16"><Spinner className="size-6 text-muted" /></div>
+  }
+
+  const departments = structure?.departments ?? []
+  const assignments = departments.flatMap((department) => department.assignments)
+  const assignmentOptions = assignments.filter((assignment) => assignment.enabled)
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight text-ink">Organización y departamentos</h1>
+          <p className="mt-1 text-sm text-muted">
+            {structure?.organization?.name ?? 'Organización'} · Organigrama, responsables y agentes asignados.
+          </p>
+        </div>
+        {!isViewer && departments.length === 0 && (
+          <Button onClick={initialize} loading={saving}>Crear estructura inicial</Button>
+        )}
+      </div>
+
+      {error && <div className="rounded-lg border border-bad/40 bg-bad/10 px-4 py-2.5 text-sm text-bad">{error}</div>}
+      {notice && <div className="rounded-lg border border-ok/40 bg-ok/10 px-4 py-2.5 text-sm text-ok">{notice}</div>}
+      {isViewer && <div className="rounded-lg border border-line bg-raised/40 px-4 py-2.5 text-xs text-muted">Tu rol es viewer: podés consultar el organigrama, pero no modificarlo.</div>}
+
+      {departments.length === 0 ? (
+        <Card>
+          <div className="py-8 text-center">
+            <h2 className="text-base font-semibold text-ink">Todavía no hay un organigrama</h2>
+            <p className="mx-auto mt-2 max-w-lg text-sm text-muted">
+              La organización aún no tiene departamentos. La estructura inicial crea Dirección General, Tecnología y Producto, Comercial, Marketing y AdFlow, Atención al Cliente, Administración y Finanzas e Investigación e Innovación.
+            </p>
+            {!isViewer && <div className="mt-5"><Button onClick={initialize} loading={saving}>Inicializar organigrama</Button></div>}
+          </div>
+        </Card>
+      ) : (
+        <>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {departments.map((department) => (
+              <Card key={department.id} className="space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-semibold text-ink">{department.name}</h2>
+                    <p className="mt-1 text-xs text-muted">{department.description || 'Sin descripción'}</p>
+                  </div>
+                  <Badge color={department.status === 'active' ? 'success' : 'secondary'}>{department.status === 'active' ? 'Activo' : 'Inactivo'}</Badge>
+                </div>
+                <p className="text-[11px] text-muted">
+                  {department.parent_name ? `Reporta a: ${department.parent_name}` : 'Área raíz'}
+                </p>
+                <div className="space-y-2 border-t border-line pt-3">
+                  {department.assignments.length === 0 ? (
+                    <p className="text-xs text-muted">Sin agentes asignados.</p>
+                  ) : department.assignments.map((assignment) => (
+                    <div key={assignment.id} className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-medium text-ink">{assignment.assignment_title}</p>
+                        <p className="text-[11px] text-muted">{assignment.agent_name} · {assignment.agent_id}</p>
+                        {assignment.reports_to_title && <p className="text-[10px] text-muted">Reporta a: {assignment.reports_to_title}</p>}
+                      </div>
+                      {assignment.is_department_head ? <Badge color="info">Responsable</Badge> : null}
+                    </div>
+                  ))}
+                </div>
+              </Card>
+            ))}
+          </div>
+
+          {!isViewer && (
+            <div className="grid gap-4 xl:grid-cols-2">
+              <Card>
+                <form onSubmit={createDepartment} className="space-y-3">
+                  <h2 className="text-sm font-semibold text-ink">Agregar departamento</h2>
+                  <Field label="Nombre">
+                    <Input value={departmentName} onChange={(event) => setDepartmentName(event.target.value)} placeholder="Ej.: Alianzas estratégicas" required />
+                  </Field>
+                  <Field label="Descripción">
+                    <Input value={departmentDescription} onChange={(event) => setDepartmentDescription(event.target.value)} placeholder="Responsabilidades del departamento" />
+                  </Field>
+                  <Field label="Depende de">
+                    <select value={parentDepartmentId} onChange={(event) => setParentDepartmentId(event.target.value)} className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink">
+                      <option value="">Sin superior (área raíz)</option>
+                      {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+                    </select>
+                  </Field>
+                  <div className="flex justify-end"><Button type="submit" loading={saving}>Crear departamento</Button></div>
+                </form>
+              </Card>
+
+              <Card>
+                <form onSubmit={createAssignment} className="space-y-3">
+                  <h2 className="text-sm font-semibold text-ink">Asignar agente</h2>
+                  <Field label="Departamento">
+                    <select value={assignmentDepartmentId} onChange={(event) => setAssignmentDepartmentId(event.target.value)} className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink" required>
+                      <option value="">Seleccionar departamento</option>
+                      {departments.map((department) => <option key={department.id} value={department.id}>{department.name}</option>)}
+                    </select>
+                  </Field>
+                  <Field label="Agente especialista">
+                    <select value={assignmentAgentId} onChange={(event) => setAssignmentAgentId(event.target.value)} className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink" required>
+                      <option value="">Seleccionar agente</option>
+                      {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name} · {agent.id}</option>)}
+                    </select>
+                  </Field>
+                  <Field label="Responsabilidad">
+                    <Input value={assignmentTitle} onChange={(event) => setAssignmentTitle(event.target.value)} placeholder="Ej.: Analista de campañas" required />
+                  </Field>
+                  <Field label="Reporta a">
+                    <select value={reportsToId} onChange={(event) => setReportsToId(event.target.value)} className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink">
+                      <option value="">Sin responsable asignado</option>
+                      {assignmentOptions.map((assignment) => <option key={assignment.id} value={assignment.id}>{assignment.assignment_title} · {assignment.agent_name}</option>)}
+                    </select>
+                  </Field>
+                  <div className="flex justify-end"><Button type="submit" loading={saving}>Asignar agente</Button></div>
+                </form>
+              </Card>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
