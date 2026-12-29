@@ -36,7 +36,7 @@ export function archiveDirectorMemory({ organizationId, departmentId, assignment
 }
 
 export function listDgoSharedDirectorMemories(organizationId, limit = 80) {
-  return db.prepare("SELECT m.id, m.department_id, d.name AS department_name, m.category, m.title, SUBSTR(m.content, 1, 2000) AS content, m.source_ref, m.confidence, m.updated_at FROM department_director_memories m JOIN departments d ON d.id = m.department_id AND d.organization_id = m.organization_id WHERE m.organization_id = ? AND m.visibility = 'shared_dgo' AND m.status = 'active' AND d.status = 'active' ORDER BY m.updated_at DESC LIMIT ?")
+  return db.prepare("SELECT m.id, m.department_id, d.name AS department_name, m.category, m.title, SUBSTR(m.content, 1, 2000) AS content, m.source_ref, m.confidence, m.updated_at FROM department_director_memories m JOIN departments d ON d.id = m.department_id AND d.organization_id = m.organization_id JOIN department_agent_assignments current_head ON current_head.id = m.director_assignment_id AND current_head.organization_id = m.organization_id AND current_head.department_id = m.department_id AND current_head.enabled = 1 AND current_head.is_department_head = 1 WHERE m.organization_id = ? AND m.visibility = 'shared_dgo' AND m.status = 'active' AND d.status = 'active' ORDER BY m.updated_at DESC LIMIT ?")
     .all(organizationId, Math.max(1, Math.min(30, Number(limit) || 30)))
 }
 
