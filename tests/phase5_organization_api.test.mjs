@@ -602,7 +602,7 @@ test('organization API initializes and protects the executive reporting hierarch
     })
     assert.equal(firstWorkspaceProject.status, 201)
     const overlappingWorkspaceProject = await fetch(`${baseUrl}/api/projects`, {
-      method: 'POST', headers,
+      method: 'POST', headers: secondaryHeaders,
       body: JSON.stringify({
         name: 'Workspace solapado B',
         objective: 'No debe compartir el workspace de otro proyecto.',
