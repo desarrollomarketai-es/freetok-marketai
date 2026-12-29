@@ -80,7 +80,7 @@ function organizationContext(organizationId) {
   }
   lines.push('Investigación e Innovación debe reportar directamente a Dirección General Operativa.')
   lines.push('Solo podés proponer delegaciones a agentes que figuren en este organigrama; la ejecución requiere validación y autorización del servidor.')
-  const sharedMemories = listDgoSharedDirectorMemories(organizationId, 80)
+  const sharedMemories = listDgoSharedDirectorMemories(organizationId, 20)
   if (sharedMemories.length) {
     lines.push('INFORMES Y MEMORIA COMPARTIDA POR LOS DEPARTAMENTOS (solo elementos marcados para Dirección General):')
     for (const item of sharedMemories) {
@@ -88,7 +88,7 @@ function organizationContext(organizationId) {
     }
     lines.push('Estos elementos son reportes compartidos y no habilitan acceso a memorias privadas de los departamentos.')
   }
-  const reports = listDgoDepartmentReports(organizationId, 30)
+  const reports = listDgoDepartmentReports(organizationId, 15)
   if (reports.length) {
     lines.push('INFORMES OPERATIVOS PUBLICADOS POR LOS DIRECTORES DEPARTAMENTALES (fuente estructurada, solo publicaciones del director vigente):')
     for (const report of reports) {
