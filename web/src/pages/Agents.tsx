@@ -253,9 +253,9 @@ export function Agents() {
         </Card>
       )}
 
-      <div className="grid gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
+      <div className="grid min-w-0 gap-5 2xl:grid-cols-[360px_minmax(0,1fr)]">
         <div className="space-y-3 rounded-2xl border border-line/80 bg-surface/60 p-3 shadow-[0_22px_65px_-48px_rgba(49,92,245,.5)]">
-          <div className="flex items-center justify-between px-2 pb-1"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-muted">Directorio de agentes</p><span className="rounded-full border border-turquoise/25 bg-turquoise/10 px-2 py-1 text-[10px] font-bold text-turquoise">{agents.length} registrados</span></div>
+          <div className="flex flex-wrap items-center justify-between gap-2 px-2 pb-1"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-muted">Directorio de agentes</p><span className="rounded-full border border-turquoise/25 bg-turquoise/10 px-2 py-1 text-[10px] font-bold text-turquoise">{agents.length} registrados</span></div>
           {agents.map((a) => {
             const isSelected = active?.id === a.id
             return (
@@ -270,15 +270,15 @@ export function Agents() {
                     : 'border-line/80 bg-surface/65 hover:border-blue/30 hover:bg-raised/60',
                 )}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-medium text-ink">{a.name}</span>
-                  <div className="flex items-center gap-1.5">
+                <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                  <span className="min-w-0 break-words font-medium text-ink">{a.name}</span>
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <Badge tone={a.enabled ? 'ok' : 'neutral'}>{a.enabled ? 'activo' : 'pausado'}</Badge>
                     <Badge tone="info">{a.route_profile}</Badge>
                   </div>
                 </div>
                 <p className="mt-1 line-clamp-2 text-xs text-muted">{a.role}</p>
-                <div className="mt-2 flex items-center justify-between text-[11px] text-muted">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-1 text-[11px] text-muted">
                   <span className="font-mono">{a.preferred_model}</span>
                   <span>{a.runs_count} pasos ({a.success_count} ok)</span>
                 </div>
