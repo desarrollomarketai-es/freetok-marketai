@@ -258,6 +258,98 @@ export const C1_MIGRATIONS = [
       `)
     },
   },
+  ,
+  {
+    version: '004_c1_organizational_structure',
+    name: 'Organizations, departments and organization-scoped agent assignments',
+    up(adapter) {
+      adapter.exec(`
+        CREATE TABLE IF NOT EXISTS organizations (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disabled')),
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        );
+
+        INSERT OR IGNORE INTO organizations (id, name, status, created_at, updated_at)
+        VALUES ('marketai', 'MarketAI', 'active', 0, 0);
+
+        INSERT OR IGNORE INTO organizations (id, name, status, created_at, updated_at)
+        SELECT DISTINCT organization_id, organization_id, 'active', 0, 0
+        FROM users
+        WHERE organization_id IS NOT NULL AND TRIM(organization_id) <> '';
+
+        CREATE TABLE IF NOT EXISTS departments (
+          id TEXT PRIMARY KEY,
+          organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+          parent_department_id TEXT REFERENCES departments(id) ON DELETE RESTRICT,
+          code TEXT NOT NULL,
+          name TEXT NOT NULL,
+          description TEXT NOT NULL DEFAULT '',
+          status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'disabled')),
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL,
+          UNIQUE (organization_id, code),
+          UNIQUE (organization_id, id)
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_departments_org_parent
+          ON departments (organization_id, parent_department_id, status);
+
+        CREATE TABLE IF NOT EXISTS department_agent_assignments (
+          id TEXT PRIMARY KEY,
+          organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+          department_id TEXT NOT NULL,
+          agent_id TEXT NOT NULL REFERENCES agents(id) ON DELETE RESTRICT,
+          assignment_title TEXT NOT NULL,
+          is_department_head INTEGER NOT NULL DEFAULT 0 CHECK (is_department_head IN (0, 1)),
+          reports_to_assignment_id TEXT REFERENCES department_agent_assignments(id) ON DELETE RESTRICT,
+          enabled INTEGER NOT NULL DEFAULT 1 CHECK (enabled IN (0, 1)),
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL,
+          UNIQUE (organization_id, id),
+          UNIQUE (organization_id, department_id, agent_id),
+          FOREIGN KEY (organization_id, department_id)
+            REFERENCES departments (organization_id, id) ON DELETE CASCADE,
+          FOREIGN KEY (organization_id, reports_to_assignment_id)
+            REFERENCES department_agent_assignments (organization_id, id) ON DELETE RESTRICT
+        );
+
+        CREATE UNIQUE INDEX IF NOT EXISTS idx_department_one_head
+          ON department_agent_assignments (organization_id, department_id)
+          WHERE is_department_head = 1;
+
+        CREATE INDEX IF NOT EXISTS idx_department_assignments_agent
+          ON department_agent_assignments (organization_id, agent_id, enabled);
+
+        CREATE TRIGGER IF NOT EXISTS trg_departments_parent_same_org_insert
+        BEFORE INSERT ON departments
+        WHEN NEW.parent_department_id IS NOT NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM departments p
+            WHERE p.id = NEW.parent_department_id
+              AND p.organization_id = NEW.organization_id
+          )
+        BEGIN
+          SELECT RAISE(ABORT, 'Parent department must belong to the same organization');
+        END;
+
+        CREATE TRIGGER IF NOT EXISTS trg_departments_parent_same_org_update
+        BEFORE UPDATE OF organization_id, parent_department_id ON departments
+        WHEN NEW.parent_department_id IS NOT NULL
+          AND NOT EXISTS (
+            SELECT 1 FROM departments p
+            WHERE p.id = NEW.parent_department_id
+              AND p.organization_id = NEW.organization_id
+          )
+        BEGIN
+          SELECT RAISE(ABORT, 'Parent department must belong to the same organization');
+        END;
+      `);
+    },
+  },
+
 ]
 
 export function runMigrations(adapter, migrations = C1_MIGRATIONS) {
