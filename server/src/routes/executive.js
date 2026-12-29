@@ -637,6 +637,7 @@ function validateJointProjectExecution(organizationId, collaborationProjectId, u
     SELECT t.*, cpt.department_id, cpt.director_assignment_id,
       da.id AS current_assignment_id, da.enabled AS assignment_enabled,
       da.is_department_head, d.status AS department_status,
+      specialist.agent_id AS assigned_agent_in_department,
       a.id AS active_agent_id, a.enabled AS agent_enabled, a.user_id AS agent_user_id, a.source AS agent_source
     FROM tasks t
     LEFT JOIN department_collaboration_project_tasks cpt
@@ -645,6 +646,7 @@ function validateJointProjectExecution(organizationId, collaborationProjectId, u
     LEFT JOIN department_agent_assignments da
       ON da.id = cpt.director_assignment_id AND da.organization_id = ?
       AND da.department_id = cpt.department_id
+      AND da.id = CASE WHEN cpt.department_id = (SELECT source_department_id FROM department_collaboration_projects WHERE id = ? AND organization_id = ?) THEN (SELECT source_director_assignment_id FROM department_collaboration_projects WHERE id = ? AND organization_id = ?) ELSE (SELECT target_director_assignment_id FROM department_collaboration_projects WHERE id = ? AND organization_id = ?) END
     LEFT JOIN departments d
       ON d.id = cpt.department_id AND d.organization_id = ?
     LEFT JOIN department_agent_assignments specialist
@@ -654,7 +656,7 @@ function validateJointProjectExecution(organizationId, collaborationProjectId, u
       ON a.id = t.assigned_agent_id AND a.user_id IS NULL AND a.source = 'builtin' AND a.enabled = 1
     WHERE t.project_id = ? AND t.parent_task_id IS NULL
     ORDER BY t.seq, t.created_at
-  `).all(organizationId, collaborationProjectId, organizationId, organizationId, organizationId, joint.project_id)
+  `).all(organizationId, collaborationProjectId, organizationId, collaborationProjectId, organizationId, collaborationProjectId, organizationId, organizationId, organizationId, organizationId, joint.project_id)
 
   if (!tasks.length) {
     const error = new Error('El proyecto conjunto no tiene tareas asignadas')
@@ -664,7 +666,7 @@ function validateJointProjectExecution(organizationId, collaborationProjectId, u
   }
   if (tasks.some(task => !task.department_id || !task.director_assignment_id ||
       !task.current_assignment_id || !task.assignment_enabled || !task.is_department_head ||
-      task.department_status !== 'active' || !task.active_agent_id || !task.agent_enabled ||
+      task.department_status !== 'active' || !task.assigned_agent_in_department || !task.active_agent_id || !task.agent_enabled ||
       task.agent_user_id !== null || task.agent_source !== 'builtin')) {
     const error = new Error('Hay tareas cuyo departamento, director o agente ya no cumple el organigrama activo')
     error.status = 409
