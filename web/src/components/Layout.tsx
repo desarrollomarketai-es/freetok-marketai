@@ -92,7 +92,7 @@ export function Layout() {
       className={({ isActive }) => cx(
         'group flex min-h-10 items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] font-medium transition-all duration-200',
         isActive
-          ? 'border border-blue/20 bg-blue/10 text-blue shadow-sm shadow-blue/5'
+          ? 'border border-blue/30 bg-gradient-to-r from-blue/15 to-turquoise/10 text-ink shadow-[0_0_24px_-12px_rgba(49,92,245,.65)]'
           : 'border border-transparent text-muted hover:bg-raised/80 hover:text-ink',
       )}>
       <Icon name={item.icon} className="size-[17px] shrink-0 opacity-90" />
@@ -102,10 +102,10 @@ export function Layout() {
 
   const sidebar = (
     <>
-      <div className="flex h-[76px] shrink-0 items-center gap-3 border-b border-line/80 px-5">
-        <div className="brand-gradient flex size-10 items-center justify-center rounded-xl text-lg font-black text-white shadow-lg shadow-blue/25">N</div>
+      <div className="relative flex h-[82px] shrink-0 items-center gap-3 overflow-hidden border-b border-line/80 bg-gradient-to-r from-blue/[0.09] via-transparent to-violet/[0.08] px-5">
+        <div className="brand-gradient flex size-11 items-center justify-center rounded-2xl text-lg font-black text-white shadow-[0_0_30px_rgba(49,92,245,.35)] ring-1 ring-white/20">N</div>
         <div className="min-w-0">
-          <div className="text-[17px] font-extrabold tracking-tight text-ink">NEXORA</div>
+          <div className="brand-text text-[18px] font-black tracking-[0.04em]">NEXORA</div>
           <div className="text-[9px] font-bold uppercase tracking-[0.2em] text-muted">Intelligence platform</div>
         </div>
       </div>
@@ -146,7 +146,7 @@ export function Layout() {
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="glass-panel sticky top-0 z-30 flex h-[76px] shrink-0 items-center justify-between border-x-0 border-t-0 px-4 sm:px-6 lg:px-8">
+        <header className="glass-panel sticky top-0 z-30 flex h-[82px] shrink-0 items-center justify-between border-x-0 border-t-0 px-4 shadow-[0_12px_45px_-35px_rgba(49,92,245,.5)] sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button onClick={() => setMobileOpen(true)} aria-label="Abrir menú"
               className="flex size-10 items-center justify-center rounded-xl border border-line bg-surface text-muted lg:hidden">
@@ -165,7 +165,7 @@ export function Layout() {
             <ThemeToggle />
           </div>
         </header>
-        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
+        <main className="relative min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
           <div className="mx-auto w-full max-w-[1600px]"><Outlet /></div>
         </main>
       </div>
