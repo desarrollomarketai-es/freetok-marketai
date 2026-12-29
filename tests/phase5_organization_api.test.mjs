@@ -611,6 +611,24 @@ test('organization API initializes and protects the executive reporting hierarch
     })
     assert.equal(overlappingWorkspaceProject.status, 409)
     assert.equal((await overlappingWorkspaceProject.json()).error.type, 'workspace_project_isolation_required')
+
+    const attackerProjectResponse = await fetch(`${baseUrl}/api/projects`, {
+      method: 'POST', headers: secondaryHeaders,
+      body: JSON.stringify({ name: 'Proyecto atacante', objective: 'Probar el aislamiento por proyecto.' }),
+    })
+    assert.equal(attackerProjectResponse.status, 201)
+    const attackerProject = (await attackerProjectResponse.json()).project
+    const ownedProjectWorkspaceOverride = await fetch(`${baseUrl}/api/tools/execute`, {
+      method: 'POST', headers: secondaryHeaders,
+      body: JSON.stringify({
+        project_id: attackerProject.id,
+        workspace_path: isolatedWorkspacePath,
+        tool_name: 'list_files',
+        args: { path: '.' },
+      }),
+    })
+    assert.equal(ownedProjectWorkspaceOverride.status, 409)
+    assert.equal((await ownedProjectWorkspaceOverride.json()).error.type, 'workspace_project_path_mismatch')
     const directJointProjectToolCall = await fetch(`${baseUrl}/api/tools/execute`, {
       method: 'POST',
       headers: secondaryHeaders,
