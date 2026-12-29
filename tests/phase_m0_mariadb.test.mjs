@@ -148,11 +148,10 @@ test('M0 provisions SQL accounts before applying REVOKE statements', () => {
 test('ETL resolves the same default SQLite database as the current runtime', () => {
   const etlPath = path.resolve(process.cwd(), 'scripts/etl_sqlite_to_mariadb.mjs')
   const etl = fs.readFileSync(etlPath, 'utf8')
-  assert.ok(etl.includes('process.env.NEXORA_DATA || process.env.FREETOK_DATA'))
+  assert.ok(etl.includes('process.env.NEXORA_DATA || process.env.NEXORA_DB_FILE'))
   assert.ok(etl.includes('process.env.SQLITE_DB_PATH || process.env.NEXORA_DB_FILE'))
   assert.ok(etl.includes('const defaultSqliteDbPath'))
   assert.ok(etl.includes("'nexora.db'"))
-  assert.ok(etl.includes("'freetok.db'"))
   assert.match(etl, /ETL_SOURCE_NOT_FOUND/)
   assert.doesNotMatch(etl, /Initializing empty migration dry-run or skipping/)
 })
