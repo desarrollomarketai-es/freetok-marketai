@@ -408,7 +408,7 @@ export const C1_MIGRATIONS = [
           conversation_id          TEXT NOT NULL UNIQUE REFERENCES conversations(id) ON DELETE CASCADE,
           created_at               INTEGER NOT NULL,
           updated_at               INTEGER NOT NULL,
-          UNIQUE (organization_id, department_id, user_id),
+          UNIQUE (organization_id, department_id, director_assignment_id, user_id),
           FOREIGN KEY (organization_id, department_id)
             REFERENCES departments(organization_id, id) ON DELETE CASCADE,
           FOREIGN KEY (organization_id, director_assignment_id)
