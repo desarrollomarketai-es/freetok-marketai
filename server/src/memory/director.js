@@ -118,3 +118,76 @@ export function reviewDirectorMemoryProposal({
     throw error
   }
 }
+
+
+const REPORT_CATEGORIES = new Set(['summary', 'progress', 'decision', 'risk', 'need'])
+const REPORT_PRIORITIES = new Set(['low', 'normal', 'high', 'critical'])
+
+export function listDepartmentReports({ organizationId, departmentId, assignmentId, includeDrafts = true }) {
+  return db.prepare(`
+    SELECT id, source_project_id, source_execution_id, category, priority, title, summary,
+      details, status, created_by_user_id, published_by_user_id, created_at, updated_at, published_at
+    FROM department_reports
+    WHERE organization_id = ? AND department_id = ? AND director_assignment_id = ?
+      AND (? = 1 OR status = 'published')
+    ORDER BY CASE status WHEN 'draft' THEN 0 WHEN 'published' THEN 1 ELSE 2 END,
+      COALESCE(published_at, created_at) DESC LIMIT 100
+  `).all(organizationId, departmentId, assignmentId, includeDrafts ? 1 : 0)
+}
+
+export function listDgoDepartmentReports(organizationId, limit = 60) {
+  return db.prepare(`
+    SELECT r.id, r.department_id, d.name AS department_name, r.category, r.priority,
+      r.title, r.summary, r.details, r.source_project_id, r.source_execution_id,
+      r.created_at, r.published_at
+    FROM department_reports r
+    JOIN departments d ON d.id = r.department_id AND d.organization_id = r.organization_id
+    JOIN department_agent_assignments current_head
+      ON current_head.id = r.director_assignment_id
+      AND current_head.organization_id = r.organization_id
+      AND current_head.department_id = r.department_id
+      AND current_head.enabled = 1 AND current_head.is_department_head = 1
+    WHERE r.organization_id = ? AND r.status = 'published' AND d.status = 'active'
+    ORDER BY r.published_at DESC LIMIT ?
+  `).all(organizationId, Math.max(1, Math.min(100, Number(limit) || 60)))
+}
+
+export function createDepartmentReport({
+  organizationId, departmentId, assignmentId, userId,
+  sourceProjectId = null, sourceExecutionId = null,
+  category, priority = 'normal', title, summary, details = '',
+}) {
+  const normalizedCategory = String(category || 'summary').trim().toLowerCase()
+  const normalizedPriority = String(priority || 'normal').trim().toLowerCase()
+  const cleanTitle = String(title || '').trim().slice(0, 180)
+  const cleanSummary = String(summary || '').trim().slice(0, 2000)
+  const cleanDetails = String(details || '').trim().slice(0, 10000)
+  if (!REPORT_CATEGORIES.has(normalizedCategory)) throw new Error('Categoría de informe inválida')
+  if (!REPORT_PRIORITIES.has(normalizedPriority)) throw new Error('Prioridad de informe inválida')
+  if (!cleanTitle || !cleanSummary) throw new Error('El título y el resumen son obligatorios')
+  const now = Date.now()
+  const id = randomUUID()
+  db.prepare(`
+    INSERT INTO department_reports (
+      id, organization_id, department_id, director_assignment_id,
+      source_project_id, source_execution_id, category, priority,
+      title, summary, details, status, created_by_user_id, published_by_user_id,
+      created_at, updated_at, published_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, NULL, ?, ?, NULL)
+  `).run(id, organizationId, departmentId, assignmentId,
+    sourceProjectId, sourceExecutionId, normalizedCategory, normalizedPriority,
+    cleanTitle, cleanSummary, cleanDetails, userId, now, now)
+  return db.prepare('SELECT * FROM department_reports WHERE id = ? AND organization_id = ?').get(id, organizationId)
+}
+
+export function publishDepartmentReport({ organizationId, departmentId, assignmentId, reportId, userId }) {
+  const now = Date.now()
+  const result = db.prepare(`
+    UPDATE department_reports
+    SET status = 'published', published_by_user_id = ?, published_at = ?, updated_at = ?
+    WHERE id = ? AND organization_id = ? AND department_id = ?
+      AND director_assignment_id = ? AND status = 'draft'
+  `).run(userId, now, now, reportId, organizationId, departmentId, assignmentId)
+  if (!result.changes) return null
+  return db.prepare('SELECT * FROM department_reports WHERE id = ? AND organization_id = ?').get(reportId, organizationId)
+}
