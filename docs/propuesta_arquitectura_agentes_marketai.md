@@ -61,7 +61,7 @@ La estructura organizacional de cada empresa se configura de forma independiente
    - **Producto:** Definición de roadmap, especificaciones funcionales, priorización de backlog y métricas de adopción.
    - **Desarrollo (Tecnología):** Arquitectura de sistemas, implementación full-stack, refactorización, QA/regresión y seguridad aplicativa.
    - **Base actual reutilizable:** `architect`, `coder`, `tester`, `security`, `documentation`.
-   - **Independencia:** Producto, Desarrollo e Investigación operan con definiciones de agente, `allowed_tools`, `route_profile` (`coding`, `reasoning`, `research`) y `memory_scope` propios, pudiendo desdoblarse en departamentos autónomos sin alterar la base del sistema.
+   - **Independencia:** Producto y Desarrollo pueden operar como equipos separados dentro del área tecnológica, con definiciones de agente, `allowed_tools`, `route_profile` y `memory_scope` propios.
 
 3. **Marketing y Ventas (Crecimiento y Conversión):**
    - **Marketing:** Copywriting multicanal, guiones, campañas orgánicas/pagas, posicionamiento, SEO/contenido y experimentos de adquisición.
@@ -74,6 +74,12 @@ La estructura organizacional de cada empresa se configura de forma independiente
    - **Éxito del Cliente (Onboarding y Retención):** Acompañamiento en puesta en marcha, detección temprana de fricción y sistematización de feedback hacia Producto e Investigación.
    - **Base actual reutilizable:** `analyst`, `documentation`, búsqueda en memoria organizacional y herramientas de consulta segura.
    - **Crecimiento futuro:** Agentes especializados de Soporte, Onboarding y Gestión de Feedback conectados a bases de conocimiento `project`/`global` verificadas.
+
+5. **Investigación e Innovación (Área independiente):**
+   - **Reporte:** depende directamente de Dirección General Operativa; no queda subordinada a Tecnología, Marketing ni Comercial.
+   - **Funciones:** investigación técnica y de mercado, benchmarking de herramientas/modelos, análisis competitivo, evaluación de hipótesis, prototipos y detección de oportunidades.
+   - **Base actual reutilizable:** `researcher`, `analyst`, `architect` y `optimization`, asignables sin duplicar las definiciones globales.
+   - **Independencia:** conserva su propio departamento, responsable, asignaciones y memoria de dominio dentro de cada organización.
 
 5. **Administración, Finanzas y Operaciones (Soporte Corporativo):**
    - **Administración:** Gestión documental interna, contratos/políticas administrativas y coordinación de flujos internos.
@@ -93,13 +99,13 @@ La incorporación de nuevos departamentos o agentes en etapas futuras no requier
 
 ## 3. Mecanismos de Coordinación y Orquestación (Implementado)
 
-El sistema de coordinación ya operativo funciona bajo un patrón **Leader-Follower determinista**:
+El motor técnico de coordinación ya operativo funciona bajo un patrón **Leader-Follower determinista** y está subordinado funcionalmente a la Dirección General Operativa cuando se integra el organigrama:
 
-1. **Recepción y Análisis:** El usuario plantea un objetivo en el chat o en el gestor de proyectos.
-2. **Planificación Jerárquica:** El `Coordinator` descompone el objetivo en tareas discretas organizadas como un Grafo Acíclico Dirigido (DAG), especificando agente asignado, entregable, dependencias (`depends_on`), prioridad y perfil de enrutamiento.
+1. **Recepción y Dirección:** La Dirección General Operativa interpreta el objetivo humano, lo prioriza y determina qué departamentos deben intervenir, respetando el organigrama.
+2. **Orquestación Técnica:** El `Coordinator` recibe el alcance autorizado y descompone el trabajo en tareas discretas organizadas como un DAG, especificando agente, entregable, dependencias, prioridad y perfil de enrutamiento.
 3. **Aprobación de Plan:** En modo `auto`, el plan completo requiere aprobación humana antes de ejecutar tareas.
-4. **Ejecución Concurrente y Dependencias:** Las tareas independientes pueden ejecutarse en paralelo; las dependientes esperan a sus predecesoras y reciben sus resultados/artefactos como contexto.
-5. **Consolidación Ejecutiva:** Al finalizar, el `Coordinator` evalúa los entregables y genera la consolidación final.
+4. **Ejecución y Seguimiento:** Las tareas independientes pueden ejecutarse en paralelo; las dependientes esperan a sus predecesoras y reciben resultados/artefactos como contexto.
+5. **Supervisión Ejecutiva:** Dirección General revisa resultados departamentales y bloqueos; `Coordinator` consolida técnicamente los entregables reales.
 
 ---
 
