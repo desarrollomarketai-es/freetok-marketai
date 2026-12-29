@@ -37,11 +37,12 @@ export function hasCurrentInterdepartmentalProjectDirectors(project) {
 
 function readProject(organizationId, projectId) {
   return db.prepare(`
-    SELECT cp.*, r.status AS request_status,
+    SELECT cp.*, p.status AS base_project_status, r.status AS request_status,
       response.decision AS receiver_decision,
       source.status AS source_department_status,
       target.status AS target_department_status
     FROM department_collaboration_projects cp
+    JOIN projects p ON p.id = cp.project_id AND p.organization_id = cp.organization_id
     JOIN department_collaboration_requests r
       ON r.id = cp.request_id AND r.organization_id = cp.organization_id
     LEFT JOIN department_collaboration_responses response
@@ -112,7 +113,9 @@ export function saveInterdepartmentalProjectPlan({ organizationId, collaboration
   return inTransaction(() => {
     const current = readProject(organizationId, collaborationProjectId)
     if (!current) return null
-    if (['running', 'completed', 'cancelled'].includes(current.status)) throw new Error('No se puede modificar el plan en el estado actual')
+    if (['running', 'completed', 'cancelled'].includes(current.status) || current.base_project_status === 'running') {
+      throw new Error('No se puede modificar el plan mientras el proyecto o su colaboración está en ejecución o en un estado final')
+    }
     if (current.request_status !== 'approved' || current.receiver_decision !== 'accepted' ||
         current.source_department_status !== 'active' || current.target_department_status !== 'active') {
       throw new Error('La colaboración dejó de cumplir sus precondiciones')
