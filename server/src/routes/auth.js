@@ -34,7 +34,7 @@ authRouter.get('/config', (req, res) => {
   if (mode === 'open') canRegister = true
   else if (mode === 'invite') canRegister = Boolean(config.inviteCode)
   else if (mode === 'first_user') {
-    const count = db.prepare('SELECT COUNT(*) AS c FROM users').get()?.c ?? 0
+    const count = db.prepare('SELECT COUNT(*) AS c FROM users').get(req.user.organization_id || 'marketai')?.c ?? 0
     canRegister = count === 0
   }
   res.json({
@@ -142,8 +142,8 @@ authRouter.get('/me', requireAuth, (req, res) => {
 authRouter.get('/users', requireAuth, requireRole('owner'), (req, res) => {
   const rows = db.prepare(`
     SELECT id, email, role, status, organization_id, created_at, disabled_at, disabled_by_user_id
-    FROM users ORDER BY id ASC
-  `).all()
+    FROM users WHERE organization_id = ? ORDER BY id ASC
+  `).all(req.user.organization_id || 'marketai')
   res.json({
     users: rows.map((u) => ({
       ...u,
@@ -169,7 +169,7 @@ authRouter.patch('/users/:id/role', requireAuth, requireRole('owner'), sensitive
 
   db.exec('BEGIN IMMEDIATE')
   try {
-    const target = db.prepare('SELECT id, email, role, status, created_at FROM users WHERE id = ?').get(targetId)
+    const target = db.prepare('SELECT id, email, role, status, created_at FROM users WHERE id = ? AND organization_id = ?').get(targetId, req.user.organization_id || 'marketai')
     if (!target) {
       db.exec('ROLLBACK')
       return res.status(404).json({ error: { message: 'Usuario no encontrado', type: 'invalid_request_error' } })
@@ -177,7 +177,7 @@ authRouter.patch('/users/:id/role', requireAuth, requireRole('owner'), sensitive
     const currentRole = normalizeRole(target.role)
     const targetIsActive = target.status === null || target.status === 'active'
     if (currentRole === 'owner' && nextRole !== 'owner' && targetIsActive) {
-      const activeOwnersCount = db.prepare("SELECT COUNT(*) AS c FROM users WHERE role = 'owner' AND (status IS NULL OR status = 'active')").get()?.c ?? 0
+      const activeOwnersCount = db.prepare("SELECT COUNT(*) AS c FROM users WHERE organization_id = ? AND role = 'owner' AND (status IS NULL OR status = 'active')").get()?.c ?? 0
       if (activeOwnersCount <= 1) {
         db.exec('ROLLBACK')
         return res.status(409).json({
@@ -185,7 +185,7 @@ authRouter.patch('/users/:id/role', requireAuth, requireRole('owner'), sensitive
         })
       }
     }
-    db.prepare('UPDATE users SET role = ? WHERE id = ?').run(nextRole, targetId)
+    db.prepare('UPDATE users SET role = ? WHERE id = ? AND organization_id = ?').run(nextRole, targetId, req.user.organization_id || 'marketai')
     db.exec('COMMIT')
     res.json({
       user: {
@@ -241,13 +241,13 @@ authRouter.patch('/users/:id/status', requireAuth, requireRole('owner'), sensiti
 
     const now = Date.now()
     if (nextStatus === 'disabled') {
-      db.prepare('UPDATE users SET status = ?, disabled_at = ?, disabled_by_user_id = ? WHERE id = ?')
-        .run('disabled', now, req.user.id, targetId)
+      db.prepare('UPDATE users SET status = ?, disabled_at = ?, disabled_by_user_id = ? WHERE id = ? AND organization_id = ?')
+        .run('disabled', now, req.user.id, targetId, req.user.organization_id || 'marketai')
       // Revocar inmediatamente todas las sesiones abiertas del usuario desactivado
       db.prepare('DELETE FROM sessions WHERE user_id = ?').run(targetId)
     } else {
-      db.prepare('UPDATE users SET status = ?, disabled_at = NULL, disabled_by_user_id = NULL WHERE id = ?')
-        .run('active', targetId)
+      db.prepare('UPDATE users SET status = ?, disabled_at = NULL, disabled_by_user_id = NULL WHERE id = ? AND organization_id = ?')
+        .run('active', targetId, req.user.organization_id || 'marketai')
     }
 
     db.exec('COMMIT')
