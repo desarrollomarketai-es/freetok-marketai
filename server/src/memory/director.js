@@ -199,8 +199,12 @@ export function listDepartmentCollaborationRequests({ organizationId, department
     SELECT r.id, r.source_department_id, source.name AS source_department_name,
       r.target_department_id, target.name AS target_department_name,
       r.title, r.justification, r.requested_scope, r.status, r.decision_note,
+      response.decision AS receiver_decision, response.note AS receiver_note,
+      response.created_at AS receiver_responded_at,
       r.created_at, r.updated_at, r.reviewed_at
     FROM department_collaboration_requests r
+    LEFT JOIN department_collaboration_responses response
+      ON response.organization_id = r.organization_id AND response.request_id = r.id
     JOIN departments source ON source.id = r.source_department_id
       AND source.organization_id = r.organization_id AND source.status = 'active'
     JOIN departments target ON target.id = r.target_department_id
@@ -269,6 +273,63 @@ export function createDepartmentCollaborationRequest({
     cleanTitle, cleanJustification, cleanScope, userId, now, now)
   return db.prepare('SELECT * FROM department_collaboration_requests WHERE id = ? AND organization_id = ?').get(id, organizationId)
 }
+
+
+export function listDepartmentReceivedCollaborationRequests({ organizationId, departmentId, assignmentId, limit = 50 }) {
+  return db.prepare(`
+    SELECT r.id, r.source_department_id, source.name AS source_department_name,
+      r.target_department_id, target.name AS target_department_name,
+      r.title, r.justification, r.requested_scope, r.status,
+      response.decision AS receiver_decision, response.note AS receiver_note,
+      response.created_at AS receiver_responded_at, r.created_at
+    FROM department_collaboration_requests r
+    JOIN departments source ON source.id = r.source_department_id
+      AND source.organization_id = r.organization_id AND source.status = 'active'
+    JOIN departments target ON target.id = r.target_department_id
+      AND target.organization_id = r.organization_id AND target.status = 'active'
+    JOIN department_agent_assignments current_head
+      ON current_head.id = ? AND current_head.organization_id = r.organization_id
+      AND current_head.department_id = target.id
+      AND current_head.enabled = 1 AND current_head.is_department_head = 1
+    LEFT JOIN department_collaboration_responses response
+      ON response.organization_id = r.organization_id AND response.request_id = r.id
+    WHERE r.organization_id = ? AND r.target_department_id = ? AND r.status = 'approved'
+    ORDER BY r.created_at DESC LIMIT ?
+  `).all(assignmentId, organizationId, departmentId, Math.max(1, Math.min(100, Number(limit) || 50)))
+}
+
+export function respondToDepartmentCollaborationRequest({
+  organizationId, departmentId, assignmentId, requestId, userId, decision, note = '',
+}) {
+  const normalized = String(decision || '').trim().toLowerCase()
+  if (!['accepted', 'rejected'].includes(normalized)) throw new Error('Respuesta inválida')
+  const request = db.prepare(`
+    SELECT r.id FROM department_collaboration_requests r
+    JOIN departments target ON target.id = r.target_department_id
+      AND target.organization_id = r.organization_id AND target.status = 'active'
+    JOIN department_agent_assignments head ON head.id = ?
+      AND head.organization_id = r.organization_id AND head.department_id = target.id
+      AND head.enabled = 1 AND head.is_department_head = 1
+    WHERE r.id = ? AND r.organization_id = ? AND r.target_department_id = ?
+      AND r.status = 'approved'
+      AND NOT EXISTS (
+        SELECT 1 FROM department_collaboration_responses existing
+        WHERE existing.organization_id = r.organization_id AND existing.request_id = r.id
+      )
+  `).get(assignmentId, requestId, organizationId, departmentId)
+  if (!request) return null
+  const id = randomUUID()
+  const now = Date.now()
+  db.prepare(`
+    INSERT INTO department_collaboration_responses (
+      id, organization_id, request_id, target_department_id,
+      receiver_director_assignment_id, decision, note, created_by_user_id, created_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `).run(id, organizationId, requestId, departmentId, assignmentId, normalized,
+    String(note || '').trim().slice(0, 3000), userId, now)
+  return db.prepare('SELECT * FROM department_collaboration_responses WHERE id = ? AND organization_id = ?').get(id, organizationId)
+}
+
 
 export function decideDepartmentCollaborationRequest({
   organizationId, requestId, userId, decision, decisionNote = '',
