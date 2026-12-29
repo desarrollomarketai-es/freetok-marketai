@@ -73,7 +73,7 @@ app.get('/api/health', (req, res) => {
     providers: seeded.providers,
     models: seeded.models,
     agents: seededAgents,
-    cooldowns: healthSnapshot(),
+    cooldowns: healthSnapshot(req.user?.id ?? null),
   })
 })
 
