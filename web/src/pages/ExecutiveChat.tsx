@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, ApiError, type ChatMessage } from '../lib/api'
 import { Button } from '../components/ui'
 
 type ExecutiveTurn = { conversation_id: string; message: ChatMessage }
 type ExecutivePlan = { project: { id: string; name: string }; plan?: { summary: string; scope?: string }; tasks?: Array<{ id: string; title: string; assigned_agent_id?: string; status: string }> }
-type ExecutiveExecution = { execution: { id: string; status: string } }
+type ExecutiveExecution = { execution: { id: string; status: string; total_steps?: number; completed_steps?: number; failed_steps?: number; error?: string | null; final_output?: string | null; steps?: Array<{ id: string; step_index: number; agent_id: string; phase: string; status: string; error: string | null; output_text: string | null }>; artifacts?: Array<{ id: string; title: string; kind: string }> } }
 
 export function ExecutiveChat() {
   const [conversationId, setConversationId] = useState<string | null>(null)
@@ -16,6 +16,29 @@ export function ExecutiveChat() {
   const [planBusy, setPlanBusy] = useState(false)
   const [planApproved, setPlanApproved] = useState(false)
   const [execution, setExecution] = useState<ExecutiveExecution['execution'] | null>(null)
+
+  useEffect(() => {
+    if (!plan?.project?.id || !execution?.id) return
+    const terminal = new Set(['completed', 'failed', 'cancelled'])
+    if (terminal.has(execution.status)) return
+    let active = true
+    const refresh = async () => {
+      try {
+        const snapshot = await api.get<{
+          tasks: ExecutivePlan['tasks']
+          execution: ExecutiveExecution['execution'] | null
+        }>(`/api/executive/projects/${plan.project.id}/status`)
+        if (!active) return
+        setPlan((current) => current ? { ...current, tasks: snapshot.tasks || current.tasks } : current)
+        if (snapshot.execution) setExecution(snapshot.execution)
+      } catch (err) {
+        if (active) setError(err instanceof ApiError ? err.message : 'No se pudo actualizar el estado de la ejecución')
+      }
+    }
+    void refresh()
+    const timer = window.setInterval(() => { void refresh() }, 4000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [plan?.project?.id, execution?.id, execution?.status])
 
   async function send() {
     const message = draft.trim()
@@ -102,8 +125,12 @@ export function ExecutiveChat() {
           <div className="mt-3 flex gap-2">
             {!planApproved && !execution && <Button variant="outline" disabled={planBusy} onClick={() => void approvePlan()}>Aprobar plan</Button>}
             {planApproved && !execution && <Button disabled={planBusy} onClick={() => void startPlan()}>Iniciar ejecución</Button>}
-            {execution && <span className="text-sm text-muted">Ejecución {execution.id}: {execution.status}</span>}
+            {execution && <div className="text-sm text-muted">Ejecución {execution.id}: <strong className="text-ink">{execution.status}</strong>{typeof execution.total_steps === 'number' && <span> · {execution.completed_steps || 0}/{execution.total_steps} pasos completados</span>}{typeof execution.failed_steps === 'number' && execution.failed_steps > 0 && <span className="text-bad"> · {execution.failed_steps} con error</span>}</div>}
           </div>
+          {execution?.error && <p className="mt-2 text-sm text-bad">{execution.error}</p>}
+          {execution?.steps && execution.steps.length > 0 && <div className="mt-3 space-y-2"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Actividad de los agentes</p>{execution.steps.map((step) => <div key={step.id} className="rounded-lg bg-raised p-3"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium">{step.step_index + 1}. {step.agent_id} · {step.phase}</span><span className="text-xs text-muted">{step.status}</span></div>{step.error && <p className="mt-1 text-xs text-bad">{step.error}</p>}{step.output_text && <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-muted">{step.output_text.slice(0, 1200)}</p>}</div>)}</div>}
+          {execution?.artifacts && execution.artifacts.length > 0 && <div className="mt-3"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Entregables registrados</p><ul className="mt-1 list-inside list-disc text-sm">{execution.artifacts.map((artifact) => <li key={artifact.id}>{artifact.title} <span className="text-xs text-muted">({artifact.kind})</span></li>)}</ul></div>}
+          {execution?.final_output && <div className="mt-3 rounded-lg border border-line p-3"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Resultado consolidado</p><p className="mt-1 whitespace-pre-wrap text-sm leading-6">{execution.final_output}</p></div>}
           <p className="mt-2 text-xs text-muted">La aprobación y el inicio son acciones separadas. Nada se ejecuta automáticamente al generar el plan.</p>
         </section>
       )}
