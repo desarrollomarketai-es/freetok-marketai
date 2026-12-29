@@ -73,6 +73,18 @@ toolsRouter.post('/execute', toolsExecuteLimiter, async (req, res) => {
     ? body.workspace_path.trim()
     : null
 
+  // A caller-supplied workspace must be resolved through an owned project.
+  // Otherwise any authenticated operator could target another user's directory
+  // under the shared WORKSPACES_DIR by guessing its path.
+  if (workspacePath && !project) {
+    return res.status(400).json({
+      error: {
+        message: 'Para seleccionar un workspace explícito se requiere project_id y propiedad del proyecto',
+        type: 'workspace_project_required',
+      },
+    })
+  }
+
   let agent = null
   if (typeof body.agent_id === 'string' && body.agent_id.trim()) {
     agent = getAgentForUser(body.agent_id.trim(), req.user.id)
