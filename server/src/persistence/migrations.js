@@ -394,6 +394,31 @@ export const C1_MIGRATIONS = [
       addColumnIfMissing(adapter, 'department_agent_assignments', 'delegation_policy_json', 'TEXT')
     },
   },
+  {
+    version: '007_c1_department_director_offices',
+    name: 'Persistent tenant-scoped conversations for department directors',
+    up(adapter) {
+      adapter.exec(`
+        CREATE TABLE IF NOT EXISTS department_director_conversations (
+          id                       TEXT PRIMARY KEY,
+          organization_id          TEXT NOT NULL,
+          department_id            TEXT NOT NULL,
+          director_assignment_id   TEXT NOT NULL,
+          user_id                  INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          conversation_id          TEXT NOT NULL UNIQUE REFERENCES conversations(id) ON DELETE CASCADE,
+          created_at               INTEGER NOT NULL,
+          updated_at               INTEGER NOT NULL,
+          UNIQUE (organization_id, department_id, user_id),
+          FOREIGN KEY (organization_id, department_id)
+            REFERENCES departments(organization_id, id) ON DELETE CASCADE,
+          FOREIGN KEY (organization_id, director_assignment_id)
+            REFERENCES department_agent_assignments(organization_id, id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_department_director_office
+          ON department_director_conversations (organization_id, department_id, updated_at DESC);
+      `)
+    },
+  },
 
 ]
 
