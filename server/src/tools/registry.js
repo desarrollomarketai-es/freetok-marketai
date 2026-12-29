@@ -191,7 +191,7 @@ export const TOOL_CATALOG = [
     name: 'ecc_catalog',
     category: 'ecc',
     default_risk: 'safe',
-    description: 'Consulta agentes, comandos y skills de ECC y el estado de OpenCode configurados en FreeTok.',
+    description: 'Consulta agentes, comandos y skills de ECC y el estado de OpenCode configurados en NEXORA.',
     parameters: { type: 'object', properties: {} },
   },
   {
