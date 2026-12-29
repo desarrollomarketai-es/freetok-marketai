@@ -656,7 +656,15 @@ function validateJointProjectExecution(organizationId, collaborationProjectId, u
       ON a.id = t.assigned_agent_id AND a.user_id IS NULL AND a.source = 'builtin' AND a.enabled = 1
     WHERE t.project_id = ?
     ORDER BY t.seq, t.created_at
-  `).all(organizationId, collaborationProjectId, organizationId, collaborationProjectId, organizationId, collaborationProjectId, organizationId, organizationId, organizationId, organizationId, joint.project_id)
+  `).all(
+    organizationId, collaborationProjectId,
+    organizationId,
+    collaborationProjectId, organizationId,
+    collaborationProjectId, organizationId,
+    collaborationProjectId, organizationId,
+    organizationId, organizationId,
+    joint.project_id,
+  )
 
   if (!tasks.length) {
     const error = new Error('El proyecto conjunto no tiene tareas asignadas')
