@@ -346,7 +346,9 @@ test('Fase 2: Sistema multiagente real (agentes, proyectos, planificación, dele
   })
   assert.equal(chatB.status, 200)
   assert.equal(stateDb.prepare('SELECT status FROM provider_state WHERE scope_id = ? AND provider_id = ?').get(\`user:\${userA}\`, 'mock_vault').status, 'parked')
-  assert.equal(stateDb.prepare('SELECT status FROM provider_state WHERE scope_id = ? AND provider_id = ?').get(\`user:\${userB}\`, 'mock_vault').status, 'active')
+  const stateBAfterSuccess = stateDb.prepare('SELECT status, strikes FROM provider_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userB}`, 'mock_vault')
+  assert.equal(stateBAfterSuccess.status, 'active')
+  assert.equal(stateBAfterSuccess.strikes, 0)
 
   // Updating A's key resumes only A; B's independent exhaustion remains intact.
   stateDb.prepare(\`
