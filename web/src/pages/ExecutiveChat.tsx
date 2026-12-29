@@ -7,7 +7,7 @@ type ExecutivePlan = { project: { id: string; name: string }; plan?: { summary: 
 type ExecutiveExecution = { execution: { id: string; status: string; total_steps?: number; completed_steps?: number; failed_steps?: number; error?: string | null; final_output?: string | null; steps?: Array<{ id: string; step_index: number; agent_id: string; phase: string; status: string; error: string | null; output_text: string | null }>; artifacts?: Array<{ id: string; title: string; kind: string }> } }
 type RecoveryProposal = { id: string; status: 'pending_approval' | 'applied' | 'rejected'; diagnosis: string; acceptance_criteria: string; proposed: { title: string; description: string; assigned_agent_id?: string | null }; decision_reason?: string | null }
 type ExecutiveDepartmentReport = { id: string; department_name: string; category: string; priority: string; title: string; summary: string; details: string; published_at: number }
-type ExecutiveJointProject = { id: string; project_id: string; project_name: string; status: string; plan_version: number; task_count: number; latest_execution_id: string | null; execution: { id: string; status: string; total_steps?: number; completed_steps?: number; failed_steps?: number; error?: string | null; final_output?: string | null } | null }
+type ExecutiveJointProject = { id: string; project_id: string; project_name: string; status: string; plan_version: number; task_count: number; latest_execution_id: string | null; execution: { id: string; status: string; error?: string | null; steps?: Array<{ step_index: number; status: string; output_text: string | null }>; artifacts?: Array<{ id: string; title: string; kind: string }> } | null }
 type ExecutiveCollaborationRequest = {
   id: string
   source_department_name: string
@@ -384,7 +384,8 @@ export function ExecutiveChat() {
                   </div>
                   <p className="mt-1 text-xs text-muted">Versión del plan {project.plan_version} · {project.task_count} tareas · Ejecución: {executionStatus || 'Sin iniciar'}</p>
                   {project.execution?.error && <p className="mt-2 text-xs text-bad">{project.execution.error}</p>}
-                  {project.execution?.final_output && <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-muted">{project.execution.final_output.slice(0, 1200)}</p>}
+                  {project.execution?.steps?.some((step) => step.output_text) && <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-muted">{[...(project.execution.steps || [])].reverse().find((step) => step.output_text)?.output_text?.slice(0, 1200)}</p>}
+                  {Boolean(project.execution?.artifacts?.length) && <p className="mt-2 text-[11px] text-muted">Entregables: {project.execution?.artifacts?.map((artifact) => artifact.title).join(' · ')}</p>}
                   <div className="mt-3 flex flex-wrap gap-2">
                     {canRun && <Button size="sm" loading={jointActionId === project.id} disabled={Boolean(jointActionId)} onClick={() => void actOnJointProject(project, 'run')}>Iniciar proyecto</Button>}
                     {canPause && <Button size="sm" variant="outline" loading={jointActionId === project.id} disabled={Boolean(jointActionId)} onClick={() => void actOnJointProject(project, 'pause')}>Pausar</Button>}
