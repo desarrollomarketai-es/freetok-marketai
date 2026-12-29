@@ -1068,6 +1068,7 @@ CREATE TABLE IF NOT EXISTS department_collaboration_projects (
   PRIMARY KEY (id),
   UNIQUE KEY uq_collab_project_request (organization_id, request_id),
   UNIQUE KEY uq_collab_project_project (organization_id, project_id),
+  UNIQUE KEY uq_collaboration_projects_org_id (organization_id, id),
   KEY idx_collab_projects_status (organization_id, status, updated_at),
   CONSTRAINT fk_collab_project_request FOREIGN KEY (organization_id, request_id)
     REFERENCES department_collaboration_requests(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
