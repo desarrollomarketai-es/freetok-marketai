@@ -231,7 +231,7 @@ test('Fase 2: Sistema multiagente real (agentes, proyectos, planificación, dele
   const health = await waitForHealth(baseUrl)
   assert.equal(health.ok, true)
   assert.equal(health.providers, 24)
-  assert.equal(health.agents, 12)
+  assert.equal(health.agents, 13)
 
   // 1. Register user + second user (for ownership isolation check)
   const regRes = await fetch(`${baseUrl}/api/auth/register`, {
