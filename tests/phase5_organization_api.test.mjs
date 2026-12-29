@@ -232,6 +232,39 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.ok(savedDepartmentPlan)
     assert.equal(savedDepartmentPlan.director_assignment_id, researchLead.id)
 
+    const rawDepartmentDb = new DatabaseSync(join(dataDir, 'nexora.db'))
+    const ownerId = rawDepartmentDb.prepare("SELECT id FROM users WHERE email = 'director@nexora.test'").get().id
+    const existingTaskCount = rawDepartmentDb.prepare('SELECT COUNT(*) AS count FROM tasks WHERE project_id = ?').get(departmentPlan.project.id).count
+    if (!existingTaskCount) {
+      rawDepartmentDb.prepare(`
+        INSERT INTO tasks (id, project_id, user_id, seq, title, description, assigned_agent_id, priority, status, created_at, updated_at)
+        VALUES (?, ?, ?, 1, 'Investigar oportunidad', 'Validar demanda y competencia.', 'architect', 'normal', 'pending', ?, ?)
+      `).run('department-scope-valid-task', departmentPlan.project.id, ownerId, Date.now(), Date.now())
+    }
+    rawDepartmentDb.prepare(`
+      INSERT INTO tasks (id, project_id, user_id, seq, title, description, assigned_agent_id, priority, status, created_at, updated_at)
+      VALUES (?, ?, ?, 99, 'Agente fuera del área', 'No debe aprobarse.', 'coordinator', 'normal', 'pending', ?, ?)
+    `).run('department-scope-invalid-task', departmentPlan.project.id, ownerId, Date.now(), Date.now())
+    rawDepartmentDb.close()
+
+    const rejectedDepartmentApproval = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/plans/${departmentPlan.project.id}/approve`, { method: 'POST', headers })
+    assert.equal(rejectedDepartmentApproval.status, 409)
+    assert.equal((await rejectedDepartmentApproval.json()).error.type, 'department_project_agent_out_of_scope')
+
+    const cleanupDb = new DatabaseSync(join(dataDir, 'nexora.db'))
+    cleanupDb.prepare("DELETE FROM tasks WHERE id = 'department-scope-invalid-task'").run()
+    cleanupDb.close()
+
+    const departmentApproval = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/plans/${departmentPlan.project.id}/approve`, { method: 'POST', headers })
+    assert.equal(departmentApproval.status, 200)
+    assert.equal((await departmentApproval.json()).approval_required, false)
+
+    const departmentRun = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/plans/${departmentPlan.project.id}/run`, {
+      method: 'POST', headers, body: JSON.stringify({ retry_failed: true }),
+    })
+    assert.equal(departmentRun.status, 201)
+    assert.equal((await departmentRun.json()).execution_started, true)
+
     const bypassApproval = await fetch(`${baseUrl}/api/projects/${departmentPlan.project.id}/approve`, { method: 'POST', headers })
     assert.equal(bypassApproval.status, 409)
     assert.equal((await bypassApproval.json()).error.type, 'department_project_workflow_pending')
