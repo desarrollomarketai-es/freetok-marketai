@@ -191,10 +191,10 @@ export function Providers() {
   }
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-7 pb-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1 className="text-lg font-semibold text-ink">Proveedores</h1>
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-turquoise/25 bg-turquoise/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[.2em] text-turquoise">Infraestructura inteligente · IA</div>\n          <h1 className="text-3xl font-black tracking-tight text-ink md:text-4xl">Proveedores <span className="brand-text">de IA</span></h1>
           <p className="text-sm text-muted">
             Configurá las claves para habilitar el enrutado. Sin clave, un proveedor sólo funciona si es 100% gratuito.
           </p>
@@ -202,7 +202,7 @@ export function Providers() {
         <Button variant="outline" size="sm" loading={loading} onClick={() => void load()}>Recargar</Button>
       </div>
 
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <Stat label="Proveedores" value={providers.length} />
         <Stat label="Sin clave" value={keyless} hint="enrutables ya" />
         <Stat label="Con clave" value={conClave} hint="credenciales guardadas" />
@@ -220,7 +220,7 @@ export function Providers() {
       ) : providers.length === 0 ? (
         <EmptyState title="Ningún proveedor cargado" body="La base se creó sin catálogo. Reiniciá el servidor para regenerar el seed." />
       ) : (
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-5 xl:grid-cols-2">
           {providers.map((p) => <ProviderCard key={p.id} provider={p} onChanged={load} />)}
         </div>
       )}
