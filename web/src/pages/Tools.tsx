@@ -2,16 +2,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   api,
   ApiError,
-  type EccItem,
   type HumanApproval,
-  type OpenCodeEccResponse,
   type Project,
   type ToolCatalogItem,
   type ToolExecution,
 } from '../lib/api'
 import { Badge, Button, Card, EmptyState, Field, Input, Spinner, Stat, cx, timeAgo } from '../components/ui'
 
-type ToolsTab = 'approvals' | 'executions' | 'runner' | 'opencode'
+type ToolsTab = 'approvals' | 'executions' | 'runner'
 
 const RISK_TONE: Record<string, 'ok' | 'warn' | 'bad' | 'info' | 'neutral'> = {
   safe: 'ok',
@@ -46,8 +44,6 @@ const DEFAULT_ARGS_BY_TOOL: Record<string, string> = {
   test_runner: '{\n  "runner": "auto"\n}',
   web_search: '{\n  "query": "nodejs test runner tap documentation",\n  "maxResults": 5\n}',
   web_fetch: '{\n  "url": "https://example.com"\n}',
-  ecc_catalog: '{}',
-  opencode_run: '{\n  "prompt": "Revisa el estado del repositorio"\n}',
 }
 
 export function Tools() {
@@ -61,7 +57,6 @@ export function Tools() {
   const [approvals, setApprovals] = useState<HumanApproval[]>([])
   const [executions, setExecutions] = useState<ToolExecution[]>([])
   const [projects, setProjects] = useState<Project[]>([])
-  const [opencodeEcc, setOpencodeEcc] = useState<OpenCodeEccResponse | null>(null)
 
   const [approvalFilter, setApprovalFilter] = useState<'pending' | 'all'>('pending')
   const [execStatusFilter, setExecStatusFilter] = useState<string>('all')
@@ -74,29 +69,21 @@ export function Tools() {
   const [runnerArgsText, setRunnerArgsText] = useState<string>(DEFAULT_ARGS_BY_TOOL.list_files)
   const [runnerOutput, setRunnerOutput] = useState<Record<string, unknown> | null>(null)
 
-  // ECC manual import form
-  const [eccKind, setEccKind] = useState<'ecc_agent' | 'ecc_command' | 'ecc_skill'>('ecc_agent')
-  const [eccName, setEccName] = useState('')
-  const [eccDesc, setEccDesc] = useState('')
-  const [eccContent, setEccContent] = useState('')
-
   const loadAll = useCallback(async () => {
     setLoading(true)
     setError(null)
     try {
-      const [catRes, appRes, execRes, projRes, oeRes] = await Promise.all([
+      const [catRes, appRes, execRes, projRes] = await Promise.all([
         api.get<{ tools: ToolCatalogItem[]; allowed_roots: string[] }>('/api/tools/catalog'),
         api.get<{ approvals: HumanApproval[] }>('/api/approvals'),
         api.get<{ executions: ToolExecution[] }>('/api/tools/executions'),
         api.get<{ projects: Project[] }>('/api/projects'),
-        api.get<OpenCodeEccResponse>('/api/integrations/opencode-ecc'),
       ])
       setCatalog(catRes.tools)
       setAllowedRoots(catRes.allowed_roots)
       setApprovals(appRes.approvals)
       setExecutions(execRes.executions)
       setProjects(projRes.projects)
-      setOpencodeEcc(oeRes)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudieron cargar las herramientas y aprobaciones')
     } finally {
@@ -201,73 +188,6 @@ export function Tools() {
     }
   }
 
-  async function handleSyncHost() {
-    setBusyKey('sync_host')
-    setError(null)
-    setNotice(null)
-    try {
-      const res = await api.post<{ synced: number }>('/api/integrations/opencode-ecc/sync', {})
-      setNotice(`Sincronización completada: ${res.synced} elemento(s) detectado(s) desde el entorno.`)
-      await loadAll()
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'No se pudo sincronizar desde el sistema de archivos')
-    } finally {
-      setBusyKey(null)
-    }
-  }
-
-  async function handleAddEccItem(e: React.FormEvent) {
-    e.preventDefault()
-    if (!eccName.trim()) return
-    setBusyKey('add_ecc')
-    setError(null)
-    setNotice(null)
-    try {
-      await api.post('/api/integrations/opencode-ecc/items', {
-        kind: eccKind,
-        name: eccName.trim(),
-        description: eccDesc.trim(),
-        content: eccContent,
-        enabled: true,
-      })
-      setEccName('')
-      setEccDesc('')
-      setEccContent('')
-      setNotice('Elemento ECC guardado en la base de datos.')
-      await loadAll()
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'No se pudo guardar el elemento ECC')
-    } finally {
-      setBusyKey(null)
-    }
-  }
-
-  async function toggleEccItem(item: EccItem) {
-    setBusyKey(`ecc_toggle:${item.id}`)
-    setError(null)
-    try {
-      await api.patch(`/api/integrations/opencode-ecc/items/${item.id}`, { enabled: !item.enabled })
-      await loadAll()
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'No se pudo actualizar el elemento ECC')
-    } finally {
-      setBusyKey(null)
-    }
-  }
-
-  async function deleteEccItem(item: EccItem) {
-    setBusyKey(`ecc_del:${item.id}`)
-    setError(null)
-    try {
-      await api.del(`/api/integrations/opencode-ecc/items/${item.id}`)
-      await loadAll()
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'No se pudo eliminar el elemento ECC')
-    } finally {
-      setBusyKey(null)
-    }
-  }
-
   if (loading) {
     return (
       <div className="flex justify-center py-16">
@@ -280,9 +200,9 @@ export function Tools() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-ink">Herramientas, terminal y OpenCode / ECC</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-ink">Herramientas, terminal y automatización segura</h1>
           <p className="text-sm text-muted">
-            Supervisá aprobaciones humanas, auditoría de archivos/Git/terminal aislada e integración con OpenCode y ECC.
+            Supervisá aprobaciones humanas, auditoría de archivos, Git y terminal aislada.
           </p>
         </div>
         <Button size="sm" variant="outline" onClick={() => void loadAll()}>
@@ -308,16 +228,7 @@ export function Tools() {
           value={executions.length}
           hint={`${executions.filter((e) => e.status === 'blocked').length} bloqueadas por seguridad`}
         />
-        <Stat
-          label="OpenCode CLI"
-          value={opencodeEcc?.host.opencode.cli_installed ? 'Detectado' : 'No instalado'}
-          hint={opencodeEcc?.host.opencode.config_found ? 'Con opencode.json en host' : 'Listo para conectar vía /v1'}
-        />
-        <Stat
-          label="Catálogo ECC"
-          value={opencodeEcc?.items.filter((i) => i.enabled).length ?? 0}
-          hint={opencodeEcc?.host.ecc.configured ? `${opencodeEcc.host.ecc.discovered_count} detectados en disco` : 'Importable o editable en BD'}
-        />
+
       </div>
 
       <div className="flex flex-wrap items-center gap-1 rounded-lg border border-line bg-raised p-1">
@@ -325,7 +236,6 @@ export function Tools() {
           ['approvals', `Aprobaciones humanas (${pendingApprovals.length})`],
           ['executions', `Registro de herramientas (${executions.length})`],
           ['runner', 'Probar workspace y Git'],
-          ['opencode', 'OpenCode y ECC'],
         ] as const).map(([key, label]) => (
           <button
             key={key}
@@ -347,7 +257,7 @@ export function Tools() {
             <div>
               <h2 className="text-sm font-semibold text-ink">Cola de aprobaciones humanas</h2>
               <p className="text-xs text-muted">
-                Operaciones destructivas, comandos mutantes, commits Git o ejecuciones OpenCode quedan pausadas hasta aprobación explícita.
+                Operaciones destructivas, comandos mutantes y commits Git quedan pausados hasta aprobación explícita.
               </p>
             </div>
             <div className="inline-flex rounded-lg border border-line bg-raised p-0.5 text-xs">
@@ -481,7 +391,7 @@ export function Tools() {
           {filteredExecutions.length === 0 ? (
             <EmptyState
               title="Sin ejecuciones registradas"
-              body="Las llamadas a archivos, Git, terminal y OpenCode ejecutadas por agentes o desde el probador aparecerán aquí."
+              body="Las llamadas a archivos, Git y terminal ejecutadas por agentes o desde el probador aparecerán aquí."
             />
           ) : (
             <div className="space-y-2.5">
@@ -601,7 +511,7 @@ export function Tools() {
                 <Button type="button" size="sm" variant="outline" onClick={() => selectRunnerTool('web_search')}>
                   Búsqueda web
                 </Button>
-                <Button type="button" size="sm" variant="outline" onClick={() => selectRunnerTool('ecc_catalog')}>
+                <Button type="button" size="sm" variant="outline" onClick={() => selectRunnerTool('memory_search')}>
                   Consultar ECC
                 </Button>
               </div>
@@ -641,175 +551,7 @@ export function Tools() {
         </div>
       )}
 
-      {tab === 'opencode' && opencodeEcc && (
-        <div className="space-y-5">
-          <div className="grid gap-5 lg:grid-cols-2">
-            <Card className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3">
-                <div>
-                  <h2 className="text-sm font-semibold text-ink">Diagnóstico real de OpenCode y ECC en el entorno</h2>
-                  <p className="text-xs text-muted">
-                    NEXORA detecta binarios y directorios reales sin simular instalaciones ausentes.
-                  </p>
-                </div>
-                <Button size="sm" variant="outline" loading={busyKey === 'sync_host'} onClick={() => void handleSyncHost()}>
-                  Sincronizar desde disco
-                </Button>
-              </div>
 
-              <dl className="grid gap-3 text-xs sm:grid-cols-2">
-                <div className="rounded-lg border border-line bg-raised/25 p-3">
-                  <dt className="text-muted">Binario opencode</dt>
-                  <dd className="mt-1 font-mono text-ink">
-                    {opencodeEcc.host.opencode.cli_installed ? opencodeEcc.host.opencode.binary_path : 'No instalado en este entorno'}
-                  </dd>
-                </div>
-                <div className="rounded-lg border border-line bg-raised/25 p-3">
-                  <dt className="text-muted">Archivo opencode.json</dt>
-                  <dd className="mt-1 font-mono text-ink">
-                    {opencodeEcc.host.opencode.config_found ? opencodeEcc.host.opencode.config_file : 'No encontrado'}
-                  </dd>
-                </div>
-                <div className="rounded-lg border border-line bg-raised/25 p-3">
-                  <dt className="text-muted">Directorios ECC (~/.claude / .ecc)</dt>
-                  <dd className="mt-1 font-mono text-ink">
-                    {opencodeEcc.host.ecc.detected_dirs.length > 0
-                      ? opencodeEcc.host.ecc.detected_dirs.join(', ')
-                      : 'Sin directorios ECC montados'}
-                  </dd>
-                </div>
-                <div className="rounded-lg border border-line bg-raised/25 p-3">
-                  <dt className="text-muted">Convenciones DSH / arrancar.sh</dt>
-                  <dd className="mt-1 text-ink">
-                    arrancar.sh: {opencodeEcc.host.dsh.arrancar_script ? 'presente' : 'ausente'} · dsh: {opencodeEcc.host.dsh.configured ? 'detectado' : 'no configurado'}
-                  </dd>
-                </div>
-              </dl>
-
-              {opencodeEcc.host.vps_requirements.notes.length > 0 && (
-                <div className="space-y-1.5 rounded-lg border border-warn/40 bg-warn/10 p-3 text-xs text-ink">
-                  <p className="font-semibold">Pendiente para completar en VPS:</p>
-                  <ul className="list-disc space-y-1 pl-4 text-muted">
-                    {opencodeEcc.host.vps_requirements.notes.map((n) => (
-                      <li key={n}>{n}</li>
-                    ))}
-                  </ul>
-                </div>
-              )}
-            </Card>
-
-            <Card className="space-y-3">
-              <div className="flex items-center justify-between border-b border-line pb-3">
-                <div>
-                  <h2 className="text-sm font-semibold text-ink">Configuración OpenCode para NEXORA (/v1)</h2>
-                  <p className="text-xs text-muted">
-                    Usá este bloque en <code className="font-mono">opencode.json</code> para enrutar OpenCode a través del router inteligente de NEXORA.
-                  </p>
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => {
-                    void navigator.clipboard?.writeText(JSON.stringify(opencodeEcc.opencode_snippet, null, 2))
-                    setNotice('Snippet opencode.json copiado al portapapeles.')
-                  }}
-                >
-                  Copiar JSON
-                </Button>
-              </div>
-              <pre className="scrollbar-thin max-h-64 overflow-auto rounded-lg border border-line bg-raised/30 p-3 font-mono text-[11px] text-ink">
-                {JSON.stringify(opencodeEcc.opencode_snippet, null, 2)}
-              </pre>
-            </Card>
-          </div>
-
-          <div className="grid gap-5 lg:grid-cols-[1.2fr_0.8fr]">
-            <Card className="space-y-3">
-              <h2 className="text-sm font-semibold text-ink">Catálogo ECC / OpenCode persistido ({opencodeEcc.items.length})</h2>
-              {opencodeEcc.items.length === 0 ? (
-                <EmptyState
-                  title="Sin elementos ECC registrados todavía"
-                  body="Sincronizá desde disco cuando montes ~/.claude o .opencode, o importá manualmente agentes, comandos y skills ECC."
-                />
-              ) : (
-                <div className="divide-y divide-line rounded-xl border border-line">
-                  {opencodeEcc.items.map((item) => (
-                    <div key={item.id} className="space-y-2 p-3 text-xs">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="font-semibold text-ink">{item.name}</span>
-                          <Badge tone="info">{item.kind}</Badge>
-                          <Badge tone={item.enabled ? 'ok' : 'neutral'}>{item.enabled ? 'activo' : 'desactivado'}</Badge>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            loading={busyKey === `ecc_toggle:${item.id}`}
-                            onClick={() => void toggleEccItem(item)}
-                          >
-                            {item.enabled ? 'Desactivar' : 'Activar'}
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            loading={busyKey === `ecc_del:${item.id}`}
-                            onClick={() => void deleteEccItem(item)}
-                          >
-                            Eliminar
-                          </Button>
-                        </div>
-                      </div>
-                      {item.description && <p className="text-muted">{item.description}</p>}
-                      {item.source_path && <p className="font-mono text-[11px] text-muted">{item.source_path}</p>}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Card>
-
-            <Card className="space-y-4">
-              <div>
-                <h2 className="text-sm font-semibold text-ink">Importar definición ECC</h2>
-                <p className="text-xs text-muted">
-                  Guardá agentes, comandos o skills de ECC en SQLite para que el Coordinator y los agentes puedan consultarlos con <code className="font-mono">ecc_catalog</code>.
-                </p>
-              </div>
-              <form onSubmit={handleAddEccItem} className="space-y-3">
-                <Field label="Tipo">
-                  <select
-                    value={eccKind}
-                    onChange={(e) => setEccKind(e.target.value as 'ecc_agent' | 'ecc_command' | 'ecc_skill')}
-                    className="h-10 w-full rounded-lg border border-line bg-surface px-2.5 text-sm text-ink"
-                  >
-                    <option value="ecc_agent">ecc_agent (Agente ECC)</option>
-                    <option value="ecc_command">ecc_command (Comando ECC)</option>
-                    <option value="ecc_skill">ecc_skill (Skill ECC)</option>
-                  </select>
-                </Field>
-                <Field label="Nombre">
-                  <Input value={eccName} onChange={(e) => setEccName(e.target.value)} placeholder="Ej.: code-reviewer o /verify" required />
-                </Field>
-                <Field label="Descripción corta">
-                  <Input value={eccDesc} onChange={(e) => setEccDesc(e.target.value)} placeholder="Cuándo debe aplicarse…" />
-                </Field>
-                <Field label="Contenido / Instrucciones (Markdown)">
-                  <textarea
-                    rows={5}
-                    value={eccContent}
-                    onChange={(e) => setEccContent(e.target.value)}
-                    placeholder="Reglas o prompt del agente/comando/skill ECC…"
-                    className="scrollbar-thin w-full rounded-lg border border-line bg-surface px-3 py-2 font-mono text-xs text-ink focus:border-accent focus:outline-none"
-                  />
-                </Field>
-                <Button type="submit" loading={busyKey === 'add_ecc'}>
-                  Guardar definición ECC
-                </Button>
-              </form>
-            </Card>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
