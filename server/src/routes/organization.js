@@ -482,7 +482,9 @@ function getDepartmentOffice(organizationId, departmentId, userId) {
 organizationRouter.get('/departments/:id/office', (req, res) => {
   const office = getDepartmentOffice(orgId(req), req.params.id, req.user.id)
   if (!office) return res.status(404).json({ error: { message: 'No existe un director departamental activo para esta oficina', type: 'department_director_not_found' } })
-  const { instructions, delegation_policy, ...publicDirector } = office.director
+  const publicDirector = { ...office.director }
+  delete publicDirector.instructions
+  delete publicDirector.delegation_policy
   return res.json({ ...office, director: publicDirector })
 })
 
