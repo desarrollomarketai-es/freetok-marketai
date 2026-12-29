@@ -446,8 +446,8 @@ export const C1_MIGRATIONS = [
           updated_at               INTEGER NOT NULL,
           FOREIGN KEY (organization_id, department_id)
             REFERENCES departments(organization_id, id) ON DELETE CASCADE,
-          FOREIGN KEY (organization_id, director_assignment_id)
-            REFERENCES department_agent_assignments(organization_id, id) ON DELETE RESTRICT,
+          FOREIGN KEY (organization_id, department_id, director_assignment_id)
+            REFERENCES department_agent_assignments(organization_id, department_id, id) ON DELETE RESTRICT,
           FOREIGN KEY (organization_id, project_id)
             REFERENCES projects(organization_id, id) ON DELETE CASCADE
         );
@@ -530,6 +530,8 @@ export const C1_MIGRATIONS = [
     name: 'Department reports published to General Operations Director',
     up(adapter) {
       adapter.exec(`
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_department_assignment_scope
+          ON department_agent_assignments(organization_id, department_id, id);
         CREATE TABLE IF NOT EXISTS department_reports (
           id TEXT PRIMARY KEY,
           organization_id TEXT NOT NULL,
