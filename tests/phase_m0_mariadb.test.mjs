@@ -170,6 +170,22 @@ test('M0 MariaDB installer and ETL preserve task recovery proposals', () => {
   assert.ok(etl.indexOf("'task_recovery_proposals'") < etl.indexOf("'executions'"))
 })
 
+test('M0 MariaDB installer and ETL preserve department director project ownership', () => {
+  const ddl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/install_nexora_m0.sql'), 'utf8')
+  const etl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/etl_sqlite_to_mariadb.mjs'), 'utf8')
+  const projects = ddl.indexOf('CREATE TABLE IF NOT EXISTS projects (')
+  const relation = ddl.indexOf('CREATE TABLE IF NOT EXISTS department_director_projects (')
+  const tasks = ddl.indexOf('CREATE TABLE IF NOT EXISTS tasks (')
+  const table = ddl.match(/CREATE TABLE IF NOT EXISTS department_director_projects \\(([\\s\\S]*?)\\) ENGINE=InnoDB/)
+  assert.ok(table, 'MariaDB installer must create department_director_projects')
+  assert.ok(relation > projects && relation < tasks, 'Department project relation must be created after projects and before tasks')
+  assert.match(table[1], /FOREIGN KEY \\(organization_id, department_id\\)/)
+  assert.match(table[1], /FOREIGN KEY \\(organization_id, director_assignment_id\\)/)
+  assert.match(table[1], /FOREIGN KEY \\(organization_id, project_id\\)/)
+  assert.ok(etl.indexOf("'department_director_projects'") > etl.indexOf("'projects'"))
+  assert.ok(etl.indexOf("'department_director_projects'") < etl.indexOf("'tasks'"))
+})
+
 test('M0 MariaDB installer and ETL preserve organization departments and agent hierarchy', () => {
   const ddl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/install_nexora_m0.sql'), 'utf8')
   const etl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/etl_sqlite_to_mariadb.mjs'), 'utf8')
