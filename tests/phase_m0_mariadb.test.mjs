@@ -178,6 +178,9 @@ test('M0 MariaDB installer and ETL preserve organization departments and agent h
   const assignments = ddl.match(/CREATE TABLE IF NOT EXISTS department_agent_assignments \(([\s\S]*?)\) ENGINE=InnoDB/)
   assert.ok(departments, 'MariaDB installer must create departments')
   assert.ok(assignments, 'MariaDB installer must create department_agent_assignments')
+  for (const column of ['mission', 'instructions', 'responsibilities_json', 'delegation_policy_json']) {
+    assert.ok(assignments[1].includes(column), `MariaDB assignment schema must persist ${column}`)
+  }
   assert.match(departments[1], /FOREIGN KEY \(organization_id, parent_department_id\)/)
   assert.match(assignments[1], /FOREIGN KEY \(organization_id, department_id\)/)
   assert.match(assignments[1], /FOREIGN KEY \(organization_id, reports_to_assignment_id\)/)
