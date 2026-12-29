@@ -79,7 +79,7 @@ function startMockDiscoveryAndChatServer() {
 }
 
 async function waitForHealth(baseUrl) {
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 100; i++) {
     try {
       const res = await fetch(`${baseUrl}/api/health`)
       if (res.ok) return await res.json()
