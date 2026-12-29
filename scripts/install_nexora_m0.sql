@@ -18,7 +18,7 @@ USE nexora;
 CREATE TABLE IF NOT EXISTS organizations (
   id          VARCHAR(64) NOT NULL,
   name        VARCHAR(120) NOT NULL,
-  status      ENUM('active','suspended') NOT NULL DEFAULT 'active',
+  status      ENUM('active','disabled') NOT NULL DEFAULT 'active',
   created_at  BIGINT UNSIGNED NOT NULL,
   updated_at  BIGINT UNSIGNED NOT NULL,
   PRIMARY KEY (id)
@@ -304,6 +304,53 @@ CREATE TABLE IF NOT EXISTS agents (
   KEY idx_agents_org_user (organization_id, user_id, enabled),
   CONSTRAINT fk_agents_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE ON UPDATE RESTRICT,
   CONSTRAINT fk_agents_org FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS departments (
+  id                    CHAR(36) NOT NULL,
+  organization_id       VARCHAR(64) NOT NULL,
+  parent_department_id  CHAR(36) NULL,
+  code                  VARCHAR(64) NOT NULL,
+  name                  VARCHAR(120) NOT NULL,
+  description           TEXT NULL,
+  status                ENUM('active','disabled') NOT NULL DEFAULT 'active',
+  created_at            BIGINT UNSIGNED NOT NULL,
+  updated_at            BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_departments_org_id (organization_id, id),
+  UNIQUE KEY uq_departments_org_code (organization_id, code),
+  KEY idx_departments_org_parent (organization_id, parent_department_id, status),
+  CONSTRAINT fk_departments_org FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_departments_parent FOREIGN KEY (organization_id, parent_department_id)
+    REFERENCES departments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS department_agent_assignments (
+  id                       CHAR(36) NOT NULL,
+  organization_id          VARCHAR(64) NOT NULL,
+  department_id            CHAR(36) NOT NULL,
+  agent_id                 VARCHAR(64) NOT NULL,
+  assignment_title         VARCHAR(120) NOT NULL,
+  is_department_head       TINYINT(1) NOT NULL DEFAULT 0,
+  head_department_id       CHAR(36) GENERATED ALWAYS AS (CASE WHEN is_department_head = 1 THEN department_id ELSE NULL END) STORED,
+  reports_to_assignment_id CHAR(36) NULL,
+  enabled                  TINYINT(1) NOT NULL DEFAULT 1,
+  created_at               BIGINT UNSIGNED NOT NULL,
+  updated_at               BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_department_assignments_org_id (organization_id, id),
+  UNIQUE KEY uq_department_agent (organization_id, department_id, agent_id),
+  UNIQUE KEY uq_department_head (organization_id, head_department_id),
+  KEY idx_department_assignments_agent (organization_id, agent_id, enabled),
+  KEY idx_department_assignments_reports_to (organization_id, reports_to_assignment_id),
+  CONSTRAINT fk_department_assignments_org FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_assignments_department FOREIGN KEY (organization_id, department_id)
+    REFERENCES departments(organization_id, id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_assignments_agent FOREIGN KEY (agent_id) REFERENCES agents(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_assignments_manager FOREIGN KEY (organization_id, reports_to_assignment_id)
+    REFERENCES department_agent_assignments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT chk_department_assignment_head CHECK (is_department_head IN (0,1)),
+  CONSTRAINT chk_department_assignment_enabled CHECK (enabled IN (0,1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS projects (
