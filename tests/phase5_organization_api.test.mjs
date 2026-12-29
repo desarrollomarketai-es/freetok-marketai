@@ -504,10 +504,6 @@ test('organization API initializes and protects the executive reporting hierarch
     })
     assert.equal(jointResumeResponse.status, 202, JSON.stringify(await jointResumeResponse.clone().json()))
     assert.ok((await jointResumeResponse.json()).execution)
-    approvalDb.prepare("UPDATE executions SET status = 'cancelled', finished_at = ?, updated_at = ? WHERE project_id = ? AND status IN ('queued','planning','running','consolidating')")
-      .run(Date.now(), Date.now(), jointProject.project_id)
-    approvalDb.prepare("UPDATE projects SET status = 'paused' WHERE id = ?").run(jointProject.project_id)
-
     approvalDb.prepare('UPDATE agents SET enabled = 0 WHERE id = ?').run(technologySpecialist.agent_id)
     const runWithDisabledAgent = await fetch(`${baseUrl}/api/executive/collaboration-projects/${jointProject.id}/run`, {
       method: 'POST', headers,
