@@ -10,6 +10,7 @@ import { Login } from './pages/Login'
 import { Memory } from './pages/Memory'
 import { Models } from './pages/Models'
 import { Overview } from './pages/Overview'
+import { Organization } from './pages/Organization'
 import { Projects } from './pages/Projects'
 import { Providers } from './pages/Providers'
 import { Tokens } from './pages/Tokens'
@@ -34,6 +35,7 @@ export function App() {
         <Route path="projects" element={<Projects />} />
         <Route path="tools" element={<Tools />} />
         <Route path="agents" element={<Agents />} />
+        <Route path="organization" element={<Organization />} />
         <Route path="memory" element={<Memory />} />
         <Route path="models" element={<Models />} />
         <Route path="models/chat" element={<Chat />} />
