@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { api, ApiError, type Agent, type OrganizationStructure } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { Badge, Button, Card, Field, Input, Spinner } from '../components/ui'
@@ -192,6 +193,14 @@ export function Organization() {
                 <p className="text-[11px] text-muted">
                   {department.parent_name ? `Reporta a: ${department.parent_name}` : 'Área raíz'}
                 </p>
+                {department.assignments.some((assignment) => assignment.is_department_head && assignment.agent_id !== 'general_director_operativo' && assignment.enabled) && (
+                  <Link
+                    to={`/departments/${department.id}`}
+                    className="inline-flex items-center gap-2 rounded-lg border border-accent/30 bg-accent/10 px-3 py-2 text-xs font-medium text-accent transition-colors hover:bg-accent/15"
+                  >
+                    Abrir oficina del director <span aria-hidden>→</span>
+                  </Link>
+                )}
                 <div className="space-y-2 border-t border-line pt-3">
                   {department.assignments.length === 0 ? (
                     <p className="text-xs text-muted">Sin agentes asignados.</p>
