@@ -745,8 +745,8 @@ export function Projects() {
         </Card>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[265px_1fr]">
-        <aside className="space-y-2">
+      <div className="grid min-w-0 gap-5 xl:grid-cols-[265px_minmax(0,1fr)]">
+        <aside className="grid min-w-0 gap-2 sm:grid-cols-2 xl:grid-cols-1">
           {projects.length === 0 ? (
             <EmptyState
               title="Sin proyectos"
@@ -1264,7 +1264,7 @@ export function Projects() {
                   )}
                 </Card>
 
-                <div className="grid gap-5 xl:grid-cols-[270px_1fr]">
+                <div className="grid min-w-0 gap-5 2xl:grid-cols-[270px_minmax(0,1fr)]">
                   <Card className="space-y-3">
                     <h3 className="text-sm font-semibold text-ink tabular-nums">Ejecuciones ({executions.length})</h3>
                     {executions.length === 0 ? (
