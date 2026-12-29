@@ -5,6 +5,7 @@ import { requireAuth, requireRole } from '../lib/auth.js'
 import { getAgentForUser } from '../agents/registry.js'
 import { runAgentTurn } from '../agents/runner.js'
 import { approveProjectPlan, planProject, startProjectExecution } from '../agents/coordinator.js'
+import { archiveDirectorMemory, createDirectorMemory, listDirectorMemories } from '../memory/director.js'
 
 export const organizationRouter = Router()
 organizationRouter.use(requireAuth)
@@ -483,6 +484,11 @@ function getDepartmentOffice(organizationId, departmentId, userId) {
 organizationRouter.get('/departments/:id/office', (req, res) => {
   const office = getDepartmentOffice(orgId(req), req.params.id, req.user.id)
   if (!office) return res.status(404).json({ error: { message: 'No existe un director departamental activo para esta oficina', type: 'department_director_not_found' } })
+  office.memories = listDirectorMemories({
+    organizationId: orgId(req),
+    departmentId: office.department.id,
+    assignmentId: office.director.assignment_id,
+  })
   const publicDirector = { ...office.director }
   delete publicDirector.instructions
   delete publicDirector.delegation_policy
@@ -513,6 +519,18 @@ organizationRouter.post('/departments/:id/chat', mutate, async (req, res) => {
     ...office.director.responsibilities.map((item) => `- ${item}`),
   ].join('\n')
   const scopedAgent = { ...agent, system_prompt: systemPrompt }
+  const directorMemories = listDirectorMemories({
+    organizationId,
+    departmentId: office.department.id,
+    assignmentId: office.director.assignment_id,
+  })
+  const memoryContext = directorMemories.length
+    ? [
+        'MEMORIA PERSISTENTE VALIDADA DE ESTA INSTANCIA:',
+        ...directorMemories.map((item) => `- [${item.category}; ${item.visibility}] ${item.title}: ${item.content}`),
+        'Tratala como contexto histórico sujeto a revisión; si contradice información actual, señalá la contradicción.',
+      ].join('\n')
+    : 'Esta instancia todavía no tiene memoria persistente validada.'
   const context = departmentOfficeContext({
     organization: office.organization,
     department: office.department,
@@ -568,6 +586,7 @@ organizationRouter.post('/departments/:id/chat', mutate, async (req, res) => {
       messages: [
         { role: 'system', content: scopedAgent.system_prompt },
         { role: 'system', content: context },
+        { role: 'system', content: memoryContext },
         ...history,
         { role: 'user', content: message },
       ],
@@ -616,6 +635,43 @@ organizationRouter.post('/departments/:id/chat', mutate, async (req, res) => {
   }
 })
 
+
+
+organizationRouter.post('/departments/:id/memories', mutate, (req, res) => {
+  const office = getDepartmentOffice(orgId(req), req.params.id, req.user.id)
+  if (!office) return res.status(404).json({ error: { message: 'Director departamental no encontrado', type: 'department_director_not_found' } })
+  try {
+    const memory = createDirectorMemory({
+      organizationId: orgId(req),
+      departmentId: office.department.id,
+      assignmentId: office.director.assignment_id,
+      userId: req.user.id,
+      category: req.body?.category,
+      visibility: req.body?.visibility,
+      title: req.body?.title,
+      content: req.body?.content,
+      sourceRef: req.body?.source_ref,
+      confidence: req.body?.confidence ?? 0.9,
+    })
+    return res.status(201).json({ memory })
+  } catch (error) {
+    return res.status(400).json({ error: { message: error.message, type: 'invalid_director_memory' } })
+  }
+})
+
+organizationRouter.post('/departments/:id/memories/:memoryId/archive', mutate, (req, res) => {
+  const office = getDepartmentOffice(orgId(req), req.params.id, req.user.id)
+  if (!office) return res.status(404).json({ error: { message: 'Director departamental no encontrado', type: 'department_director_not_found' } })
+  const memory = archiveDirectorMemory({
+    organizationId: orgId(req),
+    departmentId: office.department.id,
+    assignmentId: office.director.assignment_id,
+    memoryId: req.params.memoryId,
+    userId: req.user.id,
+  })
+  if (!memory) return res.status(404).json({ error: { message: 'Memoria no encontrada o ya archivada', type: 'director_memory_not_found' } })
+  return res.json({ memory })
+})
 
 function departmentProjectScope({ organizationId, departmentId, projectId, userId }) {
   const office = getDepartmentOffice(organizationId, departmentId, userId)
