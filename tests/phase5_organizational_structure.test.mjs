@@ -30,6 +30,10 @@ test('organizational migration creates scoped departments and agent assignments 
       assert.throws(() => db.prepare("INSERT INTO department_agent_assignments (id, organization_id, department_id, agent_id, assignment_title, reports_to_assignment_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, 1, 1)").run('cross-report', 'org-b', 'dept-b', 'planner', 'Planner', 'assignment-a'))
 
       assert.deepEqual(runMigrations(dbAdapter, C1_MIGRATIONS).applied, [])
+      const assignmentColumns = new Set(db.prepare('PRAGMA table_info(department_agent_assignments)').all().map((column) => column.name))
+      for (const column of ['mission', 'instructions', 'responsibilities_json', 'delegation_policy_json']) {
+        assert.ok(assignmentColumns.has(column), `Missing department director profile column: ${column}`)
+      }
       assert.equal(db.prepare("SELECT COUNT(*) AS n FROM department_agent_assignments WHERE agent_id = 'general_director_operativo'").get().n, 2)
       assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0)
     `
