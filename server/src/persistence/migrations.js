@@ -524,6 +524,45 @@ export const C1_MIGRATIONS = [
       `)
     },
   },
+,
+
+  {
+    version: '011_c1_department_reports',
+    name: 'Department reports published to General Operations Director',
+    up(adapter) {
+      adapter.exec(`
+        CREATE TABLE IF NOT EXISTS department_reports (
+          id TEXT PRIMARY KEY,
+          organization_id TEXT NOT NULL,
+          department_id TEXT NOT NULL,
+          director_assignment_id TEXT NOT NULL,
+          source_project_id TEXT,
+          source_execution_id TEXT,
+          category TEXT NOT NULL CHECK (category IN ('summary','progress','decision','risk','need')),
+          priority TEXT NOT NULL DEFAULT 'normal' CHECK (priority IN ('low','normal','high','critical')),
+          title TEXT NOT NULL,
+          summary TEXT NOT NULL,
+          details TEXT NOT NULL DEFAULT '',
+          status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','published','archived')),
+          created_by_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          published_by_user_id INTEGER REFERENCES users(id) ON DELETE RESTRICT,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL,
+          published_at INTEGER,
+          FOREIGN KEY (organization_id, department_id)
+            REFERENCES departments(organization_id, id) ON DELETE RESTRICT,
+          FOREIGN KEY (organization_id, director_assignment_id)
+            REFERENCES department_agent_assignments(organization_id, id) ON DELETE RESTRICT,
+          FOREIGN KEY (organization_id, source_project_id)
+            REFERENCES projects(organization_id, id) ON DELETE RESTRICT
+        );
+        CREATE INDEX IF NOT EXISTS idx_department_reports_dgo
+          ON department_reports(organization_id, status, published_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_department_reports_department
+          ON department_reports(organization_id, department_id, director_assignment_id, status, created_at DESC);
+      `)
+    },
+  },
 
 ]
 
