@@ -91,6 +91,20 @@ test('organization API initializes and protects the executive reporting hierarch
     })
     assert.equal(invalidExecutiveChat.status, 400)
     assert.equal((await invalidExecutiveChat.json()).error.type, 'invalid_message')
+
+    const statusProjectResponse = await fetch(`${baseUrl}/api/projects`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ name: 'Seguimiento ejecutivo', objective: 'Validar el panel de seguimiento' }),
+    })
+    assert.equal(statusProjectResponse.status, 201)
+    const statusProject = (await statusProjectResponse.json()).project
+    const ownStatus = await fetch(`${baseUrl}/api/executive/projects/${statusProject.id}/status`, { headers })
+    assert.equal(ownStatus.status, 200)
+    const ownSnapshot = await ownStatus.json()
+    assert.equal(ownSnapshot.project.id, statusProject.id)
+    assert.deepEqual(ownSnapshot.tasks, [])
+    assert.equal(ownSnapshot.execution, null)
     assert.equal(structure.departments.length, 7)
     const byCode = new Map(structure.departments.map((department) => [department.code, department]))
     const directorDept = byCode.get('direccion-general')
@@ -149,11 +163,18 @@ test('organization API initializes and protects the executive reporting hierarch
     })
     assert.equal(otherRegister.status, 201)
     const otherUser = await otherRegister.json()
+    const otherCookie = (otherRegister.headers.get('set-cookie') || '').split(';')[0]
     const rawDb = new DatabaseSync(join(dataDir, 'nexora.db'))
     rawDb.exec('PRAGMA busy_timeout = 5000')
     rawDb.prepare("INSERT INTO organizations (id, name, created_at, updated_at) VALUES ('org-isolated', 'Other Org', 1, 1)").run()
-    rawDb.prepare("UPDATE users SET organization_id = 'org-isolated' WHERE id = ?").run(otherUser.user.id)
+    rawDb.prepare("UPDATE users SET organization_id = 'org-isolated', role = 'owner' WHERE id = ?").run(otherUser.user.id)
     rawDb.close()
+
+    const crossOrgExecutionStatus = await fetch(`${baseUrl}/api/executive/projects/${statusProject.id}/status`, {
+      headers: { cookie: otherCookie, 'content-type': 'application/json' },
+    })
+    assert.equal(crossOrgExecutionStatus.status, 404)
+    assert.equal((await crossOrgExecutionStatus.json()).error.type, 'project_not_found')
 
     const orgUsers = await fetch(`${baseUrl}/api/auth/users`, { headers })
     assert.equal(orgUsers.status, 200)
