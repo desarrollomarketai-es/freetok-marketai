@@ -4,7 +4,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { existsSync } from 'node:fs'
 
 const dataDir = process.env.NEXORA_DATA || process.env.FREETOK_DATA || new URL('../data/', import.meta.url).pathname
-const normalizedDataDir = dataDir.replace(/\\/$/, '')
+const normalizedDataDir = dataDir.endsWith('/') ? dataDir.slice(0, -1) : dataDir
 const nexoraDb = `${normalizedDataDir}/nexora.db`
 const legacyDb = `${normalizedDataDir}/freetok.db`
 const db = new DatabaseSync(process.env.NEXORA_DB_FILE || (existsSync(nexoraDb) ? nexoraDb : legacyDb), { readOnly: true })
