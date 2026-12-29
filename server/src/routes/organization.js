@@ -71,6 +71,21 @@ function validAssignment(organizationId, id) {
   return db.prepare('SELECT * FROM department_agent_assignments WHERE id = ? AND organization_id = ?').get(id, organizationId) ?? null
 }
 
+function validReportingManager(organizationId, departmentId, reportsToId, isHead) {
+  if (!reportsToId) return !isHead
+  const manager = db.prepare(`
+    SELECT da.id, da.department_id, da.agent_id, da.enabled, da.is_department_head,
+           d.status AS department_status
+    FROM department_agent_assignments da
+    JOIN departments d ON d.id = da.department_id AND d.organization_id = da.organization_id
+    WHERE da.id = ? AND da.organization_id = ?
+  `).get(reportsToId, organizationId)
+  if (!manager || !manager.enabled || manager.department_status !== 'active') return false
+  if (isHead) return manager.agent_id === 'general_director_operativo' &&
+    manager.is_department_head === 1 && manager.department_id !== departmentId
+  return manager.department_id === departmentId
+}
+
 function createsReportingCycle(organizationId, assignmentId, reportsToId) {
   if (!reportsToId) return false
   if (assignmentId && assignmentId === reportsToId) return true
@@ -293,6 +308,13 @@ organizationRouter.post('/assignments', mutate, (req, res) => {
   if (reportsToId && !validAssignment(organizationId, reportsToId)) {
     return res.status(400).json({ error: { message: 'El responsable indicado no pertenece a esta organización', type: 'invalid_reporting_line' } })
   }
+  if (agentId !== 'general_director_operativo' &&
+      !validReportingManager(organizationId, departmentId, reportsToId, isHead)) {
+    return res.status(400).json({ error: { message: isHead
+      ? 'Un responsable departamental debe reportar directamente a Dirección General Operativa.'
+      : 'Un especialista solo puede reportar a una asignación activa de su mismo departamento.',
+      type: 'invalid_reporting_line' } })
+  }
   if (agentId === 'general_director_operativo' && (!isHead || reportsToId || validDepartment(organizationId, departmentId).code !== 'direccion-general')) {
     return res.status(400).json({ error: { message: 'Dirección General debe ser responsable raíz del departamento direccion-general', type: 'director_assignment_invariant' } })
   }
@@ -330,6 +352,13 @@ organizationRouter.patch('/assignments/:id', mutate, (req, res) => {
   }
   if (reportsToId && !validAssignment(organizationId, reportsToId)) {
     return res.status(400).json({ error: { message: 'El responsable indicado no pertenece a esta organización', type: 'invalid_reporting_line' } })
+  }
+  if (existing.agent_id !== 'general_director_operativo' &&
+      !validReportingManager(organizationId, existing.department_id, reportsToId, isHead)) {
+    return res.status(400).json({ error: { message: isHead
+      ? 'Un responsable departamental debe reportar directamente a Dirección General Operativa.'
+      : 'Un especialista solo puede reportar a una asignación activa de su mismo departamento.',
+      type: 'invalid_reporting_line' } })
   }
   if (createsReportingCycle(organizationId, existing.id, reportsToId)) {
     return res.status(400).json({ error: { message: 'La relación crearía un ciclo de dependencia entre agentes', type: 'reporting_cycle' } })
