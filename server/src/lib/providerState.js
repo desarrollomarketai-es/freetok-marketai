@@ -88,7 +88,9 @@ export function activeParked(userId = null) {
   if (userId == null) {
     return db.prepare(`
       SELECT * FROM provider_state
-      WHERE status IN ('parked','backoff') AND (parked_until IS NULL OR parked_until > ?)
+      WHERE scope_id = 'shared'
+        AND status IN ('parked','backoff')
+        AND (parked_until IS NULL OR parked_until > ?)
     `).all(Date.now())
   }
   return db.prepare(`
