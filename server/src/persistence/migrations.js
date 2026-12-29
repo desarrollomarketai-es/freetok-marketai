@@ -353,6 +353,38 @@ export const C1_MIGRATIONS = [
     },
   },
 
+  {
+    version: '005_c1_task_recovery_proposals',
+    name: 'Human-approved, auditable task recovery proposals',
+    up(adapter) {
+      adapter.exec(`
+        CREATE TABLE IF NOT EXISTS task_recovery_proposals (
+          id TEXT PRIMARY KEY,
+          organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE RESTRICT,
+          project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+          task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+          user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          status TEXT NOT NULL DEFAULT 'pending_approval'
+            CHECK (status IN ('pending_approval', 'applied', 'rejected')),
+          diagnosis TEXT NOT NULL,
+          acceptance_criteria TEXT NOT NULL,
+          original_json TEXT NOT NULL,
+          proposed_json TEXT NOT NULL,
+          decision_reason TEXT,
+          reviewed_by_user_id INTEGER REFERENCES users(id) ON DELETE RESTRICT,
+          created_at INTEGER NOT NULL,
+          reviewed_at INTEGER,
+          applied_at INTEGER
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_recovery_proposals_project
+          ON task_recovery_proposals (organization_id, project_id, status, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_recovery_proposals_task
+          ON task_recovery_proposals (organization_id, task_id, status);
+      `);
+    },
+  },
+
 ]
 
 export function runMigrations(adapter, migrations = C1_MIGRATIONS) {
