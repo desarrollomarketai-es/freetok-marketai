@@ -37,7 +37,10 @@ export function hasCurrentInterdepartmentalProjectDirectors(project) {
 
 function readProject(organizationId, projectId) {
   return db.prepare(`
-    SELECT cp.*, p.status AS base_project_status, r.status AS request_status,
+    SELECT cp.*, p.status AS base_project_status,
+      EXISTS (SELECT 1 FROM executions e WHERE e.project_id = p.id
+        AND e.status IN ('queued', 'planning', 'running', 'consolidating', 'waiting_approval', 'paused')) AS has_active_execution,
+      r.status AS request_status,
       response.decision AS receiver_decision,
       source.status AS source_department_status,
       target.status AS target_department_status
@@ -113,7 +116,7 @@ export function saveInterdepartmentalProjectPlan({ organizationId, collaboration
   return inTransaction(() => {
     const current = readProject(organizationId, collaborationProjectId)
     if (!current) return null
-    if (['running', 'completed', 'cancelled'].includes(current.status) || current.base_project_status === 'running') {
+    if (['running', 'completed', 'cancelled'].includes(current.status) || ['running', 'paused', 'planning', 'consolidating'].includes(current.base_project_status) || Number(current.has_active_execution) === 1) {
       throw new Error('No se puede modificar el plan mientras el proyecto o su colaboración está en ejecución o en un estado final')
     }
     if (current.request_status !== 'approved' || current.receiver_decision !== 'accepted' ||
