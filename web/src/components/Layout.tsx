@@ -127,6 +127,12 @@ export function Layout() {
           <div className="brand-text text-[18px] font-black tracking-[0.04em]">NEXORA</div>
           <div className="text-[9px] font-bold uppercase tracking-[0.2em] text-muted">Intelligence platform</div>
         </div>
+        {mobileOpen && (
+          <button type="button" onClick={() => setMobileOpen(false)} aria-label="Cerrar navegación"
+            className="ml-auto flex size-9 shrink-0 items-center justify-center rounded-xl border border-line bg-surface/80 text-muted transition-colors hover:border-blue/40 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue/70">
+            <Icon name="close" className="size-4" />
+          </button>
+        )}
       </div>
       <div className="scrollbar-thin flex-1 overflow-y-auto px-3 py-5">
         <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.17em] text-muted/75">Centro operativo</p>
