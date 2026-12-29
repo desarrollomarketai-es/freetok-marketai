@@ -76,6 +76,8 @@ export function Models() {
   }, [rows, query, soloEnrutables, soloSinClave, esEnrutable])
 
   const totalEnrutables = routable ? rows.filter(esEnrutable).length : null
+  const totalNeedsKey = rows.filter((r) => r.needs_key === 1).length
+  const totalVerified = rows.filter((r) => Boolean(r.verified_at)).length
 
   if (loading && rows.length === 0) {
     return (
@@ -101,16 +103,27 @@ export function Models() {
   )
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-lg font-semibold text-ink">Modelos</h1>
-          <p className="text-sm text-muted">
-            Catálogo confirmado contra lo que realmente podés enrutar ahora mismo.
-            {totalEnrutables !== null && <> {totalEnrutables} de {rows.length} disponibles.</>}
-          </p>
+    <div className="space-y-5">
+      <section className="relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-[#102344] via-[#101b31] to-[#17152f] p-5 shadow-[0_24px_70px_rgba(3,10,25,0.38)] sm:p-7">
+        <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-[#315CF5]/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 right-1/3 size-64 rounded-full bg-[#8B5CF6]/10 blur-3xl" />
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
+          <div className="max-w-2xl">
+            <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#78a9ff]">Infraestructura inteligente · Catálogo</p>
+            <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Ecosistema de <span className="bg-gradient-to-r from-[#7eb4ff] via-[#65d8d0] to-[#b39aff] bg-clip-text text-transparent">modelos IA</span></h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">Inventario de modelos detectados y disponibilidad contrastada con el endpoint real de enrutamiento.</p>
+          </div>
+          <Button variant="outline" size="sm" loading={loading} onClick={() => void load()}>Actualizar catálogo</Button>
         </div>
-        <Button variant="outline" size="sm" loading={loading} onClick={() => void load()}>Recargar</Button>
+        <div className="relative mt-6 grid grid-cols-1 gap-3 border-t border-white/10 pt-4 sm:grid-cols-3">
+          <div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">Modelos catalogados</p><p className="mt-1 text-2xl font-semibold text-white tabular-nums">{rows.length.toLocaleString('es-AR')}</p></div>
+          <div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">Disponibilidad confirmada</p><p className="mt-1 text-2xl font-semibold text-white tabular-nums">{totalEnrutables === null ? '—' : totalEnrutables.toLocaleString('es-AR')}</p></div>
+          <div><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-400">Requieren credenciales</p><p className="mt-1 text-2xl font-semibold text-white tabular-nums">{totalNeedsKey.toLocaleString('es-AR')}</p></div>
+        </div>
+      </section>
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface/70 px-4 py-3">
+        <div><p className="text-sm font-semibold text-ink">Catálogo operativo</p><p className="text-xs text-muted">{totalVerified.toLocaleString('es-AR')} modelos con verificación registrada · disponibilidad basada en consulta real</p></div>
+        <span className="rounded-full border border-line bg-raised px-3 py-1 text-xs text-muted">{visibles.length} visibles</span>
       </div>
 
       {routableError && (
@@ -148,10 +161,10 @@ export function Models() {
           action={<Button variant="outline" size="sm" onClick={() => { setQuery(''); setSoloEnrutables(false); setSoloSinClave(false) }}>Quitar filtros</Button>}
         />
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-line">
+        <div className="glass-panel overflow-hidden rounded-xl">
           <table className="w-full min-w-[880px] text-sm">
             <thead>
-              <tr className="border-b border-line bg-surface text-left text-xs uppercase tracking-wide text-muted">
+              <tr className="border-b border-line bg-raised/70 text-left text-xs uppercase tracking-wide text-muted">
                 <th className="px-4 py-2.5 font-medium">Modelo</th>
                 <th className="px-4 py-2.5 font-medium">Proveedor</th>
                 <th className="px-4 py-2.5 text-right font-medium">Contexto</th>
