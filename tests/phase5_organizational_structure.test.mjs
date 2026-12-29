@@ -54,8 +54,8 @@ test('organizational migration creates scoped departments and agent assignments 
       const installer = readFileSync(join(process.cwd(), 'scripts/install_nexora_m0.sql'), 'utf8')
       const etl = readFileSync(join(process.cwd(), 'scripts/etl_sqlite_to_mariadb.mjs'), 'utf8')
       assert.match(installer, /CREATE TABLE IF NOT EXISTS department_reports/)
-      assert.match(installer, /UNIQUE KEY uq_department_assignment_scope \(organization_id, department_id, id\)/)
-      assert.match(installer, /FOREIGN KEY \(organization_id, department_id, director_assignment_id\)/)
+      assert.ok(installer.includes('UNIQUE KEY uq_department_assignment_scope (organization_id, department_id, id)'))
+      assert.ok(installer.includes('FOREIGN KEY (organization_id, department_id, director_assignment_id)'))
       assert.match(etl, /'department_reports'/)
 
       for (const column of ['organization_id', 'department_id', 'director_assignment_id', 'project_id', 'created_by_user_id']) {
