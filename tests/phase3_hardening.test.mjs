@@ -139,7 +139,7 @@ function startMockUpstream() {
 }
 
 test('Fase A Hardening: workspace ROOT excluido, symlinks internos/externos, aprobaciones atómicas, permisos, historial unificado, CORS y terminal', async (t) => {
-  const tempRoot = mkdtempSync(join(tmpdir(), 'freetok-fase-a-'))
+  const tempRoot = mkdtempSync(join(tmpdir(), 'nexora-fase-a-'))
   const dataDir = join(tempRoot, 'data')
   const workspacesRoot = join(dataDir, 'workspaces')
   const repoDir = join(workspacesRoot, 'sec-repo')
@@ -154,7 +154,7 @@ test('Fase A Hardening: workspace ROOT excluido, symlinks internos/externos, apr
   writeFileSync(join(repoDir, 'normal.txt'), 'hola mundo\n', 'utf8')
 
   spawnSync('git', ['init'], { cwd: repoDir, shell: false })
-  spawnSync('git', ['config', 'user.email', 'sec@freetok.local'], { cwd: repoDir, shell: false })
+  spawnSync('git', ['config', 'user.email', 'sec@nexora.local'], { cwd: repoDir, shell: false })
   spawnSync('git', ['config', 'user.name', 'Sec Bot'], { cwd: repoDir, shell: false })
   spawnSync('git', ['add', 'normal.txt'], { cwd: repoDir, shell: false })
   spawnSync('git', ['commit', '-m', 'init'], { cwd: repoDir, shell: false })
@@ -170,15 +170,15 @@ test('Fase A Hardening: workspace ROOT excluido, symlinks internos/externos, apr
   const serverPort = 5600 + Math.floor(Math.random() * 400)
   const baseUrl = `http://127.0.0.1:${serverPort}`
 
-  // Boot WITHOUT FREETOK_WORKSPACE_ROOT so we verify default allowed_roots excludes server ROOT!
+  // Boot WITHOUT NEXORA_WORKSPACE_ROOT so we verify default allowed_roots excludes server ROOT!
   const child = spawn(process.execPath, ['server/src/index.js'], {
     env: {
       ...process.env,
       PORT: String(serverPort),
-      FREETOK_DATA: dataDir,
-      FREETOK_WORKSPACE_ROOT: '',
-      FREETOK_ALLOW_SELF_WORKSPACE: '0',
-      FREETOK_AGENT_RETRY_DELAY_MS: '15',
+      NEXORA_DATA: dataDir,
+      NEXORA_WORKSPACE_ROOT: '',
+      NEXORA_ALLOW_SELF_WORKSPACE: '0',
+      NEXORA_AGENT_RETRY_DELAY_MS: '15',
       WEB_ORIGIN: baseUrl,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -225,14 +225,14 @@ test('Fase A Hardening: workspace ROOT excluido, symlinks internos/externos, apr
   const regRes = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: 'sec@freetok.test', password: 'password123' }),
+    body: JSON.stringify({ email: 'sec@nexora.test', password: 'password123' }),
   })
   assert.equal(regRes.status, 201)
   const cookie = cookieFrom(regRes)
 
   // Seed mock provider
   const { DatabaseSync } = await import('node:sqlite')
-  const testDb = new DatabaseSync(join(dataDir, 'freetok.db'))
+  const testDb = new DatabaseSync(join(dataDir, 'nexora.db'))
   testDb.exec(`
     UPDATE providers SET enabled = 0 WHERE source = 'builtin';
     INSERT INTO providers (id, name, base_url, needs_key, keyless_chat, enabled, source, cost_tier, rpm)
@@ -242,7 +242,7 @@ test('Fase A Hardening: workspace ROOT excluido, symlinks internos/externos, apr
   `)
   testDb.close()
 
-  // 2. Default allowed_roots must NOT contain FreeTok server ROOT
+  // 2. Default allowed_roots must NOT contain NEXORA server ROOT
   const catRes = await fetch(`${baseUrl}/api/tools/catalog`, { headers: { cookie } })
   assert.equal(catRes.status, 200)
   const catBody = await catRes.json()
@@ -385,7 +385,7 @@ test('Fase A Hardening: workspace ROOT excluido, symlinks internos/externos, apr
   const { approval: app2 } = await pending2.json()
 
   // Simulate an 'approved' unconsumed row and fire 3 concurrent execute requests
-  const raceDb = new DatabaseSync(join(dataDir, 'freetok.db'))
+  const raceDb = new DatabaseSync(join(dataDir, 'nexora.db'))
   raceDb.prepare(`UPDATE approvals SET status = 'approved', decided_at = ? WHERE id = ?`).run(Date.now(), app2.id)
   raceDb.close()
 
@@ -524,17 +524,17 @@ test('Fase A Hardening: workspace ROOT excluido, symlinks internos/externos, apr
 
 test('Fase A Hardening: modos seguros de registro (first_user, invite, closed) y rate limiting auth', async (t) => {
   // Mode 1: first_user + tight auth rate limit
-  const temp1 = mkdtempSync(join(tmpdir(), 'freetok-reg-first-'))
+  const temp1 = mkdtempSync(join(tmpdir(), 'nexora-reg-first-'))
   const port1 = 5900 + Math.floor(Math.random() * 200)
   const url1 = `http://127.0.0.1:${port1}`
   const child1 = spawn(process.execPath, ['server/src/index.js'], {
     env: {
       ...process.env,
       PORT: String(port1),
-      FREETOK_DATA: temp1,
+      NEXORA_DATA: temp1,
       WEB_ORIGIN: url1,
-      FREETOK_REGISTRATION_MODE: 'first_user',
-      FREETOK_RATE_LIMIT_AUTH_MAX: '3',
+      NEXORA_REGISTRATION_MODE: 'first_user',
+      NEXORA_RATE_LIMIT_AUTH_MAX: '3',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -552,7 +552,7 @@ test('Fase A Hardening: modos seguros de registro (first_user, invite, closed) y
   const firstReg = await fetch(`${url1}/api/auth/register`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: 'admin@freetok.test', password: 'password123' }),
+    body: JSON.stringify({ email: 'admin@nexora.test', password: 'password123' }),
   })
   assert.equal(firstReg.status, 201)
 
@@ -562,7 +562,7 @@ test('Fase A Hardening: modos seguros de registro (first_user, invite, closed) y
   const secondReg = await fetch(`${url1}/api/auth/register`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: 'intruder@freetok.test', password: 'password123' }),
+    body: JSON.stringify({ email: 'intruder@nexora.test', password: 'password123' }),
   })
   assert.equal(secondReg.status, 403)
 
@@ -571,30 +571,30 @@ test('Fase A Hardening: modos seguros de registro (first_user, invite, closed) y
     const r = await fetch(`${url1}/api/auth/login`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: 'admin@freetok.test', password: 'wrongpass' }),
+      body: JSON.stringify({ email: 'admin@nexora.test', password: 'wrongpass' }),
     })
     assert.equal(r.status, 401)
   }
   const limited = await fetch(`${url1}/api/auth/login`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: 'admin@freetok.test', password: 'wrongpass' }),
+    body: JSON.stringify({ email: 'admin@nexora.test', password: 'wrongpass' }),
   })
   assert.equal(limited.status, 429)
   assert.ok(Number(limited.headers.get('retry-after')) >= 1)
 
   // Mode 2: invite mode
-  const temp2 = mkdtempSync(join(tmpdir(), 'freetok-reg-invite-'))
+  const temp2 = mkdtempSync(join(tmpdir(), 'nexora-reg-invite-'))
   const port2 = port1 + 250
   const url2 = `http://127.0.0.1:${port2}`
   const child2 = spawn(process.execPath, ['server/src/index.js'], {
     env: {
       ...process.env,
       PORT: String(port2),
-      FREETOK_DATA: temp2,
+      NEXORA_DATA: temp2,
       WEB_ORIGIN: url2,
-      FREETOK_REGISTRATION_MODE: 'invite',
-      FREETOK_INVITE_CODE: 'ftk-invite-2026',
+      NEXORA_REGISTRATION_MODE: 'invite',
+      NEXORA_INVITE_CODE: 'nxr-invite-2026',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
@@ -608,14 +608,14 @@ test('Fase A Hardening: modos seguros de registro (first_user, invite, closed) y
   const noCode = await fetch(`${url2}/api/auth/register`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: 'user1@freetok.test', password: 'password123' }),
+    body: JSON.stringify({ email: 'user1@nexora.test', password: 'password123' }),
   })
   assert.equal(noCode.status, 403)
 
   const validCode = await fetch(`${url2}/api/auth/register`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: 'user1@freetok.test', password: 'password123', invite_code: 'ftk-invite-2026' }),
+    body: JSON.stringify({ email: 'user1@nexora.test', password: 'password123', invite_code: 'nxr-invite-2026' }),
   })
   assert.equal(validCode.status, 201)
 })
