@@ -629,6 +629,13 @@ test('organization API initializes and protects the executive reporting hierarch
     })
     assert.equal(ownedProjectWorkspaceOverride.status, 409)
     assert.equal((await ownedProjectWorkspaceOverride.json()).error.type, 'workspace_project_path_mismatch')
+
+    const foreignWorkspaceProjectPatch = await fetch(`${baseUrl}/api/projects/${attackerProject.id}`, {
+      method: 'PATCH', headers: secondaryHeaders,
+      body: JSON.stringify({ workspace_path: isolatedWorkspacePath }),
+    })
+    assert.equal(foreignWorkspaceProjectPatch.status, 409)
+    assert.equal((await foreignWorkspaceProjectPatch.json()).error.type, 'workspace_project_isolation_required')
     const directJointProjectToolCall = await fetch(`${baseUrl}/api/tools/execute`, {
       method: 'POST',
       headers: secondaryHeaders,
