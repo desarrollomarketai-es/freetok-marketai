@@ -160,7 +160,7 @@ test('M0 MariaDB installer and ETL preserve organization departments and agent h
   const ddl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/install_nexora_m0.sql'), 'utf8')
   const etl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/etl_sqlite_to_mariadb.mjs'), 'utf8')
 
-  const departments = ddl.match(/CREATE TABLE IF NOT EXISTS departments \(([\\s\\S]*?)\) ENGINE=InnoDB/)
+  const departments = ddl.match(/CREATE TABLE IF NOT EXISTS departments \(([\s\S]*?)\) ENGINE=InnoDB/)
   const assignments = ddl.match(/CREATE TABLE IF NOT EXISTS department_agent_assignments \(([\\s\\S]*?)\) ENGINE=InnoDB/)
   assert.ok(departments, 'MariaDB installer must create departments')
   assert.ok(assignments, 'MariaDB installer must create department_agent_assignments')
