@@ -515,8 +515,8 @@ test('organization API initializes and protects the executive reporting hierarch
     // A director change after all approvals must invalidate the execution gate,
     // even when the changed department has no currently mapped task.
     const technologyDirectorAssignment = approvalDb.prepare(
-      'SELECT id FROM department_agent_assignments WHERE organization_id = ? AND department_id = ? AND enabled = 1 AND is_department_head = 1',
-    ).get(organizationId, technologyDept.id)
+      'SELECT da.id FROM department_agent_assignments da JOIN department_collaboration_projects cp ON cp.target_department_id = da.department_id AND cp.organization_id = da.organization_id WHERE cp.id = ? AND da.enabled = 1 AND da.is_department_head = 1',
+    ).get(jointProject.id)
     assert.ok(technologyDirectorAssignment)
     approvalDb.prepare('UPDATE department_agent_assignments SET enabled = 0 WHERE id = ?').run(technologyDirectorAssignment.id)
     const runAfterDirectorChange = await fetch(`${baseUrl}/api/executive/collaboration-projects/${jointProject.id}/run`, {
