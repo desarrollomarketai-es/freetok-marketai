@@ -143,7 +143,7 @@ Las herramientas actuales se agrupan por nivel de riesgo:
   - `delete_file` y `git_commit`: Siempre requieren aprobación humana.
   - `run_command`: Ejecución sin shell sujeta a lista blanca; comandos mutantes o externos requieren aprobación.
   - `memory_save` con scope `global`: Requiere aprobación humana obligatoria, decidible únicamente por `owner`.
-  - `opencode_run`: Herramienta externa opcional, aislada y bajo aprobación obligatoria (prescindible para los agentes propios).
+  - La ejecución de agentes y herramientas se realiza mediante componentes nativos de NEXORA, sin dependencia de OpenCode ni ECC.
 
 ---
 
