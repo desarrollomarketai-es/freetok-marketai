@@ -28,16 +28,23 @@ const modelBlocked = new Map()
 // espera se duplica por cada cuelgue seguido y vuelve a cero con la primera
 // respuesta buena, así que un muerto queda fuera sin tocar la base de datos.
 const colgadas = new Map()
-function castigoPorCuelgue(providerId) {
-  const n = (colgadas.get(providerId) ?? 0) + 1
-  colgadas.set(providerId, n)
+function stateOptions(candidate) {
+  return { userId: candidate.user_id, keyed: Boolean(candidate.key_row) }
+}
+
+function castigoPorCuelgue(providerId, options = {}) {
+  const scope = options.keyed ? `user:${options.userId}` : 'shared'
+  const key = `${scope}::${providerId}`
+  const n = (colgadas.get(key) ?? 0) + 1
+  colgadas.set(key, n)
   return Math.min(COOLDOWN_MS * 2 ** (n - 1), 30 * 60_000)
 }
 
-export function healthSnapshot() {
+export function healthSnapshot(userId = null) {
   const now = Date.now()
+  const modelPrefix = userId == null ? 'shared::' : `user:${userId}::`
   return {
-    providers: Object.fromEntries(activeParked().map((row) => [
+    providers: Object.fromEntries(activeParked(userId).map((row) => [
       row.provider_id,
       {
         status: row.status,
@@ -48,17 +55,19 @@ export function healthSnapshot() {
       },
     ])),
     models: Object.fromEntries([...modelBlocked.entries()]
-      .filter(([, until]) => until > now)
-      .map(([key, until]) => [key, { retry_in_ms: until - now }])),
+      .filter(([key, until]) => until > now && (key.startsWith(modelPrefix) || (userId != null && key.startsWith('shared::'))))
+      .map(([key, until]) => [key.slice(key.indexOf('::') + 2), { retry_in_ms: until - now }])),
   }
 }
 
-function blockModel(providerId, modelId, ms = COOLDOWN_MS) {
-  modelBlocked.set(`${providerId}::${modelId}`, Date.now() + ms)
+function blockModel(providerId, modelId, ms = COOLDOWN_MS, options = {}) {
+  const scope = options.keyed ? `user:${options.userId}` : 'shared'
+  modelBlocked.set(`${scope}::${providerId}::${modelId}`, Date.now() + ms)
 }
 
-function isModelBlocked(providerId, modelId) {
-  const key = `${providerId}::${modelId}`
+function isModelBlocked(providerId, modelId, options = {}) {
+  const scope = options.keyed ? `user:${options.userId}` : 'shared'
+  const key = `${scope}::${providerId}::${modelId}`
   const until = modelBlocked.get(key)
   if (!until) return false
   if (until <= Date.now()) { modelBlocked.delete(key); return false }
@@ -150,8 +159,8 @@ function candidatesFor(userId, requested, { promptTokens = 0, profile: explicitP
       promptTokens,
       outputReserve: OUTPUT_RESERVE,
       requirements,
-      isProviderParked: isParked,
-      isModelBlocked,
+      isProviderParked: (providerId, options) => isParked(providerId, options),
+      isModelBlocked: (providerId, modelId, options) => isModelBlocked(providerId, modelId, options),
     })
     const seen = new Set()
     const picked = []
@@ -174,16 +183,16 @@ function candidatesFor(userId, requested, { promptTokens = 0, profile: explicitP
     promptTokens,
     outputReserve: OUTPUT_RESERVE,
     requirements,
-    isProviderParked: isParked,
-    isModelBlocked,
+    isProviderParked: (providerId, options) => isParked(providerId, options),
+    isModelBlocked: (providerId, modelId, options) => isModelBlocked(providerId, modelId, options),
   })
   const scoredRespaldo = scoreCandidates(userId, respaldo, {
     profile,
     promptTokens,
     outputReserve: OUTPUT_RESERVE,
     requirements,
-    isProviderParked: isParked,
-    isModelBlocked,
+    isProviderParked: (providerId, options) => isParked(providerId, options),
+    isModelBlocked: (providerId, modelId, options) => isModelBlocked(providerId, modelId, options),
   }).slice(0, RESPALDO_TRIES)
 
   const candidates = [
@@ -375,6 +384,7 @@ export async function routeChatCompletion({
 
   async function tryCandidate(candidate) {
     const secret = secretFor(candidate.key_row)
+    const state = stateOptions({ ...candidate, user_id: userId })
     const payload = {
       model: candidate.model_id,
       messages,
@@ -401,14 +411,14 @@ export async function routeChatCompletion({
     } catch (err) {
       if (err?.name === 'AbortError' && signal?.aborted) throw err
       if (err?.name === 'AbortError') {
-        const castigo = castigoPorCuelgue(candidate.provider_id)
-        noteTransientFailure(candidate.provider_id, castigo, 'sin respuesta')
+        const castigo = castigoPorCuelgue(candidate.provider_id, state)
+        noteTransientFailure(candidate.provider_id, castigo, 'sin respuesta', state)
         failures.push({ provider: candidate.provider_id, model: candidate.model_id, reason: `sin respuesta en ${Math.round(UPSTREAM_TIMEOUT_MS / 1000)}s, fuera ${Math.round(castigo / 1000)}s` })
         onAttempt?.({ candidate, status: 0, latency_ms: Date.now() - started, ok: false, error: 'timeout' })
         return null
       }
-      const castigo = castigoPorCuelgue(candidate.provider_id)
-      noteTransientFailure(candidate.provider_id, castigo, 'error de red')
+      const castigo = castigoPorCuelgue(candidate.provider_id, state)
+      noteTransientFailure(candidate.provider_id, castigo, 'error de red', state)
       failures.push({ provider: candidate.provider_id, reason: `network: ${err.message}, fuera ${Math.round(castigo / 1000)}s` })
       onAttempt?.({ candidate, status: 0, latency_ms: Date.now() - started, ok: false, error: err.message })
       return null
@@ -421,9 +431,9 @@ export async function routeChatCompletion({
     recordQuota(candidate.provider_id, headerQuota)
 
     if (response.ok) {
-      clearBackoff(candidate.provider_id)
-      noteSuccess(candidate.provider_id)
-      colgadas.delete(candidate.provider_id)
+      clearBackoff(candidate.provider_id, state)
+      noteSuccess(candidate.provider_id, state)
+      colgadas.delete(`${state.keyed ? `user:${state.userId}` : 'shared'}::${candidate.provider_id}`)
       onAttempt?.({ candidate, status: response.status, latency_ms: latency, ok: true })
       return { response, candidate, latency_ms: latency, decision: { profile: profile.id, ...candidate._route } }
     }
@@ -444,20 +454,20 @@ export async function routeChatCompletion({
         // Cobra por ESTE modelo, no dice que la cuenta esté vacía: enfriar el id
         // deja que el siguiente modelo del mismo proveedor conteste. Estacionar
         // el proveedor costaba los cientos de modelos gratis que tiene al lado.
-        blockModel(candidate.provider_id, candidate.model_id, AUTH_BLOCK_MS)
+        blockModel(candidate.provider_id, candidate.model_id, AUTH_BLOCK_MS, state)
         failures.push({ provider: candidate.provider_id, model: candidate.model_id, reason: 'modelo de pago, requiere créditos' })
       } else if (isRateLimitWindow({ resetsAt, detail, limits, retryAfterMs })) {
         // Rebote corto, sin strike: un agente que va más rápido de lo permitido
         // no agotó el saldo del día y no merece perderse el tier hasta mañana.
         const wait = retryAfterMs ?? (resetsAt ? Math.max(0, resetsAt - Date.now()) : COOLDOWN_MS)
         const backoff = Math.min(Math.max(wait, 5_000), MAX_TRANSIENT_MS)
-        noteTransientFailure(candidate.provider_id, backoff, 'límite de velocidad')
+        noteTransientFailure(candidate.provider_id, backoff, 'límite de velocidad', state)
         failures.push({
           provider: candidate.provider_id, model: candidate.model_id,
           reason: `límite de velocidad, reintento en ${Math.round(backoff / 1000)}s`,
         })
       } else {
-        const parked = parkForExhaustion(candidate.provider_id, { resetsAt, limits, detail })
+        const parked = parkForExhaustion(candidate.provider_id, { resetsAt, limits, detail, ...state })
         failures.push({
           provider: candidate.provider_id, model: candidate.model_id,
           reason: `cuota agotada, en pausa hasta ${new Date(parked.parked_until).toISOString()} (${parked.basis})`,
@@ -466,12 +476,12 @@ export async function routeChatCompletion({
     } else {
       if (response.status === 401) {
         if (secret) {
-          noteTransientFailure(candidate.provider_id, 5 * 60_000, 'clave rechazada')
+          noteTransientFailure(candidate.provider_id, 5 * 60_000, 'clave rechazada', state)
         } else {
           // A keyless provider that suddenly answers 401 retired *this* tier, not
           // the whole account. Blocking the provider would take its free models
           // offline too; blocking the model lets the next candidate answer.
-          blockModel(candidate.provider_id, candidate.model_id, AUTH_BLOCK_MS)
+          blockModel(candidate.provider_id, candidate.model_id, AUTH_BLOCK_MS, state)
         }
       } else if (response.status === 403) {
         // 403 casi nunca dice "esa clave no vale": dice "esa clave no puede usar
@@ -480,12 +490,12 @@ export async function routeChatCompletion({
         // de chat sin salir en pausa con la razón "clave rechazada". Un 403 real de
         // credencial cuesta un intento por modelo; enfriar el proveedor cuesta todos
         // los demás.
-        blockModel(candidate.provider_id, candidate.model_id, AUTH_BLOCK_MS)
+        blockModel(candidate.provider_id, candidate.model_id, AUTH_BLOCK_MS, state)
       } else if (RETRYABLE.has(response.status)) {
-        noteTransientFailure(candidate.provider_id, COOLDOWN_MS, `http ${response.status}`)
+        noteTransientFailure(candidate.provider_id, COOLDOWN_MS, `http ${response.status}`, state)
       } else {
         // 400/404/422: the model or the request is the problem, not the provider.
-        blockModel(candidate.provider_id, candidate.model_id)
+        blockModel(candidate.provider_id, candidate.model_id, COOLDOWN_MS, state)
       }
       failures.push({ provider: candidate.provider_id, model: candidate.model_id, reason: `http ${response.status}: ${detail}` })
     }
@@ -494,16 +504,17 @@ export async function routeChatCompletion({
   }
 
   for (const candidate of candidates) {
-    if (isParked(candidate.provider_id)) {
-      const st = getState(candidate.provider_id)
-      if (allowBackoffRetry && st?.status === 'backoff' && !isModelBlocked(candidate.provider_id, candidate.model_id)) {
+    const state = stateOptions({ ...candidate, user_id: userId })
+    if (isParked(candidate.provider_id, state)) {
+      const st = getState(candidate.provider_id, state)
+      if (allowBackoffRetry && st?.status === 'backoff' && !isModelBlocked(candidate.provider_id, candidate.model_id, state)) {
         backoffFallbacks.push(candidate)
       } else {
         failures.push({ provider: candidate.provider_id, reason: 'sin_credito_en_pausa' })
       }
       continue
     }
-    if (isModelBlocked(candidate.provider_id, candidate.model_id)) {
+    if (isModelBlocked(candidate.provider_id, candidate.model_id, state)) {
       failures.push({ provider: candidate.provider_id, model: candidate.model_id, reason: 'model_unavailable' })
       continue
     }
