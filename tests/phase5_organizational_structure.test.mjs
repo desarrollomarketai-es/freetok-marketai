@@ -39,6 +39,12 @@ test('organizational migration creates scoped departments and agent assignments 
       for (const column of ['organization_id', 'department_id', 'director_assignment_id', 'user_id', 'conversation_id']) {
         assert.ok(officeColumns.has(column), 'Missing department director office column: ' + column)
       }
+      const projectColumns = new Set(db.prepare('PRAGMA table_info(projects)').all().map((column) => column.name))
+      assert.ok(projectColumns.has('organization_id'), 'Projects must carry their organization scope')
+      const directorProjects = new Set(db.prepare('PRAGMA table_info(department_director_projects)').all().map((column) => column.name))
+      for (const column of ['organization_id', 'department_id', 'director_assignment_id', 'project_id', 'created_by_user_id']) {
+        assert.ok(directorProjects.has(column), 'Missing department project ownership column: ' + column)
+      }
       assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0)
     `
     const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
