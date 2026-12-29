@@ -296,8 +296,16 @@ function safeJson(raw, fallback = null) {
   try { return JSON.parse(raw) } catch { return fallback }
 }
 
-function assertCurrentCollaborationTaskScope({ userId, projectId, taskId }) {
+function assertCurrentCollaborationTaskScope({ projectId, taskId }) {
   if (!taskId) return
+  const task = db.prepare('SELECT project_id FROM tasks WHERE id = ?').get(taskId)
+  if (!task) {
+    throw new WorkspaceSecurityError(
+      'La tarea ya no existe; la herramienta no puede ejecutarse.',
+      'collaboration_scope_invalid',
+      409,
+    )
+  }
   const mapping = db.prepare(`
     SELECT cp.id AS collaboration_project_id, cp.organization_id, cp.status,
       cp.plan_version, cpt.plan_version AS task_plan_version, cpt.department_id,
@@ -311,7 +319,23 @@ function assertCurrentCollaborationTaskScope({ userId, projectId, taskId }) {
     WHERE cpt.task_id = ?
     LIMIT 1
   `).get(taskId)
-  if (!mapping) return
+  if (!mapping) {
+    // Ordinary project tasks have no collaboration record and remain unaffected.
+    // If the base project is collaborative, a missing task mapping is a security
+    // invariant violation, not permission to bypass the collaboration checks.
+    const collaboration = db.prepare(`
+      SELECT id FROM department_collaboration_projects
+      WHERE project_id = ? LIMIT 1
+    `).get(task.project_id)
+    if (collaboration) {
+      throw new WorkspaceSecurityError(
+        'La tarea pertenece a un proyecto interdepartamental pero perdió su asignación autorizada.',
+        'collaboration_scope_invalid',
+        409,
+      )
+    }
+    return
+  }
 
   const expectedDirectorId = mapping.department_id === mapping.source_department_id
     ? mapping.source_director_assignment_id
@@ -641,7 +665,7 @@ export async function executeToolWithAudit({
 
   // Re-check collaboration authorization at the tool boundary, including tools
   // resumed later from a human approval, not only before/after the agent turn.
-  assertCurrentCollaborationTaskScope({ userId, projectId: project?.id ?? null, taskId })
+  assertCurrentCollaborationTaskScope({ projectId: project?.id ?? null, taskId })
 
   const workspaceRoot = workspacePath
     ? resolveProjectWorkspace({ id: project?.id ?? 'direct', workspace_path: workspacePath })
