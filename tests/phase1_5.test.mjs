@@ -86,7 +86,7 @@ async function waitForHealth(baseUrl) {
     } catch { /* wait */ }
     await new Promise((r) => setTimeout(r, 100))
   }
-  throw new Error('FreeTok server did not start in time')
+  throw new Error('NEXORA server did not start in time')
 }
 
 function cookieFrom(res) {
@@ -94,7 +94,7 @@ function cookieFrom(res) {
 }
 
 test('Fase 1.5: Costos, métricas por modelo, proveniencia, cuotas, discovery y 8 perfiles diferenciados', async (t) => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'freetok-phase15-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'nexora-phase15-'))
   const mock = await startMockDiscoveryAndChatServer()
   const serverPort = 3700 + Math.floor(Math.random() * 400)
   const baseUrl = `http://127.0.0.1:${serverPort}`
@@ -103,7 +103,7 @@ test('Fase 1.5: Costos, métricas por modelo, proveniencia, cuotas, discovery y 
     env: {
       ...process.env,
       PORT: String(serverPort),
-      FREETOK_DATA: dataDir,
+      NEXORA_DATA: dataDir,
       WEB_ORIGIN: baseUrl,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -137,7 +137,7 @@ test('Fase 1.5: Costos, métricas por modelo, proveniencia, cuotas, discovery y 
   const bearer = `Bearer ${token}`
 
   const { DatabaseSync } = await import('node:sqlite')
-  const testDb = new DatabaseSync(join(dataDir, 'freetok.db'))
+  const testDb = new DatabaseSync(join(dataDir, 'nexora.db'))
 
   // 1. Verify Kilo inherits 200 RPM from providers table and OVH has 2 RPM
   const quotaRes = await fetch(`${baseUrl}/api/usage/quota`, { headers: { cookie } })
