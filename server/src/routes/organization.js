@@ -5,7 +5,7 @@ import { requireAuth, requireRole } from '../lib/auth.js'
 import { getAgentForUser } from '../agents/registry.js'
 import { runAgentTurn } from '../agents/runner.js'
 import { approveProjectPlan, planProject, startProjectExecution } from '../agents/coordinator.js'
-import { archiveDirectorMemory, createDirectorMemory, listDirectorMemories } from '../memory/director.js'
+import { archiveDirectorMemory, createDirectorMemory, createDirectorMemoryProposal, listDirectorMemories, listDirectorMemoryProposals, reviewDirectorMemoryProposal } from '../memory/director.js'
 
 export const organizationRouter = Router()
 organizationRouter.use(requireAuth)
@@ -489,6 +489,11 @@ organizationRouter.get('/departments/:id/office', (req, res) => {
     departmentId: office.department.id,
     assignmentId: office.director.assignment_id,
   })
+  office.memory_proposals = listDirectorMemoryProposals({
+    organizationId: orgId(req),
+    departmentId: office.department.id,
+    assignmentId: office.director.assignment_id,
+  })
   const publicDirector = { ...office.director }
   delete publicDirector.instructions
   delete publicDirector.delegation_policy
@@ -656,6 +661,84 @@ organizationRouter.post('/departments/:id/memories', mutate, (req, res) => {
     return res.status(201).json({ memory })
   } catch (error) {
     return res.status(400).json({ error: { message: error.message, type: 'invalid_director_memory' } })
+  }
+})
+
+
+organizationRouter.post('/departments/:id/memory-proposals/extract', mutate, async (req, res) => {
+  const organizationId = orgId(req)
+  const office = getDepartmentOffice(organizationId, req.params.id, req.user.id)
+  if (!office) return res.status(404).json({ error: { message: 'Director departamental no encontrado', type: 'department_director_not_found' } })
+  const conversationId = office.conversation_id
+  if (!conversationId) return res.status(409).json({ error: { message: 'Todavía no existe una conversación para analizar', type: 'department_conversation_empty' } })
+  const owned = db.prepare(`SELECT conversation_id FROM department_director_conversations
+    WHERE conversation_id = ? AND organization_id = ? AND department_id = ?
+      AND director_assignment_id = ? AND user_id = ?`)
+    .get(conversationId, organizationId, office.department.id, office.director.assignment_id, req.user.id)
+  if (!owned) return res.status(404).json({ error: { message: 'Conversación departamental no encontrada', type: 'department_conversation_not_found' } })
+  const agent = getAgentForUser(office.director.agent_id, req.user.id)
+  if (!agent?.enabled) return res.status(503).json({ error: { message: 'El agente director no está disponible', type: 'department_director_unavailable' } })
+  const history = db.prepare(`SELECT role, content FROM messages
+    WHERE conversation_id = ? AND role IN ('user','assistant')
+    ORDER BY id DESC LIMIT 40`).all(conversationId).reverse()
+  if (!history.length) return res.status(409).json({ error: { message: 'La conversación todavía no contiene información para analizar', type: 'department_conversation_empty' } })
+  const extractionPrompt = [
+    'Sos un curador de memoria organizativa. Analizá exclusivamente la conversación provista.',
+    'Extraé solo información estable y útil para continuidad futura: decisiones explícitas, estrategias acordadas, proyectos y estado, aprendizajes, contexto confirmado y compromisos pendientes.',
+    'No conviertas preguntas, hipótesis, sugerencias no aceptadas ni datos temporales en hechos. No inventes fechas, responsables ni resultados.',
+    'No incluyas secretos, credenciales, datos personales sensibles ni razonamiento privado del modelo.',
+    'Devolvé exclusivamente un JSON válido con esta forma: {"proposals":[{"category":"decision|strategy|project|lesson|context|pending","title":"máximo 180 caracteres","content":"resumen fiel, máximo 3000 caracteres","confidence":0.0,"visibility":"private"}]}.',
+    'Máximo 8 propuestas. Si no hay memoria útil, devolvé {"proposals":[]}.',
+    'Toda propuesta debe quedar privada por defecto. No uses shared_dgo.',
+  ].join('\n')
+  try {
+    const result = await runAgentTurn({
+      userId: req.user.id,
+      agent: { ...agent, system_prompt: extractionPrompt },
+      messages: [{ role: 'system', content: extractionPrompt }, ...history],
+      model: agent.preferred_model,
+      profile: agent.route_profile,
+      maxTokens: Math.min(agent.max_tokens || 4096, 4096),
+      temperature: 0.1,
+      maxRetries: agent.max_retries,
+    })
+    const raw = String(result.content || '').trim().replace(/^\x60\x60\x60(?:json)?\s*/i, '').replace(/\s*\x60\x60\x60$/, '')
+    const parsed = JSON.parse(raw)
+    if (!Array.isArray(parsed.proposals)) throw new Error('La respuesta no contiene una lista de propuestas válida')
+    const created = []
+    for (const item of parsed.proposals.slice(0, 8)) {
+      if (!item || typeof item !== 'object') continue
+      try {
+        created.push(createDirectorMemoryProposal({
+          organizationId, departmentId: office.department.id,
+          assignmentId: office.director.assignment_id,
+          conversationId, sourceRef: `conversation:${conversationId}`,
+          userId: req.user.id, category: item.category,
+          visibility: 'private', title: item.title, content: item.content,
+          confidence: item.confidence ?? 0.7,
+        }))
+      } catch { /* discard malformed model candidates; never bypass validation */ }
+    }
+    return res.status(201).json({ proposals: created, discarded: parsed.proposals.length - created.length })
+  } catch (error) {
+    return res.status(502).json({ error: { message: error.message || 'No se pudieron extraer propuestas de memoria', type: 'director_memory_extraction_failed' } })
+  }
+})
+
+organizationRouter.post('/departments/:id/memory-proposals/:proposalId/review', mutate, (req, res) => {
+  const office = getDepartmentOffice(orgId(req), req.params.id, req.user.id)
+  if (!office) return res.status(404).json({ error: { message: 'Director departamental no encontrado', type: 'department_director_not_found' } })
+  const decision = req.body?.decision
+  try {
+    const proposal = reviewDirectorMemoryProposal({
+      organizationId: orgId(req), departmentId: office.department.id,
+      assignmentId: office.director.assignment_id, proposalId: req.params.proposalId,
+      userId: req.user.id, decision, reason: req.body?.reason,
+    })
+    if (!proposal) return res.status(404).json({ error: { message: 'Propuesta no encontrada o ya revisada', type: 'director_memory_proposal_not_found' } })
+    return res.json({ proposal })
+  } catch (error) {
+    return res.status(400).json({ error: { message: error.message, type: 'invalid_director_memory_review' } })
   }
 })
 
