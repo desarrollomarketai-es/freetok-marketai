@@ -991,6 +991,39 @@ CREATE TABLE IF NOT EXISTS department_reports (
     REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS department_collaboration_requests (
+  id                            CHAR(36) NOT NULL,
+  organization_id               VARCHAR(64) NOT NULL,
+  source_department_id          CHAR(36) NOT NULL,
+  source_director_assignment_id CHAR(36) NOT NULL,
+  target_department_id          CHAR(36) NOT NULL,
+  title                         VARCHAR(180) NOT NULL,
+  justification                 VARCHAR(3000) NOT NULL,
+  requested_scope               VARCHAR(5000) NOT NULL,
+  status                        ENUM('pending','approved','rejected','cancelled') NOT NULL DEFAULT 'pending',
+  decision_note                 VARCHAR(3000) NOT NULL DEFAULT '',
+  created_by_user_id            BIGINT UNSIGNED NOT NULL,
+  reviewed_by_user_id           BIGINT UNSIGNED NULL,
+  created_at                    BIGINT UNSIGNED NOT NULL,
+  updated_at                    BIGINT UNSIGNED NOT NULL,
+  reviewed_at                   BIGINT UNSIGNED NULL,
+  PRIMARY KEY (id),
+  KEY idx_department_collaboration_dgo (organization_id, status, created_at),
+  KEY idx_department_collaboration_source (organization_id, source_department_id, source_director_assignment_id, status, created_at),
+  KEY idx_department_collaboration_target (organization_id, target_department_id, status, created_at),
+  CONSTRAINT fk_collaboration_source_department FOREIGN KEY (organization_id, source_department_id)
+    REFERENCES departments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collaboration_target_department FOREIGN KEY (organization_id, target_department_id)
+    REFERENCES departments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collaboration_source_director FOREIGN KEY (organization_id, source_department_id, source_director_assignment_id)
+    REFERENCES department_agent_assignments(organization_id, department_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collaboration_creator FOREIGN KEY (created_by_user_id)
+    REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collaboration_reviewer FOREIGN KEY (reviewed_by_user_id)
+    REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT chk_collaboration_distinct_departments CHECK (source_department_id <> target_department_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS schema_migrations (
   version          VARCHAR(120) NOT NULL,
   name             VARCHAR(255) NOT NULL,
