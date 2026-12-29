@@ -88,3 +88,19 @@ test('Verify DDL contains X.509 mTLS user provisioning for H-01 and H-08', () =>
   assert.ok(content.includes('SUBJECT'), 'Must enforce X.509 mTLS subject for system principal')
   assert.ok(content.includes("CREATE USER IF NOT EXISTS 'nexora_app_m0'"), 'Must provision nexora_app_m0')
 })
+
+
+test('M0 DDL includes provider quota state used by the runtime', () => {
+  const ddlPath = path.resolve(process.cwd(), 'scripts/install_nexora_m0.sql')
+  const ddl = fs.readFileSync(ddlPath, 'utf8')
+  const quotaRuntimePath = path.resolve(process.cwd(), 'server/src/lib/quota.js')
+  const quotaRuntime = fs.readFileSync(quotaRuntimePath, 'utf8')
+
+  assert.match(quotaRuntime, /CREATE TABLE IF NOT EXISTS quota_state/)
+  assert.match(ddl, /CREATE TABLE IF NOT EXISTS quota_state/)
+  assert.match(ddl, /CONSTRAINT fk_quota_state_provider FOREIGN KEY \(provider_id\)/)
+  assert.match(ddl, /REFERENCES providers\(id\) ON DELETE CASCADE/)
+  for (const column of ['requests_remaining', 'requests_total', 'tokens_remaining', 'tokens_total', 'resets_at', 'source', 'detail', 'observed_at']) {
+    assert.match(ddl, new RegExp('\\b' + column + '\\b'), `quota_state must define ${column}`)
+  }
+})
