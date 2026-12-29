@@ -957,6 +957,39 @@ CREATE TABLE IF NOT EXISTS department_director_memory_proposals (
   CONSTRAINT chk_director_proposal_confidence CHECK (confidence >= 0 AND confidence <= 1)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS department_reports (
+  id                     CHAR(36) NOT NULL,
+  organization_id        VARCHAR(64) NOT NULL,
+  department_id          CHAR(36) NOT NULL,
+  director_assignment_id CHAR(36) NOT NULL,
+  source_project_id      CHAR(36) NULL,
+  source_execution_id    CHAR(36) NULL,
+  category               ENUM('summary','progress','decision','risk','need') NOT NULL,
+  priority               ENUM('low','normal','high','critical') NOT NULL DEFAULT 'normal',
+  title                  VARCHAR(180) NOT NULL,
+  summary                VARCHAR(2000) NOT NULL,
+  details                MEDIUMTEXT NOT NULL,
+  status                 ENUM('draft','published','archived') NOT NULL DEFAULT 'draft',
+  created_by_user_id     BIGINT UNSIGNED NOT NULL,
+  published_by_user_id   BIGINT UNSIGNED NULL,
+  created_at             BIGINT UNSIGNED NOT NULL,
+  updated_at             BIGINT UNSIGNED NOT NULL,
+  published_at           BIGINT UNSIGNED NULL,
+  PRIMARY KEY (id),
+  KEY idx_department_reports_dgo (organization_id, status, published_at),
+  KEY idx_department_reports_department (organization_id, department_id, director_assignment_id, status, created_at),
+  CONSTRAINT fk_department_report_department FOREIGN KEY (organization_id, department_id)
+    REFERENCES departments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_report_assignment FOREIGN KEY (organization_id, director_assignment_id)
+    REFERENCES department_agent_assignments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_report_project FOREIGN KEY (organization_id, source_project_id)
+    REFERENCES projects(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_report_creator FOREIGN KEY (created_by_user_id)
+    REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_report_publisher FOREIGN KEY (published_by_user_id)
+    REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS schema_migrations (
   version          VARCHAR(120) NOT NULL,
   name             VARCHAR(255) NOT NULL,
