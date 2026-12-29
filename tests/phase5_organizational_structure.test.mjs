@@ -64,7 +64,7 @@ test('organizational migration creates scoped departments and agent assignments 
       }
       const collaborationForeignKeys = db.prepare('PRAGMA foreign_key_list(department_collaboration_requests)').all()
       const sourceDirectorForeignKeys = collaborationForeignKeys.filter((foreignKey) => foreignKey.table === 'department_agent_assignments')
-      assert.deepEqual(sourceDirectorForeignKeys.map((foreignKey) => foreignKey.from).sort(), ['source_department_id', 'source_director_assignment_id', 'organization_id'])
+      assert.deepEqual(sourceDirectorForeignKeys.map((foreignKey) => foreignKey.from).sort(), ['organization_id', 'source_department_id', 'source_director_assignment_id'])
       assert.match(installer, /CREATE TABLE IF NOT EXISTS department_collaboration_requests/)
       assert.ok(installer.includes('FOREIGN KEY (organization_id, source_department_id, source_director_assignment_id)'))
       assert.match(etl, /'department_collaboration_requests'/)
