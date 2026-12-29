@@ -296,6 +296,67 @@ function safeJson(raw, fallback = null) {
   try { return JSON.parse(raw) } catch { return fallback }
 }
 
+function assertCurrentCollaborationTaskScope({ userId, projectId, taskId }) {
+  if (!taskId) return
+  const mapping = db.prepare(`
+    SELECT cp.id AS collaboration_project_id, cp.organization_id, cp.status,
+      cp.plan_version, cpt.plan_version AS task_plan_version, cpt.department_id,
+      cpt.director_assignment_id, cp.source_department_id, cp.target_department_id,
+      cp.source_director_assignment_id, cp.target_director_assignment_id,
+      t.project_id, t.user_id
+    FROM department_collaboration_project_tasks cpt
+    JOIN department_collaboration_projects cp
+      ON cp.id = cpt.collaboration_project_id AND cp.organization_id = cpt.organization_id
+    JOIN tasks t ON t.id = cpt.task_id
+    WHERE cpt.task_id = ?
+    LIMIT 1
+  `).get(taskId)
+  if (!mapping) return
+
+  const expectedDirectorId = mapping.department_id === mapping.source_department_id
+    ? mapping.source_director_assignment_id
+    : mapping.department_id === mapping.target_department_id
+      ? mapping.target_director_assignment_id : null
+  const approvals = db.prepare(`
+    SELECT COUNT(*) AS total, COUNT(DISTINCT stage) AS stages
+    FROM department_collaboration_project_approvals
+    WHERE organization_id = ? AND collaboration_project_id = ?
+      AND plan_version = ? AND decision = 'approved'
+  `).get(mapping.organization_id, mapping.collaboration_project_id, mapping.plan_version)
+  const validDirector = expectedDirectorId && db.prepare(`
+    SELECT da.id FROM department_agent_assignments da
+    JOIN agents a ON a.id = da.agent_id AND a.user_id IS NULL
+      AND a.source = 'builtin' AND a.enabled = 1
+    JOIN departments d ON d.id = da.department_id
+      AND d.organization_id = da.organization_id AND d.status = 'active'
+    WHERE da.id = ? AND da.organization_id = ? AND da.department_id = ?
+      AND da.enabled = 1 AND da.is_department_head = 1
+  `).get(expectedDirectorId, mapping.organization_id, mapping.department_id)
+  const validSpecialist = db.prepare(`
+    SELECT da.id FROM department_agent_assignments da
+    JOIN agents a ON a.id = da.agent_id AND a.user_id IS NULL
+      AND a.source = 'builtin' AND a.enabled = 1
+    JOIN departments d ON d.id = da.department_id
+      AND d.organization_id = da.organization_id AND d.status = 'active'
+    WHERE da.organization_id = ? AND da.department_id = ?
+      AND da.agent_id = (SELECT assigned_agent_id FROM tasks WHERE id = ?)
+      AND da.enabled = 1 AND da.is_department_head = 0
+  `).get(mapping.organization_id, mapping.department_id, taskId)
+
+  const valid = mapping.status === 'ready' &&
+    mapping.plan_version === mapping.task_plan_version &&
+    mapping.project_id === projectId && mapping.user_id === userId &&
+    Number(approvals.total) === 3 && Number(approvals.stages) === 3 &&
+    Boolean(validDirector) && Boolean(validSpecialist)
+  if (!valid) {
+    throw new WorkspaceSecurityError(
+      'La autorización del proyecto interdepartamental cambió; la herramienta no puede ejecutarse.',
+      'collaboration_scope_invalid',
+      409,
+    )
+  }
+}
+
 export function assessToolRisk({ toolName, args = {}, workspaceRoot, projectPolicy = {}, agent = null, hasProject = false }) {
   const def = TOOL_BY_NAME.get(toolName)
   if (!def) {
@@ -577,6 +638,10 @@ export async function executeToolWithAudit({
   if (agent && Array.isArray(agent.allowed_tools) && !agent.allowed_tools.includes(toolName)) {
     throw new WorkspaceSecurityError(`El agente "${agent.name}" no tiene permiso para usar "${toolName}"`, 'tool_not_allowed', 403)
   }
+
+  // Re-check collaboration authorization at the tool boundary, including tools
+  // resumed later from a human approval, not only before/after the agent turn.
+  assertCurrentCollaborationTaskScope({ userId, projectId: project?.id ?? null, taskId })
 
   const workspaceRoot = workspacePath
     ? resolveProjectWorkspace({ id: project?.id ?? 'direct', workspace_path: workspacePath })
