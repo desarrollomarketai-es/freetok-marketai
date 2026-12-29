@@ -582,6 +582,19 @@ test('organization API initializes and protects the executive reporting hierarch
       mappingBeforeRemoval.plan_version,
     )
 
+    // Project-level tool calls cannot bypass the task-scoped workflow by omitting task_id.
+    const directJointProjectToolCall = await fetch(`${baseUrl}/api/tools/execute`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        project_id: jointProject.project_id,
+        tool_name: 'list_files',
+        args: { path: '.' },
+      }),
+    })
+    assert.equal(directJointProjectToolCall.status, 409)
+    assert.equal((await directJointProjectToolCall.json()).error.type, 'collaboration_scope_invalid')
+
     // A director change after all approvals must invalidate the execution gate,
     // even when the changed department has no currently mapped task.
     const technologyDirectorAssignment = approvalDb.prepare(
