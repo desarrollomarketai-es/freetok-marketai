@@ -21,6 +21,10 @@ export function DepartmentOffice() {
   const [planning, setPlanning] = useState(false)
   const [approvingPlanId, setApprovingPlanId] = useState<string | null>(null)
   const [runningPlanId, setRunningPlanId] = useState<string | null>(null)
+  const [memoryTitle, setMemoryTitle] = useState('')
+  const [memoryContent, setMemoryContent] = useState('')
+  const [memoryVisibility, setMemoryVisibility] = useState<'private' | 'shared_dgo'>('private')
+  const [savingMemory, setSavingMemory] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -70,6 +74,35 @@ export function DepartmentOffice() {
       setError(err instanceof ApiError ? err.message : 'No se pudo contactar al director departamental')
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function saveMemory(event: React.FormEvent) {
+    event.preventDefault()
+    if (!memoryTitle.trim() || !memoryContent.trim() || savingMemory || !office) return
+    setSavingMemory(true)
+    setError(null)
+    try {
+      const result = await api.post<{ memory: DepartmentOfficeData['memories'][number] }>(
+        `/api/organization/departments/${departmentId}/memories`,
+        { title: memoryTitle, content: memoryContent, category: 'context', visibility: memoryVisibility, confidence: 0.9 },
+      )
+      setOffice((current) => current ? { ...current, memories: [result.memory, ...current.memories] } : current)
+      setMemoryTitle('')
+      setMemoryContent('')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo guardar la memoria')
+    } finally {
+      setSavingMemory(false)
+    }
+  }
+
+  async function archiveMemory(memoryId: string) {
+    try {
+      await api.post(`/api/organization/departments/${departmentId}/memories/${memoryId}/archive`)
+      setOffice((current) => current ? { ...current, memories: current.memories.filter((item) => item.id !== memoryId) } : current)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo archivar la memoria')
     }
   }
 
@@ -263,6 +296,35 @@ export function DepartmentOffice() {
         </Card>
 
         <div className="space-y-4">
+          <Card className="space-y-3">
+            <div>
+              <h2 className="text-xs font-semibold text-ink">Memoria del director</h2>
+              <p className="mt-1 text-[10px] leading-4 text-muted">Contexto persistente de esta instancia. Lo compartido queda visible para Dirección General.</p>
+            </div>
+            {!isViewer && (
+              <form onSubmit={saveMemory} className="space-y-2">
+                <input value={memoryTitle} onChange={(event) => setMemoryTitle(event.target.value)} placeholder="Título / decisión / aprendizaje" maxLength={180} className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink" />
+                <textarea value={memoryContent} onChange={(event) => setMemoryContent(event.target.value)} placeholder="Información que el director debe conservar…" rows={3} maxLength={8000} className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink" />
+                <select value={memoryVisibility} onChange={(event) => setMemoryVisibility(event.target.value as 'private' | 'shared_dgo')} className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink">
+                  <option value="private">Privada del departamento</option>
+                  <option value="shared_dgo">Compartir con Dirección General</option>
+                </select>
+                <Button type="submit" size="sm" loading={savingMemory} disabled={!memoryTitle.trim() || !memoryContent.trim()} block>Guardar memoria</Button>
+              </form>
+            )}
+            <div className="space-y-2">
+              {office.memories.length === 0 ? <p className="text-xs text-muted">Todavía no hay memorias validadas.</p> : office.memories.map((memory) => (
+                <div key={memory.id} className="rounded-lg border border-line p-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-xs font-medium text-ink">{memory.title}</p>
+                    <span className="shrink-0 text-[9px] text-muted">{memory.visibility === 'shared_dgo' ? 'Compartida' : 'Privada'}</span>
+                  </div>
+                  <p className="mt-1 whitespace-pre-wrap text-[11px] leading-4 text-muted">{memory.content}</p>
+                  {!isViewer && <button type="button" onClick={() => archiveMemory(memory.id)} className="mt-2 text-[10px] text-bad hover:underline">Archivar</button>}
+                </div>
+              ))}
+            </div>
+          </Card>
           <Card className="space-y-3">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-wide text-muted">Misión</p>
