@@ -169,6 +169,58 @@ export function approveInterdepartmentalProject({ organizationId, collaborationP
   })
 }
 
+
+export function createInterdepartmentalProjectTask({
+  organizationId, collaborationProjectId, departmentId, directorAssignmentId,
+  userId, title, description, assignedAgentId, priority = 'normal',
+}) {
+  const cleanTitle = clean(title, 140)
+  const cleanDescription = clean(description, 12000)
+  if (!cleanTitle || !cleanDescription) throw new Error('Título y descripción de tarea son obligatorios')
+  return inTransaction(() => {
+    const project = readProject(organizationId, collaborationProjectId)
+    if (!project || project.status !== 'ready') throw new Error('El proyecto debe tener las tres aprobaciones vigentes antes de crear tareas')
+    if (![project.source_department_id, project.target_department_id].includes(departmentId)) {
+      throw new Error('El departamento no participa en este proyecto')
+    }
+    const expectedDirector = departmentId === project.source_department_id
+      ? project.source_director_assignment_id : project.target_director_assignment_id
+    if (expectedDirector !== directorAssignmentId || !currentDirector(organizationId, departmentId, directorAssignmentId)) {
+      throw new Error('El director responsable del departamento ya no está vigente')
+    }
+    const agent = db.prepare(`
+      SELECT a.id FROM agents a
+      JOIN department_agent_assignments da ON da.agent_id = a.id
+      JOIN departments d ON d.id = da.department_id AND d.organization_id = da.organization_id
+      WHERE da.organization_id = ? AND da.department_id = ? AND da.enabled = 1 AND da.is_department_head = 0
+        AND a.id = ? AND a.user_id IS NULL AND a.source = 'builtin' AND a.enabled = 1
+        AND d.status = 'active' AND a.id NOT IN ('coordinator', 'general_director_operativo')
+    `).get(organizationId, departmentId, assignedAgentId)
+    if (!agent) throw new Error('El agente debe pertenecer al equipo activo del departamento responsable')
+    const baseProject = db.prepare('SELECT * FROM projects WHERE id = ? AND organization_id = ?').get(project.project_id, organizationId)
+    if (!baseProject) throw new Error('El proyecto base ya no existe')
+    const id = randomUUID()
+    const now = Date.now()
+    const seq = db.prepare('SELECT COALESCE(MAX(seq), 0) AS value FROM tasks WHERE project_id = ? AND parent_task_id IS NULL')
+      .get(project.project_id).value + 1
+    db.prepare(`
+      INSERT INTO tasks (
+        id, project_id, user_id, parent_task_id, seq, title, description,
+        assigned_agent_id, depends_on_json, priority, status, route_profile, model, max_retries,
+        routing_decision_json, created_at, updated_at
+      ) VALUES (?, ?, ?, NULL, ?, ?, ?, ?, '[]', ?, 'planned', NULL, NULL, 2, NULL, ?, ?)
+    `).run(id, project.project_id, userId, seq, cleanTitle, cleanDescription, assignedAgentId,
+      ['low', 'normal', 'high', 'critical'].includes(priority) ? priority : 'normal', now, now)
+    db.prepare(`
+      INSERT INTO department_collaboration_project_tasks
+        (id, organization_id, collaboration_project_id, task_id, department_id, director_assignment_id, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `).run(randomUUID(), organizationId, collaborationProjectId, id, departmentId, directorAssignmentId, now)
+    return db.prepare('SELECT * FROM tasks WHERE id = ? AND user_id = ?').get(id, userId)
+  })
+}
+
+
 export function getInterdepartmentalProject(organizationId, collaborationProjectId) {
   const project = readProject(organizationId, collaborationProjectId)
   if (!project) return null
