@@ -71,7 +71,7 @@ export function Layout() {
       <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-line bg-surface">
         <div className="flex items-center gap-2 px-5 py-5">
           <span className="size-2 rounded-full bg-ok" />
-          <span className="text-sm font-semibold tracking-tight">FreeTok</span>
+          <span className="text-sm font-semibold tracking-tight">NEXORA</span>
         </div>
         <div className="flex-1 overflow-y-auto px-3 pb-2">
           <nav className="space-y-0.5">
