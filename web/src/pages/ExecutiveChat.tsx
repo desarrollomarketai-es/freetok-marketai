@@ -41,7 +41,7 @@ export function ExecutiveChat() {
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">Dirección General Operativa</h1>
           <p className="mt-1 text-sm text-muted">Conversación ejecutiva conectada al organigrama vigente de la organización.</p>
         </div>
-        <Button variant="secondary" onClick={() => { setConversationId(null); setMessages([]); setError(null) }}>Nueva conversación</Button>
+        <Button variant="outline" onClick={() => { setConversationId(null); setMessages([]); setError(null) }}>Nueva conversación</Button>
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto rounded-2xl border border-line bg-surface p-5">
@@ -63,7 +63,7 @@ export function ExecutiveChat() {
         {busy && <p className="text-sm text-muted">Dirección General está analizando el objetivo…</p>}
       </div>
 
-      {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-bad">{error}</p>}
       <form className="mt-3 flex items-end gap-3 rounded-2xl border border-line bg-surface p-3" onSubmit={(event) => { event.preventDefault(); void send() }}>
         <textarea
           value={draft}
