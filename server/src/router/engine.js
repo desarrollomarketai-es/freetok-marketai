@@ -428,7 +428,7 @@ export async function routeChatCompletion({
 
     const latency = Date.now() - started
     const headerQuota = parseRateLimitHeaders(response.headers)
-    recordQuota(candidate.provider_id, headerQuota)
+    recordQuota(candidate.provider_id, headerQuota, stateOptions({ ...candidate, user_id: userId }))
 
     if (response.ok) {
       clearBackoff(candidate.provider_id, state)
