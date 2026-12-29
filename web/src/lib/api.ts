@@ -470,53 +470,6 @@ export type HumanApproval = {
   created_at: number
 }
 
-export type EccItem = {
-  id: string
-  user_id: number | null
-  kind: 'opencode_config' | 'ecc_agent' | 'ecc_command' | 'ecc_skill'
-  name: string
-  source: string
-  source_path: string | null
-  description: string | null
-  content: string | null
-  metadata: Record<string, unknown>
-  enabled: boolean
-  created_at: number
-  updated_at: number
-}
-
-export type OpenCodeEccResponse = {
-  host: {
-    opencode: {
-      binary_path: string | null
-      cli_installed: boolean
-      config_paths: string[]
-      config_found: boolean
-      config_file: string | null
-      config: Record<string, unknown> | null
-    }
-    ecc: {
-      detected_dirs: string[]
-      configured: boolean
-      discovered_count: number
-      items: { kind: string; name: string; description: string; source_path?: string }[]
-    }
-    dsh: {
-      binary_path: string | null
-      arrancar_script: boolean
-      cordis_patch_exists: boolean
-      configured: boolean
-    }
-    vps_requirements: {
-      opencode_cli_missing: boolean
-      ecc_dir_missing: boolean
-      notes: string[]
-    }
-  }
-  items: EccItem[]
-  opencode_snippet: Record<string, unknown>
-}
-
 export type ExecutionSummary = {
   id: string
   project_id: string
