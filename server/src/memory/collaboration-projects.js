@@ -2,6 +2,18 @@ import { randomUUID } from 'node:crypto'
 import { db } from '../lib/db.js'
 
 const STAGES = ['source', 'target', 'dgo']
+
+function inTransaction(work) {
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    const result = work()
+    db.exec('COMMIT')
+    return result
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+}
 const clean = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : ''
 
 function currentDirector(organizationId, departmentId, assignmentId) {
@@ -49,7 +61,7 @@ function validatePlan(plan) {
 }
 
 export function createInterdepartmentalProject({ organizationId, requestId, projectId, userId }) {
-  return db.transaction(() => {
+  return inTransaction(() => {
     const request = db.prepare(`
       SELECT r.*, response.decision AS receiver_decision,
         source.status AS source_status, target.status AS target_status
@@ -86,12 +98,12 @@ export function createInterdepartmentalProject({ organizationId, requestId, proj
     `).run(id, organizationId, requestId, projectId, request.source_department_id,
       request.source_director_assignment_id, request.target_department_id, target.id, userId, now, now)
     return readProject(organizationId, id)
-  })()
+  })
 }
 
 export function saveInterdepartmentalProjectPlan({ organizationId, collaborationProjectId, plan, userId }) {
   const normalized = validatePlan(plan)
-  return db.transaction(() => {
+  return inTransaction(() => {
     const current = readProject(organizationId, collaborationProjectId)
     if (!current) return null
     if (['running', 'completed', 'cancelled'].includes(current.status)) throw new Error('No se puede modificar el plan en el estado actual')
@@ -107,13 +119,13 @@ export function saveInterdepartmentalProjectPlan({ organizationId, collaboration
       WHERE id = ? AND organization_id = ?
     `).run(JSON.stringify(normalized), nextVersion, now, collaborationProjectId, organizationId)
     return readProject(organizationId, collaborationProjectId)
-  })()
+  })
 }
 
 export function approveInterdepartmentalProject({ organizationId, collaborationProjectId, stage, decision, note = '', userId }) {
   if (!STAGES.includes(stage)) throw new Error('Etapa de aprobación inválida')
   if (!['approved', 'rejected'].includes(decision)) throw new Error('Decisión inválida')
-  return db.transaction(() => {
+  return inTransaction(() => {
     const project = readProject(organizationId, collaborationProjectId)
     if (!project) return null
     if (!project.plan_json || project.plan_json === '{}') throw new Error('El proyecto todavía no tiene un plan')
@@ -154,7 +166,7 @@ export function approveInterdepartmentalProject({ organizationId, collaborationP
     db.prepare('UPDATE department_collaboration_projects SET status = ?, updated_at = ? WHERE id = ? AND organization_id = ?')
       .run(status, now, collaborationProjectId, organizationId)
     return readProject(organizationId, collaborationProjectId)
-  })()
+  })
 }
 
 export function getInterdepartmentalProject(organizationId, collaborationProjectId) {
