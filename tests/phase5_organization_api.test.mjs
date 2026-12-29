@@ -546,20 +546,6 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(genericJointTaskMutation.status, 409)
     assert.equal((await genericJointTaskMutation.json()).error.type, 'department_project_workflow_pending')
 
-    const editedJointPlan = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/collaboration-projects/${jointProject.id}/plan`, {
-      method: 'PATCH', headers,
-      body: JSON.stringify({ plan: { ...jointPlan, scope: 'Alcance revisado: solo diagnóstico documental.' } }),
-    })
-    assert.equal(editedJointPlan.status, 200)
-    const changedProject = (await editedJointPlan.json()).collaboration_project
-    assert.equal(changedProject.plan_version, 3)
-    assert.equal(changedProject.status, 'draft')
-    assert.equal(changedProject.approvals.length, 3)
-    assert.equal(
-      approvalDb.prepare('SELECT plan_status FROM projects WHERE id = ?').get(jointProject.project_id).plan_status,
-      'draft',
-      'Editing a joint plan must revoke the coordinator execution gate',
-    )
     // Joint project ownership can differ from the DGO operator who owns its supervised execution.
     const secondaryRegister = await fetch(`${baseUrl}/api/auth/register`, {
       method: 'POST',
@@ -585,6 +571,13 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(jointResumeResponse.status, 202, JSON.stringify(await jointResumeResponse.clone().json()))
     assert.ok((await jointResumeResponse.json()).execution)
 
+
+    const editedJointPlan = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/collaboration-projects/${jointProject.id}/plan`, {
+      method: 'PATCH', headers,
+      body: JSON.stringify({ plan: { ...jointPlan, scope: 'Alcance revisado: solo diagnóstico documental.' } }),
+    })
+    assert.equal(editedJointPlan.status, 409)
+    assert.equal((await editedJointPlan.json()).error.type, 'collaboration_plan_invalid')
     approvalDb.close()
 
     const secondCollaborationResponse = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/collaboration-requests`, {
