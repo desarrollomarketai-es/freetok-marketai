@@ -332,13 +332,13 @@ test('Fase 2: Sistema multiagente real (agentes, proyectos, planificación, dele
   assert.equal(previewA.ranked.find((row) => row.provider_id === 'mock_vault').status, 'parked')
   assert.equal(previewB.ranked.find((row) => row.provider_id === 'mock_vault').status, 'ready')
 
-  // A successful request by B clears only B's backoff and cannot erase A's park.
-  stateDb.prepare(\`
+  // A successful request by B resets only B's counters and cannot erase A's park.
+  stateDb.prepare(`
     INSERT INTO provider_state (scope_id, provider_id, status, parked_until, reason, strikes, updated_at)
-    VALUES (?, 'mock_vault', 'backoff', ?, 'temporary B', 0, ?)
+    VALUES (?, 'mock_vault', 'active', NULL, 'before successful response', 2, ?)
     ON CONFLICT (scope_id, provider_id) DO UPDATE SET
-      status = 'backoff', parked_until = excluded.parked_until, reason = excluded.reason
-  \`).run(\`user:\${userB}\`, cooldownUntil, Date.now())
+      status = 'active', parked_until = NULL, reason = excluded.reason, strikes = 2
+  `).run(`user:${userB}`, Date.now())
   const chatB = await fetch(\`\${baseUrl}/v1/chat/completions\`, {
     method: 'POST',
     headers: { cookie: cookie2, 'content-type': 'application/json' },
