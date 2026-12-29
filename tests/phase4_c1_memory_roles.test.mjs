@@ -717,7 +717,7 @@ test('C1 Etapa 1: Migración 003 (con FK ON), huérfanos sin auto-asignación, i
   // Apply Migration 003 with PRAGMA foreign_keys = ON active!
   const mig003 = runMigrations(adapter, C1_MIGRATIONS.slice(0, 3))
   assert.deepEqual(mig003.applied, ['003_c1_audit_and_org_isolation'])
-  assert.equal(runMigrations(adapter, C1_MIGRATIONS).applied.length, 0)
+  assert.equal(runMigrations(adapter, C1_MIGRATIONS.slice(0, 3)).applied.length, 0)
 
   // Verify classified vs pending_classification rows + NO automatic 'marketai' assignment for unresolvable orphans
   const validHist = adapter.get("SELECT * FROM memory_history WHERE id = 'hist-valid'")
