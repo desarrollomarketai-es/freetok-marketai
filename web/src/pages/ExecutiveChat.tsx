@@ -23,6 +23,7 @@ export function ExecutiveChat() {
   const [recoveryTitle, setRecoveryTitle] = useState('')
   const [recoveryDescription, setRecoveryDescription] = useState('')
   const [recoveryCriteria, setRecoveryCriteria] = useState('')
+  const [recoveryAgentId, setRecoveryAgentId] = useState('')
   const [recoveryBusy, setRecoveryBusy] = useState(false)
 
   useEffect(() => {
@@ -162,10 +163,11 @@ export function ExecutiveChat() {
         diagnosis: recoveryDiagnosis,
         proposed_title: recoveryTitle,
         proposed_description: recoveryDescription,
+        proposed_agent_id: recoveryAgentId || undefined,
         acceptance_criteria: recoveryCriteria,
       })
       setRecoveryProposals((current) => [result.proposal, ...current])
-      setRecoveryDiagnosis(''); setRecoveryTitle(''); setRecoveryDescription(''); setRecoveryCriteria('')
+      setRecoveryDiagnosis(''); setRecoveryTitle(''); setRecoveryDescription(''); setRecoveryCriteria(''); setRecoveryAgentId('')
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo registrar la propuesta de recuperación')
     } finally { setRecoveryBusy(false) }
@@ -241,6 +243,13 @@ export function ExecutiveChat() {
             </label>
             <label className="grid gap-1 text-xs font-medium text-muted">Instrucciones corregidas
               <textarea value={recoveryDescription} onChange={(event) => setRecoveryDescription(event.target.value)} required rows={3} maxLength={20000} className="rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink" placeholder="Qué debe hacer el agente y qué debe entregar…" />
+            </label>
+            <label className="grid gap-1 text-xs font-medium text-muted">Agente recomendado (opcional)
+              <select value={recoveryAgentId} onChange={(event) => setRecoveryAgentId(event.target.value)} className="rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink">
+                <option value="">Mantener el agente actual de la tarea</option>
+                {[...new Set((plan.tasks || []).map((task) => task.assigned_agent_id).filter((id): id is string => Boolean(id) && id !== 'coordinator' && id !== 'general_director_operativo'))].map((agentId) => <option key={agentId} value={agentId}>{agentId}</option>)}
+              </select>
+              <span className="text-[11px] font-normal">Solo aparecen agentes ya asignados a tareas del proyecto; el servidor vuelve a validar su asignación vigente.</span>
             </label>
             <label className="grid gap-1 text-xs font-medium text-muted">Criterios verificables de aceptación
               <textarea value={recoveryCriteria} onChange={(event) => setRecoveryCriteria(event.target.value)} required rows={2} maxLength={5000} className="rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink" placeholder="Cómo vamos a comprobar que quedó resuelto…" />
