@@ -552,6 +552,36 @@ test('organization API initializes and protects the executive reporting hierarch
       'UPDATE department_collaboration_project_tasks SET plan_version = ? WHERE task_id = ?',
     ).run(2, jointTask.id)
 
+    // A collaborative task must not become an ordinary task if its authorization
+    // mapping is removed. The project-level execution gate must reject the gap.
+    const mappingBeforeRemoval = approvalDb.prepare(
+      'SELECT * FROM department_collaboration_project_tasks WHERE task_id = ?',
+    ).get(jointTask.id)
+    assert.ok(mappingBeforeRemoval)
+    approvalDb.prepare(
+      'DELETE FROM department_collaboration_project_tasks WHERE task_id = ?',
+    ).run(jointTask.id)
+    const runWithMissingCollaborationMapping = await fetch(`${baseUrl}/api/executive/collaboration-projects/${jointProject.id}/run`, {
+      method: 'POST', headers,
+    })
+    assert.equal(runWithMissingCollaborationMapping.status, 409)
+    assert.equal((await runWithMissingCollaborationMapping.json()).error.type, 'collaboration_task_assignment_invalid')
+    approvalDb.prepare(`
+      INSERT INTO department_collaboration_project_tasks (
+        id, organization_id, collaboration_project_id, task_id, department_id,
+        director_assignment_id, created_at, plan_version
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      mappingBeforeRemoval.id,
+      mappingBeforeRemoval.organization_id,
+      mappingBeforeRemoval.collaboration_project_id,
+      mappingBeforeRemoval.task_id,
+      mappingBeforeRemoval.department_id,
+      mappingBeforeRemoval.director_assignment_id,
+      mappingBeforeRemoval.created_at,
+      mappingBeforeRemoval.plan_version,
+    )
+
     // A director change after all approvals must invalidate the execution gate,
     // even when the changed department has no currently mapped task.
     const technologyDirectorAssignment = approvalDb.prepare(
