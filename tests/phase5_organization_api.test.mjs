@@ -492,6 +492,32 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(genericJointProjectDeletion.status, 409)
     assert.equal((await genericJointProjectDeletion.json()).error.type, 'department_project_workflow_pending')
 
+    // Joint project ownership can differ from the DGO operator who owns its supervised execution.
+    const secondaryRegister = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'research-director@nexora.test', password: 'password123' }),
+    })
+    assert.equal(secondaryRegister.status, 201)
+    const secondaryUser = await secondaryRegister.json()
+    const executiveUserId = approvalDb.prepare("SELECT id FROM users WHERE email = 'director@nexora.test'").get().id
+    approvalDb.prepare('UPDATE projects SET user_id = ? WHERE id = ?').run(secondaryUser.user.id, jointProject.project_id)
+    approvalDb.prepare("UPDATE tasks SET status = 'paused' WHERE id = ?").run(jointTask.id)
+    const pausedExecutionId = 'joint-paused-execution'
+    const pausedAt = Date.now()
+    approvalDb.prepare(`
+      INSERT INTO executions (
+        id, project_id, task_id, user_id, coordinator_agent_id, mode, status,
+        parent_execution_id, started_at, finished_at, created_at, updated_at
+      ) VALUES (?, ?, NULL, ?, 'coordinator', 'project_run', 'paused', NULL, ?, ?, ?, ?)
+    `).run(pausedExecutionId, jointProject.project_id, executiveUserId, pausedAt, pausedAt, pausedAt, pausedAt)
+    const jointResumeResponse = await fetch(`${baseUrl}/api/executive/collaboration-projects/${jointProject.id}/executions/${pausedExecutionId}/resume`, {
+      method: 'POST', headers,
+    })
+    assert.equal(jointResumeResponse.status, 202, JSON.stringify(await jointResumeResponse.clone().json()))
+    assert.ok((await jointResumeResponse.json()).execution)
+
+
     const projectStatusBeforePlanLock = approvalDb.prepare('SELECT status FROM projects WHERE id = ?').get(jointProject.project_id).status
     approvalDb.prepare("UPDATE projects SET status = 'running' WHERE id = ?").run(jointProject.project_id)
     const planEditDuringExecution = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/collaboration-projects/${jointProject.id}/plan`, {
@@ -546,30 +572,6 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(genericJointTaskMutation.status, 409)
     assert.equal((await genericJointTaskMutation.json()).error.type, 'department_project_workflow_pending')
 
-    // Joint project ownership can differ from the DGO operator who owns its supervised execution.
-    const secondaryRegister = await fetch(`${baseUrl}/api/auth/register`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: 'research-director@nexora.test', password: 'password123' }),
-    })
-    assert.equal(secondaryRegister.status, 201)
-    const secondaryUser = await secondaryRegister.json()
-    const executiveUserId = approvalDb.prepare("SELECT id FROM users WHERE email = 'director@nexora.test'").get().id
-    approvalDb.prepare('UPDATE projects SET user_id = ? WHERE id = ?').run(secondaryUser.user.id, jointProject.project_id)
-    approvalDb.prepare("UPDATE tasks SET status = 'paused' WHERE id = ?").run(jointTask.id)
-    const pausedExecutionId = 'joint-paused-execution'
-    const pausedAt = Date.now()
-    approvalDb.prepare(`
-      INSERT INTO executions (
-        id, project_id, task_id, user_id, coordinator_agent_id, mode, status,
-        parent_execution_id, started_at, finished_at, created_at, updated_at
-      ) VALUES (?, ?, NULL, ?, 'coordinator', 'project_run', 'paused', NULL, ?, ?, ?, ?)
-    `).run(pausedExecutionId, jointProject.project_id, executiveUserId, pausedAt, pausedAt, pausedAt, pausedAt)
-    const jointResumeResponse = await fetch(`${baseUrl}/api/executive/collaboration-projects/${jointProject.id}/executions/${pausedExecutionId}/resume`, {
-      method: 'POST', headers,
-    })
-    assert.equal(jointResumeResponse.status, 202, JSON.stringify(await jointResumeResponse.clone().json()))
-    assert.ok((await jointResumeResponse.json()).execution)
 
 
     const editedJointPlan = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/collaboration-projects/${jointProject.id}/plan`, {
