@@ -282,8 +282,8 @@ export function listDepartmentReceivedCollaborationRequests({ organizationId, de
   return db.prepare(`
     SELECT r.id, r.source_department_id, source.name AS source_department_name,
       r.target_department_id, target.name AS target_department_name,
-      r.title, r.justification, r.requested_scope, r.status,
-      response.decision AS receiver_decision, response.note AS receiver_note,
+      r.title, r.justification, r.requested_scope, r.status, r.decision_note,
+      r.updated_at, r.reviewed_at, response.decision AS receiver_decision, response.note AS receiver_note,
       response.created_at AS receiver_responded_at, r.created_at
     FROM department_collaboration_requests r
     JOIN departments source ON source.id = r.source_department_id
