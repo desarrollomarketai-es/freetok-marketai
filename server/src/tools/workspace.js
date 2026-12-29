@@ -7,9 +7,9 @@ const BLOCKED_FILENAMES = new Set([
   'nexora.db',
   'nexora.db-wal',
   'nexora.db-shm',
-  'freetok.db',
-  'freetok.db-wal',
-  'freetok.db-shm',
+  'nexora.db',
+  'nexora.db-wal',
+  'nexora.db-shm',
   '.env',
   '.env.local',
   '.env.production',
@@ -22,7 +22,7 @@ const BLOCKED_RELATIVE_PREFIXES = [
   `.git${sep}credentials`,
   `data${sep}.vault.key`,
   `data${sep}nexora.db`,
-  `data${sep}freetok.db`,
+  `data${sep}nexora.db`,
 ]
 
 export class WorkspaceSecurityError extends Error {
