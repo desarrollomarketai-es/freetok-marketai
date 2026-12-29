@@ -192,12 +192,12 @@ export function buildOpenCodeConfigSnippet({ baseUrl = `http://localhost:${confi
   return {
     $schema: 'https://opencode.ai/config.json',
     provider: {
-      freetok: {
+      nexora: {
         npm: '@ai-sdk/openai-compatible',
-        name: 'FreeTok Router',
+        name: 'NEXORA Router',
         options: {
           baseURL: baseUrl,
-          apiKey: '{env:FREETOK_API_KEY}',
+          apiKey: '{env:NEXORA_API_KEY}',
         },
         models: {
           [defaultModel]: { name: 'FreeTok Smart Auto' },
@@ -208,7 +208,7 @@ export function buildOpenCodeConfigSnippet({ baseUrl = `http://localhost:${confi
         },
       },
     },
-    model: `freetok/${defaultModel}`,
+    model: `nexora/${defaultModel}`,
   }
 }
 
