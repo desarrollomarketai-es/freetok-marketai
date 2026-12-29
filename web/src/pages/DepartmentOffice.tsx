@@ -26,6 +26,8 @@ export function DepartmentOffice() {
   const [memoryVisibility, setMemoryVisibility] = useState<'private' | 'shared_dgo'>('private')
   const [memoryCategory, setMemoryCategory] = useState<'decision' | 'strategy' | 'project' | 'lesson' | 'context' | 'pending'>('context')
   const [savingMemory, setSavingMemory] = useState(false)
+  const [extractingMemories, setExtractingMemories] = useState(false)
+  const [reviewingProposalId, setReviewingProposalId] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -95,6 +97,48 @@ export function DepartmentOffice() {
       setError(err instanceof ApiError ? err.message : 'No se pudo guardar la memoria')
     } finally {
       setSavingMemory(false)
+    }
+  }
+
+
+  async function extractMemoryProposals() {
+    if (extractingMemories || !office?.conversation_id) return
+    setExtractingMemories(true)
+    setError(null)
+    try {
+      const result = await api.post<{ proposals: DepartmentOfficeData['memory_proposals']; discarded: number }>(
+        `/api/organization/departments/${departmentId}/memory-proposals/extract`,
+      )
+      setOffice((current) => current ? { ...current, memory_proposals: [...result.proposals, ...current.memory_proposals] } : current)
+      if (!result.proposals.length) setError('No se encontraron nuevos elementos suficientemente sólidos para proponer como memoria.')
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudieron analizar las conversaciones')
+    } finally {
+      setExtractingMemories(false)
+    }
+  }
+
+  async function reviewMemoryProposal(proposalId: string, decision: 'approve' | 'reject') {
+    if (reviewingProposalId) return
+    setReviewingProposalId(proposalId)
+    setError(null)
+    try {
+      const result = await api.post<{ proposal: DepartmentOfficeData['memory_proposals'][number] }>(
+        `/api/organization/departments/${departmentId}/memory-proposals/${proposalId}/review`,
+        { decision },
+      )
+      setOffice((current) => current ? {
+        ...current,
+        memory_proposals: current.memory_proposals.map((item) => item.id === proposalId ? result.proposal : item),
+      } : current)
+      if (decision === 'approve') {
+        const refreshed = await api.get<DepartmentOfficeData>(`/api/organization/departments/${departmentId}/office`)
+        setOffice(refreshed)
+      }
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo revisar la propuesta')
+    } finally {
+      setReviewingProposalId(null)
     }
   }
 
@@ -320,6 +364,36 @@ export function DepartmentOffice() {
                 </select>
                 <Button type="submit" size="sm" loading={savingMemory} disabled={!memoryTitle.trim() || !memoryContent.trim()}>Guardar memoria</Button>
               </form>
+            )}
+
+            {!isViewer && (
+              <div className="space-y-2 border-t border-line pt-3">
+                <Button type="button" size="sm" variant="outline" loading={extractingMemories} disabled={!office.conversation_id} onClick={extractMemoryProposals}>
+                  Analizar conversación y proponer memorias
+                </Button>
+                <p className="text-[10px] leading-4 text-muted">La IA solo prepara borradores privados. Nada se guarda en la memoria definitiva sin aprobación.</p>
+              </div>
+            )}
+            {office.memory_proposals?.length > 0 && (
+              <div className="space-y-2 border-t border-line pt-3">
+                <h3 className="text-xs font-semibold text-ink">Propuestas de memoria</h3>
+                {office.memory_proposals.map((proposal) => (
+                  <div key={proposal.id} className="rounded-lg border border-line p-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-medium text-ink">{proposal.title}</p>
+                      <span className="text-[9px] text-muted">{proposal.status === 'pending' ? 'Pendiente de revisión' : proposal.status === 'approved' ? 'Aprobada' : 'Rechazada'}</span>
+                    </div>
+                    <p className="mt-1 whitespace-pre-wrap text-[11px] leading-4 text-muted">{proposal.content}</p>
+                    <p className="mt-1 text-[9px] text-muted">Categoría: {proposal.category} · Confianza estimada: {Math.round(proposal.confidence * 100)}%</p>
+                    {!isViewer && proposal.status === 'pending' && (
+                      <div className="mt-2 flex gap-2">
+                        <Button type="button" size="xs" loading={reviewingProposalId === proposal.id} disabled={Boolean(reviewingProposalId)} onClick={() => reviewMemoryProposal(proposal.id, 'approve')}>Aprobar</Button>
+                        <Button type="button" size="xs" variant="outline" disabled={Boolean(reviewingProposalId)} onClick={() => reviewMemoryProposal(proposal.id, 'reject')}>Rechazar</Button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
             )}
             <div className="space-y-2">
               {office.memories.length === 0 ? <p className="text-xs text-muted">Todavía no hay memorias validadas.</p> : office.memories.map((memory) => (
