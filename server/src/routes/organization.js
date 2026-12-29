@@ -165,6 +165,30 @@ organizationRouter.post('/initialize', mutate, (req, res) => {
         assignment.managerKey ? assignmentIds.get(assignment.managerKey).id : null,
         now, now,
       )
+      if (assignment.isHead) {
+        const definition = departmentDefs.find(([code]) => code === assignment.departmentCode)
+        const mission = definition?.[2] || assignment.title
+        const departmentName = definition?.[1] || assignment.departmentCode
+        const instructions = [
+          `Actuás como responsable y director/a del departamento ${departmentName} dentro de NEXORA.`,
+          `MISIÓN: ${mission}`,
+          'Dirigí el trabajo del equipo, descomponé objetivos en entregables verificables, controlá calidad y reportá avances, riesgos y bloqueos a Dirección General Operativa.',
+          'No ejecutes ni apruebes acciones fuera de tus permisos. No delegues a agentes de otros departamentos. La ejecución de planes queda sujeta a aprobación humana explícita.',
+        ].join('\\n')
+        db.prepare(`
+          UPDATE department_agent_assignments
+          SET mission = ?, instructions = ?, responsibilities_json = ?, delegation_policy_json = ?, updated_at = ?
+          WHERE id = ? AND organization_id = ?
+        `).run(
+          mission,
+          instructions,
+          JSON.stringify([mission, 'Dirigir y coordinar el equipo departamental', 'Entregar informes verificables a Dirección General Operativa']),
+          JSON.stringify({ approval_mode: 'strict', allow_cross_department: false, max_specialists: 5 }),
+          now,
+          assignment.id,
+          organizationId,
+        )
+      }
     }
     db.exec('COMMIT')
   } catch (error) {
