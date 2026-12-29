@@ -76,12 +76,13 @@ providerRouter.put('/:id/key', sensitiveActionLimiter, (req, res) => {
   `).run(req.user.id, provider.id, secret_enc, secret_iv, secret_tag, req.body?.label ?? null, Date.now())
   // A fresh key is a new account with fresh budget: drop any pause inherited
   // from the old one, otherwise the router keeps ignoring a provider it can use.
-  resume(provider.id, 'clave actualizada')
+  resume(provider.id, 'clave actualizada', { userId: req.user.id, keyed: true })
   res.json({ ok: true })
 })
 
 providerRouter.post('/:id/resume', (req, res) => {
-  resume(req.params.id, 'manual')
+  const ownKey = db.prepare('SELECT 1 FROM provider_keys WHERE user_id = ? AND provider_id = ?').get(req.user.id, req.params.id)
+  resume(req.params.id, 'manual', { userId: req.user.id, keyed: Boolean(ownKey) })
   res.json({ ok: true })
 })
 
