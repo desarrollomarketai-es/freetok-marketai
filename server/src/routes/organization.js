@@ -504,7 +504,7 @@ organizationRouter.post('/departments/:id/chat', mutate, async (req, res) => {
     office.director.instructions,
     'Responsabilidades:',
     ...office.director.responsibilities.map((item) => `- ${item}`),
-  ].join('\\n')
+  ].join('\n')
   const scopedAgent = { ...agent, system_prompt: systemPrompt }
   const context = departmentOfficeContext({
     organization: office.organization,
