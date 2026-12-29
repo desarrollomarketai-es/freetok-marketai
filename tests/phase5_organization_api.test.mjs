@@ -1,0 +1,137 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+async function freePort() {
+  const server = createServer()
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const port = server.address().port
+  await new Promise((resolve) => server.close(resolve))
+  return port
+}
+
+async function waitForHealth(url, child, getLogs) {
+  for (let i = 0; i < 60; i++) {
+    try {
+      const response = await fetch(url)
+      if (response.ok) return response.json()
+    } catch { /* server is starting */ }
+    if (child.exitCode !== null) throw new Error(`NEXORA exited during startup:\n${getLogs()}`)
+    await new Promise((resolve) => setTimeout(resolve, 100))
+  }
+  throw new Error(`NEXORA startup timeout:\n${getLogs()}`)
+}
+
+async function stopServer(child) {
+  if (!child || child.exitCode !== null) return
+  await new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      try { child.kill('SIGKILL') } catch { /* ignore */ }
+      resolve()
+    }, 3000)
+    child.once('exit', () => {
+      clearTimeout(timer)
+      resolve()
+    })
+    child.kill('SIGTERM')
+  })
+}
+
+test('organization API initializes and protects the executive reporting hierarchy', async () => {
+  const dataDir = mkdtempSync(join(tmpdir(), 'nexora-org-api-'))
+  const port = await freePort()
+  const child = spawn('node', ['server/src/index.js'], {
+    cwd: process.cwd(),
+    env: { ...process.env, PORT: String(port), NEXORA_DATA: dataDir, NODE_ENV: 'test' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  let logs = ''
+  child.stdout.on('data', (chunk) => { logs += chunk.toString() })
+  child.stderr.on('data', (chunk) => { logs += chunk.toString() })
+  const baseUrl = `http://127.0.0.1:${port}`
+
+  try {
+    const health = await waitForHealth(`${baseUrl}/api/health`, child, () => logs)
+    assert.equal(health.agents, 13)
+
+    const register = await fetch(`${baseUrl}/api/auth/register`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'director@nexora.test', password: 'password123' }),
+    })
+    assert.equal(register.status, 201)
+    const cookie = (register.headers.get('set-cookie') || '').split(';')[0]
+    const headers = { cookie, 'content-type': 'application/json' }
+
+    const empty = await fetch(`${baseUrl}/api/organization/structure`, { headers })
+    assert.equal(empty.status, 200)
+    assert.equal((await empty.json()).departments.length, 0)
+
+    const initialized = await fetch(`${baseUrl}/api/organization/initialize`, { method: 'POST', headers })
+    assert.equal(initialized.status, 201)
+    const structure = await initialized.json()
+    assert.equal(structure.departments.length, 7)
+    const byCode = new Map(structure.departments.map((department) => [department.code, department]))
+    const directorDept = byCode.get('direccion-general')
+    const researchDept = byCode.get('investigacion-innovacion')
+    assert.ok(directorDept)
+    assert.ok(researchDept)
+    assert.equal(researchDept.parent_department_id, directorDept.id)
+
+    const director = directorDept.assignments.find((assignment) => assignment.agent_id === 'general_director_operativo')
+    const coordinator = directorDept.assignments.find((assignment) => assignment.agent_id === 'coordinator')
+    const researchLead = researchDept.assignments.find((assignment) => assignment.is_department_head === 1)
+    assert.ok(director)
+    assert.ok(coordinator)
+    assert.notEqual(director.agent_id, coordinator.agent_id)
+    assert.equal(coordinator.reports_to_assignment_id, director.id)
+    assert.equal(researchLead.agent_id, 'researcher')
+    assert.equal(researchLead.reports_to_assignment_id, director.id)
+
+    const repeatedInit = await fetch(`${baseUrl}/api/organization/initialize`, { method: 'POST', headers })
+    assert.equal(repeatedInit.status, 409)
+
+    const cycle = await fetch(`${baseUrl}/api/organization/departments/${directorDept.id}`, {
+      method: 'PATCH',
+      headers,
+      body: JSON.stringify({ parent_department_id: researchDept.id }),
+    })
+    assert.equal(cycle.status, 400)
+    assert.equal((await cycle.json()).error.type, 'department_cycle')
+
+    const createdDepartment = await fetch(`${baseUrl}/api/organization/departments`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ code: 'ventas-digitales', name: 'Ventas Digitales', parent_department_id: directorDept.id }),
+    })
+    assert.equal(createdDepartment.status, 201)
+    const updatedStructure = await createdDepartment.json()
+    const salesDepartment = updatedStructure.departments.find((department) => department.code === 'ventas-digitales')
+    assert.ok(salesDepartment)
+
+    const plannerAssignment = await fetch(`${baseUrl}/api/organization/assignments`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        department_id: salesDepartment.id,
+        agent_id: 'planner',
+        assignment_title: 'Planificador de ventas digitales',
+        reports_to_assignment_id: director.id,
+      }),
+    })
+    assert.equal(plannerAssignment.status, 201)
+
+    const directorDelete = await fetch(`${baseUrl}/api/organization/assignments/${director.id}`, {
+      method: 'DELETE',
+      headers,
+    })
+    assert.equal(directorDelete.status, 409)
+  } finally {
+    await stopServer(child)
+    rmSync(dataDir, { recursive: true, force: true })
+  }
+})
