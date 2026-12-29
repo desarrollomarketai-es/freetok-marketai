@@ -131,6 +131,11 @@ export function Organization() {
         delegation_policy: assignment.delegation_policy,
       })
       setStructure(result)
+      setProfileDrafts((current) => {
+        const next = { ...current }
+        delete next[assignment.id]
+        return next
+      })
       setNotice(`Perfil de dirección actualizado: ${assignment.assignment_title}.`)
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo guardar el perfil del director')
