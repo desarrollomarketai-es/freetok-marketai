@@ -206,7 +206,6 @@ const READ_INSPECT_TOOLS = [
   'git_log',
   'git_branches',
   'run_command',
-  'ecc_catalog',
 ]
 
 const WEB_TOOLS = [
@@ -227,7 +226,6 @@ const FULL_WORKSPACE_TOOLS = [
   'delete_file',
   'git_stage',
   'git_commit',
-  'opencode_run',
 ]
 
 export const ALLOWED_TOOLS_BY_BUILTIN = {
