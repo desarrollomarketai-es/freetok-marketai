@@ -41,6 +41,17 @@ export function DepartmentOffice() {
     return () => { active = false }
   }, [departmentId])
 
+  useEffect(() => {
+    const hasActiveExecution = plans.some((plan) => ['queued', 'planning', 'running', 'consolidating'].includes(plan.latest_execution?.status || ''))
+    if (!hasActiveExecution) return
+    const timer = window.setInterval(() => {
+      api.get<{ plans: DepartmentPlan[] }>(`/api/organization/departments/${departmentId}/plans`)
+        .then((result) => setPlans(result.plans))
+        .catch(() => { /* Keep the last known execution state; the next poll can recover. */ })
+    }, 4000)
+    return () => window.clearInterval(timer)
+  }, [departmentId, plans])
+
   async function send(event: React.FormEvent) {
     event.preventDefault()
     const message = draft.trim()
