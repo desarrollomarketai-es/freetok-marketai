@@ -32,7 +32,7 @@ fi
 
 # Sin clave válida el agente muere en el primer pedido; conviene saberlo acá.
 NEXORA_KEY=$(sed -n 's/^NEXORA_API_KEY=//p' "$CLAVE_DSH" 2>/dev/null | tail -1)
-[ -n "$NEXORA_KEY" ] || NEXORA_KEY=$(sed -n 's/^FREETOK_API_KEY=//p' "$CLAVE_DSH" 2>/dev/null | tail -1)
+[ -n "$NEXORA_KEY" ]
 if [ -z "$NEXORA_KEY" ]; then
   echo "  ! falta NEXORA_API_KEY en $CLAVE_DSH — dsh no podrá llamar al router"
 else
