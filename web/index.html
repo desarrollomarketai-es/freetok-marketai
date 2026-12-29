@@ -8,7 +8,7 @@
     <script>
       // Runs before first paint so the theme never flashes the wrong background.
       try {
-        const theme = localStorage.getItem('nexora.theme') ?? localStorage.getItem('freetok.theme')
+        const theme = localStorage.getItem('nexora.theme')
         const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
         const dark = theme === 'dark' || (theme !== 'light' && prefersDark)
         if (dark) document.documentElement.classList.add('dark')
