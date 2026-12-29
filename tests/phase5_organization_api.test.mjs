@@ -440,6 +440,27 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(dgoApprovedProject.status, 'ready')
     assert.equal(dgoApprovedProject.approvals.length, 3)
 
+    const technologySpecialist = technologyDept.assignments.find((assignment) => !assignment.is_department_head)
+    assert.ok(technologySpecialist)
+    const jointTaskResponse = await fetch(`${baseUrl}/api/organization/departments/${technologyDept.id}/collaboration-projects/${jointProject.id}/tasks`, {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        title: 'Evaluar arquitectura inicial',
+        description: 'Identificar componentes y riesgos técnicos de la oportunidad.',
+        assigned_agent_id: technologySpecialist.agent_id,
+        priority: 'high',
+      }),
+    })
+    assert.equal(jointTaskResponse.status, 201)
+    const jointTask = (await jointTaskResponse.json()).task
+    assert.equal(jointTask.assigned_agent_id, technologySpecialist.agent_id)
+
+    const genericJointTaskMutation = await fetch(`${baseUrl}/api/tasks/${jointTask.id}`, {
+      method: 'PATCH', headers, body: JSON.stringify({ title: 'Intento de bypass' }),
+    })
+    assert.equal(genericJointTaskMutation.status, 409)
+    assert.equal((await genericJointTaskMutation.json()).error.type, 'department_project_workflow_pending')
+
     const editedJointPlan = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/collaboration-projects/${jointProject.id}/plan`, {
       method: 'PATCH', headers,
       body: JSON.stringify({ plan: { ...jointPlan, scope: 'Alcance revisado: solo diagnóstico documental.' } }),
