@@ -344,6 +344,7 @@ CREATE TABLE IF NOT EXISTS department_agent_assignments (
   updated_at               BIGINT UNSIGNED NOT NULL,
   PRIMARY KEY (id),
   UNIQUE KEY uq_department_assignments_org_id (organization_id, id),
+  UNIQUE KEY uq_department_assignment_scope (organization_id, department_id, id),
   UNIQUE KEY uq_department_agent (organization_id, department_id, agent_id),
   UNIQUE KEY uq_department_head (organization_id, head_department_id),
   UNIQUE KEY uq_organization_general_director (director_organization_id),
@@ -980,8 +981,8 @@ CREATE TABLE IF NOT EXISTS department_reports (
   KEY idx_department_reports_department (organization_id, department_id, director_assignment_id, status, created_at),
   CONSTRAINT fk_department_report_department FOREIGN KEY (organization_id, department_id)
     REFERENCES departments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
-  CONSTRAINT fk_department_report_assignment FOREIGN KEY (organization_id, director_assignment_id)
-    REFERENCES department_agent_assignments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_report_assignment FOREIGN KEY (organization_id, department_id, director_assignment_id)
+    REFERENCES department_agent_assignments(organization_id, department_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT fk_department_report_project FOREIGN KEY (organization_id, source_project_id)
     REFERENCES projects(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT fk_department_report_creator FOREIGN KEY (created_by_user_id)
