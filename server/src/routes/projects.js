@@ -41,7 +41,7 @@ function workspacePathsOverlap(left, right) {
     (!bToA.startsWith('..' + sep) && bToA !== '..' && !relative(b, a).startsWith(sep))
 }
 
-function validateProjectWorkspaceIsolation(workspacePath, projectId = null) {
+function validateProjectWorkspaceIsolation(workspacePath, userId, projectId = null) {
   const candidate = resolve(workspacePath)
   const sharedRoot = resolve(WORKSPACES_DIR)
   const workspaceToSharedRoot = relative(candidate, sharedRoot)
@@ -51,7 +51,7 @@ function validateProjectWorkspaceIsolation(workspacePath, projectId = null) {
       code: 'workspace_project_isolation_required', status: 409,
     })
   }
-  const rows = db.prepare('SELECT id, workspace_path FROM projects WHERE (? IS NULL OR id <> ?)').all(projectId, projectId)
+  const rows = db.prepare('SELECT id, workspace_path FROM projects WHERE user_id <> ? AND (? IS NULL OR id <> ?)').all(userId, projectId, projectId)
   for (const row of rows) {
     const fallbackId = String(row.id).replace(/[^a-zA-Z0-9_-]/g, '_')
     const otherPath = row.workspace_path && String(row.workspace_path).trim()
@@ -171,7 +171,7 @@ projectsRouter.post('/', async (req, res) => {
   let workspacePath = null
   if (typeof body.workspace_path === 'string' && body.workspace_path.trim()) {
     try {
-      workspacePath = validateProjectWorkspaceIsolation(validateWorkspaceRoot(body.workspace_path))
+      workspacePath = validateProjectWorkspaceIsolation(validateWorkspaceRoot(body.workspace_path), req.user.id)
     } catch (err) {
       return res.status(err.status || 403).json({ error: { message: err.message, type: err.code ?? 'invalid_workspace_path' } })
     }
@@ -255,7 +255,7 @@ projectsRouter.patch('/:id', (req, res) => {
       workspacePath = null
     } else {
       try {
-        workspacePath = validateProjectWorkspaceIsolation(validateWorkspaceRoot(body.workspace_path), project.id)
+        workspacePath = validateProjectWorkspaceIsolation(validateWorkspaceRoot(body.workspace_path), req.user.id, project.id)
       } catch (err) {
         return res.status(err.status || 403).json({ error: { message: err.message, type: err.code ?? 'invalid_workspace_path' } })
       }
