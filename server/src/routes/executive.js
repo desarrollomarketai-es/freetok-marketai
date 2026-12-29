@@ -455,7 +455,7 @@ executiveRouter.post('/recovery-proposals/:proposalId/decision', requireRole('ow
           error = NULL, result_summary = NULL, routing_decision_json = ?, updated_at = ?
       WHERE id = ? AND user_id = ?
     `).run(
-      proposed.title, proposed.description, agentId, JSON.stringify(routing), now, task.id, req.user.id,
+      proposed.title, `${proposed.description}\n\nCRITERIOS DE ACEPTACIÓN:\n${proposal.acceptance_criteria}`, agentId, JSON.stringify(routing), now, task.id, req.user.id,
     )
     db.prepare(`
       UPDATE task_recovery_proposals
