@@ -14,7 +14,7 @@ const COOLDOWN_MS = 60_000
 const MAX_TRANSIENT_MS = 10 * 60_000
 // Hosts that route to reasoning models can take over a minute to first byte, so
 // the ceiling is generous; it exists to break hangs, not to police slow answers.
-const UPSTREAM_TIMEOUT_MS = Number(process.env.NEXORA_UPSTREAM_TIMEOUT_MS ?? process.env.FREETOK_UPSTREAM_TIMEOUT_MS ?? 90_000)
+const UPSTREAM_TIMEOUT_MS = Number(process.env.NEXORA_UPSTREAM_TIMEOUT_MS ?? 90_000)
 // A tier that started demanding credentials will not change its mind in a minute,
 // but blocking it forever would hide it if the provider ever opens it back up.
 const AUTH_BLOCK_MS = 30 * 60_000
