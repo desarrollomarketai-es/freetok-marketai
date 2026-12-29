@@ -671,6 +671,8 @@ export const C1_MIGRATIONS = [
           FOREIGN KEY (organization_id, target_department_id, target_director_assignment_id)
             REFERENCES department_agent_assignments(organization_id, department_id, id) ON DELETE RESTRICT
         );
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_collaboration_projects_org_id
+          ON department_collaboration_projects(organization_id, id);
         CREATE INDEX IF NOT EXISTS idx_collaboration_projects_status
           ON department_collaboration_projects(organization_id, status, updated_at DESC);
 
