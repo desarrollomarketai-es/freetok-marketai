@@ -5,6 +5,8 @@ import { config, DATA_DIR, ROOT, WORKSPACES_DIR } from '../config.js'
 const BLOCKED_FILENAMES = new Set([
   '.vault.key',
   'nexora.db',
+  'nexora.db-wal',
+  'nexora.db-shm',
   'freetok.db',
   'freetok.db-wal',
   'freetok.db-shm',
