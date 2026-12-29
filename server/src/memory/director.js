@@ -191,3 +191,115 @@ export function publishDepartmentReport({ organizationId, departmentId, assignme
   if (!result.changes) return null
   return db.prepare('SELECT * FROM department_reports WHERE id = ? AND organization_id = ?').get(reportId, organizationId)
 }
+
+
+const COLLABORATION_STATUSES = new Set(['pending', 'approved', 'rejected', 'cancelled'])
+
+export function listDepartmentCollaborationRequests({ organizationId, departmentId, assignmentId, limit = 50 }) {
+  return db.prepare(`
+    SELECT r.id, r.source_department_id, source.name AS source_department_name,
+      r.target_department_id, target.name AS target_department_name,
+      r.title, r.justification, r.requested_scope, r.status, r.decision_note,
+      r.created_at, r.updated_at, r.reviewed_at
+    FROM department_collaboration_requests r
+    JOIN departments source ON source.id = r.source_department_id
+      AND source.organization_id = r.organization_id AND source.status = 'active'
+    JOIN departments target ON target.id = r.target_department_id
+      AND target.organization_id = r.organization_id AND target.status = 'active'
+    JOIN department_agent_assignments current_head
+      ON current_head.id = r.source_director_assignment_id
+      AND current_head.organization_id = r.organization_id
+      AND current_head.department_id = r.source_department_id
+      AND current_head.enabled = 1 AND current_head.is_department_head = 1
+    WHERE r.organization_id = ? AND r.source_department_id = ?
+      AND r.source_director_assignment_id = ?
+    ORDER BY r.created_at DESC LIMIT ?
+  `).all(organizationId, departmentId, assignmentId, Math.max(1, Math.min(100, Number(limit) || 50)))
+}
+
+export function listDgoCollaborationRequests(organizationId, limit = 100) {
+  return db.prepare(`
+    SELECT r.id, r.source_department_id, source.name AS source_department_name,
+      r.target_department_id, target.name AS target_department_name,
+      r.title, r.justification, r.requested_scope, r.status, r.decision_note,
+      r.created_at, r.updated_at, r.reviewed_at
+    FROM department_collaboration_requests r
+    JOIN departments source ON source.id = r.source_department_id
+      AND source.organization_id = r.organization_id AND source.status = 'active'
+    JOIN departments target ON target.id = r.target_department_id
+      AND target.organization_id = r.organization_id AND target.status = 'active'
+    JOIN department_agent_assignments current_head
+      ON current_head.id = r.source_director_assignment_id
+      AND current_head.organization_id = r.organization_id
+      AND current_head.department_id = r.source_department_id
+      AND current_head.enabled = 1 AND current_head.is_department_head = 1
+    WHERE r.organization_id = ?
+    ORDER BY CASE r.status WHEN 'pending' THEN 0 ELSE 1 END, r.created_at DESC
+    LIMIT ?
+  `).all(organizationId, Math.max(1, Math.min(100, Number(limit) || 100)))
+}
+
+export function createDepartmentCollaborationRequest({
+  organizationId, sourceDepartmentId, sourceAssignmentId, targetDepartmentId,
+  userId, title, justification, requestedScope,
+}) {
+  const cleanTitle = String(title || '').trim().slice(0, 180)
+  const cleanJustification = String(justification || '').trim().slice(0, 3000)
+  const cleanScope = String(requestedScope || '').trim().slice(0, 5000)
+  if (!cleanTitle || !cleanJustification || !cleanScope) throw new Error('Título, justificación y alcance solicitado son obligatorios')
+  if (!targetDepartmentId || targetDepartmentId === sourceDepartmentId) throw new Error('El departamento de destino debe ser distinto del departamento solicitante')
+  const source = db.prepare(`
+    SELECT d.id FROM departments d
+    JOIN department_agent_assignments a ON a.department_id = d.id
+      AND a.organization_id = d.organization_id AND a.id = ?
+      AND a.enabled = 1 AND a.is_department_head = 1
+    WHERE d.id = ? AND d.organization_id = ? AND d.status = 'active'
+  `).get(sourceAssignmentId, sourceDepartmentId, organizationId)
+  const target = db.prepare("SELECT id FROM departments WHERE id = ? AND organization_id = ? AND status = 'active'").get(targetDepartmentId, organizationId)
+  if (!source || !target) throw new Error('El departamento de origen o destino ya no está activo o no tiene un director vigente')
+  const id = randomUUID()
+  const now = Date.now()
+  db.prepare(`
+    INSERT INTO department_collaboration_requests (
+      id, organization_id, source_department_id, source_director_assignment_id,
+      target_department_id, title, justification, requested_scope, status,
+      decision_note, created_by_user_id, reviewed_by_user_id, created_at,
+      updated_at, reviewed_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', '', ?, NULL, ?, ?, NULL)
+  `).run(id, organizationId, sourceDepartmentId, sourceAssignmentId, targetDepartmentId,
+    cleanTitle, cleanJustification, cleanScope, userId, now, now)
+  return db.prepare('SELECT * FROM department_collaboration_requests WHERE id = ? AND organization_id = ?').get(id, organizationId)
+}
+
+export function decideDepartmentCollaborationRequest({
+  organizationId, requestId, userId, decision, decisionNote = '',
+}) {
+  const normalized = String(decision || '').trim().toLowerCase()
+  if (!['approved', 'rejected'].includes(normalized)) throw new Error('Decisión inválida')
+  const note = String(decisionNote || '').trim().slice(0, 3000)
+  const now = Date.now()
+  const result = db.prepare(`
+    UPDATE department_collaboration_requests
+    SET status = ?, decision_note = ?, reviewed_by_user_id = ?, reviewed_at = ?, updated_at = ?
+    WHERE id = ? AND organization_id = ? AND status = 'pending'
+      AND EXISTS (
+        SELECT 1 FROM departments source
+        JOIN department_agent_assignments head
+          ON head.id = department_collaboration_requests.source_director_assignment_id
+          AND head.organization_id = department_collaboration_requests.organization_id
+          AND head.department_id = department_collaboration_requests.source_department_id
+          AND head.enabled = 1 AND head.is_department_head = 1
+        WHERE source.id = department_collaboration_requests.source_department_id
+          AND source.organization_id = department_collaboration_requests.organization_id
+          AND source.status = 'active'
+      )
+      AND EXISTS (
+        SELECT 1 FROM departments target
+        WHERE target.id = department_collaboration_requests.target_department_id
+          AND target.organization_id = department_collaboration_requests.organization_id
+          AND target.status = 'active'
+      )
+  `).run(normalized, note, userId, now, now, requestId, organizationId)
+  if (!result.changes) return null
+  return db.prepare('SELECT * FROM department_collaboration_requests WHERE id = ? AND organization_id = ?').get(requestId, organizationId)
+}
