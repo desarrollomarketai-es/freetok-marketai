@@ -37,7 +37,7 @@ function getStructure(organizationId, userId) {
      AND manager.organization_id = da.organization_id
     WHERE da.organization_id = ?
     ORDER BY da.department_id, da.is_department_head DESC, a.name
-  `).all(userId, organizationId)
+  `).all(organizationId)
   return {
     organization,
     departments: departments.map((department) => ({
@@ -141,7 +141,7 @@ organizationRouter.post('/initialize', mutate, (req, res) => {
       const agent = db.prepare(`
         SELECT id FROM agents
         WHERE id = ? AND enabled = 1 AND user_id IS NULL AND source = 'builtin'
-      `).get(assignment.agentId, req.user.id)
+      `).get(assignment.agentId)
       if (!agent) throw new Error(`El agente base requerido "${assignment.agentId}" no está disponible`)
       db.prepare(`
         INSERT INTO department_agent_assignments (
@@ -248,7 +248,7 @@ organizationRouter.post('/assignments', mutate, (req, res) => {
   if (!validDepartment(organizationId, departmentId) || !agentId || !title) {
     return res.status(400).json({ error: { message: 'Departamento, agente y título de asignación son obligatorios', type: 'invalid_assignment' } })
   }
-  const agent = db.prepare('SELECT id FROM agents WHERE id = ? AND enabled = 1 AND user_id IS NULL AND source = 'builtin'').get(agentId, req.user.id)
+  const agent = db.prepare(`SELECT id FROM agents WHERE id = ? AND enabled = 1 AND user_id IS NULL AND source = 'builtin'`).get(agentId)
   if (!agent) return res.status(404).json({ error: { message: 'Agente no disponible para este usuario', type: 'agent_not_found' } })
   if (reportsToId && !validAssignment(organizationId, reportsToId)) {
     return res.status(400).json({ error: { message: 'El responsable indicado no pertenece a esta organización', type: 'invalid_reporting_line' } })
