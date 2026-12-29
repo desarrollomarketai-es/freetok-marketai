@@ -285,26 +285,10 @@ CREATE TABLE IF NOT EXISTS approvals (
   created_at        INTEGER NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS integrations_state (
-  id            TEXT PRIMARY KEY,
-  user_id       INTEGER REFERENCES users(id) ON DELETE CASCADE,
-  kind          TEXT NOT NULL,
-  name          TEXT NOT NULL,
-  source        TEXT NOT NULL DEFAULT 'imported',
-  source_path   TEXT,
-  description   TEXT,
-  content       TEXT,
-  metadata_json TEXT,
-  enabled       INTEGER NOT NULL DEFAULT 1,
-  created_at    INTEGER NOT NULL,
-  updated_at    INTEGER NOT NULL
-);
-
 CREATE INDEX IF NOT EXISTS idx_tool_exec_user ON tool_executions (user_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_tool_exec_run  ON tool_executions (execution_id, created_at);
 CREATE INDEX IF NOT EXISTS idx_approvals_user ON approvals (user_id, status, created_at);
 CREATE INDEX IF NOT EXISTS idx_approvals_exec ON approvals (execution_id, status);
-CREATE INDEX IF NOT EXISTS idx_integrations_kind ON integrations_state (kind, user_id);
 `)
 
 // Columnas agregadas después del esquema original: sqlite no tiene
