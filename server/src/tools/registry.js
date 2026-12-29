@@ -931,7 +931,9 @@ export async function executeApprovedOperation({ userId, approvalId, signal = nu
   return executeToolWithAudit({
     userId,
     project,
-    workspacePath: payload.workspace_path,
+    // A project's current workspace is authoritative; never replay a stale path
+    // captured when the approval was requested. Personal approvals retain their user sandbox.
+    workspacePath: project ? null : payload.workspace_path,
     taskId: approval.task_id,
     executionId: approval.execution_id,
     stepId: approval.step_id,
