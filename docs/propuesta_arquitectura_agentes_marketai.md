@@ -147,6 +147,29 @@ Las herramientas actuales se agrupan por nivel de riesgo:
 
 ---
 
-## 6. Declaración de Alcance de la Etapa 2
+## 6. Estado de implementación de la organización virtual NEXORA
 
-*Estado actualizado: el agente base `general_director_operativo` y el esquema persistente inicial de organizaciones, departamentos y asignaciones ya están incorporados en la rama de trabajo. La API, validaciones de negocio, organigrama inicial por organización y UI `/organization` ya están implementados. Continúa pendiente integrar el chat operativo con Dirección General para que use el organigrama y delegue formalmente mediante Coordinator. El scope `private` sigue siendo una capacidad futura independiente.*
+### 6.1 Implementado en la rama de trabajo
+
+- Dirección General Operativa existe como instancia independiente del agente técnico `coordinator`.
+- Organizaciones, siete departamentos iniciales, responsables, asignaciones y líneas jerárquicas tienen persistencia y aislamiento por organización.
+- Cada responsable departamental cuenta con misión, instrucciones, responsabilidades y política de delegación propias.
+- Cada director tiene una oficina con conversación persistente, vinculada a su asignación concreta. Si cambia el director, la nueva identidad no hereda el hilo anterior.
+- La oficina recibe el roster habilitado de su propio departamento; el frontend no puede inyectar agentes ni ampliar ese alcance.
+- La oficina puede preparar planes mediante `POST /api/organization/departments/:id/plans`. El backend obtiene los especialistas desde las asignaciones activas del mismo departamento y excluye a `coordinator`, Dirección General y al propio director.
+- Los planes se relacionan con organización, departamento y asignación responsable mediante `department_director_projects`. La migración SQLite, el DDL MariaDB y el orden ETL contemplan esa relación.
+- La UI departamental permite formular objetivos y consultar planes, tareas y especialistas propuestos.
+
+### 6.2 Límite de seguridad vigente
+
+Los planes departamentales se guardan como borradores y **todavía no pueden aprobarse ni ejecutarse**. Las rutas generales de proyectos, tareas, ejecuciones y recuperación ejecutiva bloquean modificaciones sobre estos proyectos para impedir que se eluda el alcance departamental. Esta restricción es intencional: no se habilitará la ejecución hasta validar nuevamente al director vigente y comprobar que cada agente de las tareas siga habilitado y asignado al mismo departamento al aprobar, ejecutar y reanudar.
+
+### 6.3 Próxima etapa
+
+- Validación de vigencia del director y del roster en cada transición de aprobación/ejecución.
+- Aprobación humana explícita y ejecución supervisada de planes departamentales.
+- Restricciones de reasignación para impedir agentes de otras áreas.
+- Memoria semántica de largo plazo por instancia de director, con permisos y alcance organizacional.
+- Delegación entre departamentos únicamente cuando Dirección General autorice formalmente una colaboración.
+
+El scope `private` de memoria sigue siendo una capacidad futura independiente.
