@@ -901,8 +901,17 @@ export async function executeApprovedOperation({ userId, approvalId, signal = nu
   }
 
   const payload = safeJson(approval.payload_json, {})
+  const hasCollaborationTaskMapping = approval.task_id
+    ? Boolean(db.prepare('SELECT 1 FROM department_collaboration_project_tasks WHERE task_id = ?').get(approval.task_id))
+    : false
+  // A supervised DGO execution can legitimately approve a tool for a project
+  // originally created by a department director. Keep the owner-scoped lookup
+  // for ordinary approvals; collaborative task scope is revalidated at the
+  // executeToolWithAudit boundary before the operation can run.
   const project = approval.project_id
-    ? db.prepare('SELECT * FROM projects WHERE id = ? AND user_id = ?').get(approval.project_id, userId)
+    ? (hasCollaborationTaskMapping
+        ? db.prepare('SELECT * FROM projects WHERE id = ?').get(approval.project_id)
+        : db.prepare('SELECT * FROM projects WHERE id = ? AND user_id = ?').get(approval.project_id, userId))
     : null
 
   return executeToolWithAudit({
