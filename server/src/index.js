@@ -103,12 +103,12 @@ app.use((err, req, res, next) => {
   if (err?.type === 'entity.parse.failed') {
     return res.status(400).json({ error: { message: 'JSON inválido', type: 'invalid_request_error' } })
   }
-  console.error('[freetok]', err)
+  console.error('[NEXORA]', err)
   res.status(500).json({ error: { message: 'Error interno del servidor', type: 'server_error' } })
 })
 
 app.listen(config.port, '0.0.0.0', () => {
-  console.log(`FreeTok API  http://0.0.0.0:${config.port}`)
+  console.log(`NEXORA API  http://0.0.0.0:${config.port}`)
   console.log(`  providers: ${seeded.providers}  modelos: ${seeded.models}`)
   console.log(`  openai-compatible endpoint: http://0.0.0.0:${config.port}/v1`)
 })
