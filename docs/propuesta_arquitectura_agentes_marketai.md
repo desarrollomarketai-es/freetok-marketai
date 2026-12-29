@@ -130,7 +130,9 @@ El motor técnico de coordinación ya operativo funciona bajo un patrón **Leade
 ### 4.2 Capacidades de Memoria Previstas para Etapas Futuras
 
 - **Alcance `private` (NO implementado actualmente):** Se proyecta incorporar en una etapa futura el scope explícito `private` en `MEMORY_SCOPES` y sus validaciones asociadas para notas estrictamente personales del usuario que nunca participen de contextos compartidos de proyecto o equipo. Actualmente, el motor no acepta `scope: 'private'`.
-- **Alcance departamental o por rol funcional (futuro):** Posibilidad de filtrar o etiquetar memorias por departamento de MarketAI a medida que se incorporen las nuevas áreas.
+- **Memoria por instancia de director (implementación inicial):** La tabla `department_director_memories` separa el contexto persistente por organización, departamento e identificador histórico de asignación. Cada registro tiene categoría, procedencia, confianza, estado y visibilidad `private` o `shared_dgo`. La memoria no se transfiere a una nueva asignación cuando cambia el director.
+- **Curación actual:** Owner/operator registra y valida manualmente memorias desde la oficina departamental; puede archivarlas. No se guardan automáticamente mensajes completos ni se permite que el LLM escriba directamente en memoria.
+- **Compartición ejecutiva:** Dirección General recibe únicamente los registros activos marcados `shared_dgo`; los elementos privados no se incorporan a su contexto.
 
 ---
 
@@ -169,10 +171,17 @@ Las herramientas actuales se agrupan por nivel de riesgo:
 - La oficina consulta el estado de la última ejecución y actualiza automáticamente mientras haya una ejecución activa.
 - El panel de seguimiento muestra progreso de pasos, tareas, errores, resumen final, actividad por agente y entregables asociados. La API evita exponer campos de razonamiento interno y limita el tamaño de los textos devueltos.
 
-### 6.3 Próxima etapa
+### 6.3 Memoria persistente de directores (primera versión implementada)
 
-- Supervisión más completa de entregables, errores y resultados por director, con reportes a Dirección General.
-- Memoria semántica de largo plazo por instancia de director, con permisos y alcance organizacional.
+- Cada oficina muestra y administra memoria propia del director vigente: decisiones, estrategia, proyectos, lecciones, contexto y pendientes.
+- La identidad de memoria queda ligada al identificador de asignación; el reemplazo de director no hereda sus registros. El identificador se conserva como referencia histórica aunque se elimine la asignación.
+- Los registros privados se incorporan solo al contexto de esa oficina. Los registros `shared_dgo` se incorporan al contexto de Dirección General con contenido limitado y referencia temporal.
+- La curación es manual por owner/operator y permite archivar; no hay extracción automática de candidatos desde chats ni aprobación separada de propuestas generadas por IA todavía.
+- SQLite, instalador MariaDB y ETL incluyen la nueva tabla. La validación física en MariaDB/VPS sigue pendiente.
+
+### 6.4 Próxima etapa
+
+- Incorporar propuestas de memoria extraídas de conversaciones y ejecuciones, con revisión/aprobación antes de materializarlas.
+- Añadir historial de cambios, edición controlada y búsqueda semántica/FTS de memoria departamental.
+- Completar informes estructurados de cada director a Dirección General y permitir solicitudes de información entre áreas con autorización.
 - Delegación entre departamentos únicamente cuando Dirección General autorice formalmente una colaboración.
-
-El scope `private` de memoria sigue siendo una capacidad futura independiente.
