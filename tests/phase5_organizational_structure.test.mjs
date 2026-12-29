@@ -12,6 +12,7 @@ test('organizational migration creates scoped departments and agent assignments 
       import assert from 'node:assert/strict'
       import { db, dbAdapter } from './server/src/lib/db.js'
       import { readFileSync } from 'node:fs'
+      import { join } from 'node:path'
       import { seedAgents } from './server/src/agents/registry.js'
       import { C1_MIGRATIONS, runMigrations } from './server/src/persistence/migrations.js'
 
