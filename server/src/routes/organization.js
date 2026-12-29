@@ -1,0 +1,318 @@
+import { randomUUID } from 'node:crypto'
+import { Router } from 'express'
+import { db } from '../lib/db.js'
+import { requireAuth, requireRole } from '../lib/auth.js'
+
+export const organizationRouter = Router()
+organizationRouter.use(requireAuth)
+
+const mutate = requireRole('owner', 'operator')
+const cleanText = (value, max) => typeof value === 'string' ? value.trim().slice(0, max) : ''
+
+function orgId(req) {
+  return String(req.user.organization_id || 'marketai')
+}
+
+function organizationExists(id) {
+  return db.prepare("SELECT id, name, status FROM organizations WHERE id = ? AND status = 'active'").get(id) ?? null
+}
+
+function getStructure(organizationId, userId) {
+  const organization = db.prepare('SELECT id, name, status FROM organizations WHERE id = ?').get(organizationId)
+  const departments = db.prepare(`
+    SELECT d.*, p.name AS parent_name
+    FROM departments d
+    LEFT JOIN departments p ON p.id = d.parent_department_id AND p.organization_id = d.organization_id
+    WHERE d.organization_id = ?
+    ORDER BY d.code ASC
+  `).all(organizationId)
+  const assignments = db.prepare(`
+    SELECT da.*, a.name AS agent_name, a.role AS agent_role, a.source AS agent_source,
+           manager.assignment_title AS reports_to_title,
+           manager.agent_id AS reports_to_agent_id
+    FROM department_agent_assignments da
+    JOIN agents a ON a.id = da.agent_id AND (a.user_id IS NULL OR a.user_id = ?)
+    LEFT JOIN department_agent_assignments manager
+      ON manager.id = da.reports_to_assignment_id
+     AND manager.organization_id = da.organization_id
+    WHERE da.organization_id = ?
+    ORDER BY da.department_id, da.is_department_head DESC, a.name
+  `).all(userId, organizationId)
+  return {
+    organization,
+    departments: departments.map((department) => ({
+      ...department,
+      assignments: assignments.filter((assignment) => assignment.department_id === department.id),
+    })),
+  }
+}
+
+function validDepartment(organizationId, id) {
+  return db.prepare('SELECT * FROM departments WHERE id = ? AND organization_id = ?').get(id, organizationId) ?? null
+}
+
+function validAssignment(organizationId, id) {
+  return db.prepare('SELECT * FROM department_agent_assignments WHERE id = ? AND organization_id = ?').get(id, organizationId) ?? null
+}
+
+function createsReportingCycle(organizationId, assignmentId, reportsToId) {
+  if (!reportsToId) return false
+  if (assignmentId && assignmentId === reportsToId) return true
+  if (!assignmentId) return false
+  return Boolean(db.prepare(`
+    WITH RECURSIVE chain(id, reports_to_assignment_id) AS (
+      SELECT id, reports_to_assignment_id
+      FROM department_agent_assignments
+      WHERE id = ? AND organization_id = ?
+      UNION ALL
+      SELECT parent.id, parent.reports_to_assignment_id
+      FROM department_agent_assignments parent
+      JOIN chain current ON parent.id = current.reports_to_assignment_id
+      WHERE parent.organization_id = ?
+    )
+    SELECT 1 FROM chain WHERE id = ? LIMIT 1
+  `).get(reportsToId, organizationId, organizationId, assignmentId))
+}
+
+function respondWithStructure(req, res, status = 200) {
+  return res.status(status).json(getStructure(orgId(req), req.user.id))
+}
+
+organizationRouter.get('/structure', (req, res) => {
+  const organizationId = orgId(req)
+  if (!organizationExists(organizationId)) {
+    return res.status(404).json({ error: { message: 'Organización no encontrada o deshabilitada', type: 'organization_not_found' } })
+  }
+  return respondWithStructure(req, res)
+})
+
+organizationRouter.post('/initialize', mutate, (req, res) => {
+  const organizationId = orgId(req)
+  if (!organizationExists(organizationId)) {
+    return res.status(404).json({ error: { message: 'Organización no encontrada o deshabilitada', type: 'organization_not_found' } })
+  }
+  if (db.prepare('SELECT 1 FROM departments WHERE organization_id = ? LIMIT 1').get(organizationId)) {
+    return res.status(409).json({ error: { message: 'La organización ya tiene una estructura; no se sobrescribió', type: 'organization_already_initialized' } })
+  }
+
+  const now = Date.now()
+  const departmentDefs = [
+    ['direccion-general', 'Dirección General Operativa', 'Dirección ejecutiva, coordinación y supervisión organizacional.', null],
+    ['tecnologia-producto', 'Tecnología y Producto', 'Arquitectura, desarrollo, producto, QA y seguridad.', 'direccion-general'],
+    ['comercial', 'Comercial y Ventas', 'Prospección, calificación, propuestas, ventas y RevOps.', 'direccion-general'],
+    ['marketing-adflow', 'Marketing y AdFlow', 'Marketing, campañas, contenidos, adquisición y crecimiento.', 'direccion-general'],
+    ['atencion-cliente', 'Atención al Cliente', 'Soporte, onboarding, experiencia y retención.', 'direccion-general'],
+    ['administracion-finanzas', 'Administración y Finanzas', 'Administración, finanzas, operaciones y control.', 'direccion-general'],
+    ['investigacion-innovacion', 'Investigación e Innovación', 'Investigación técnica y de mercado, benchmarking e innovación.', 'direccion-general'],
+  ]
+  const ids = new Map(departmentDefs.map(([code]) => [code, randomUUID()]))
+  const assignmentIds = new Map()
+  const addAssignment = (key, departmentCode, agentId, title, isHead, managerKey = null) => {
+    assignmentIds.set(key, { id: randomUUID(), departmentCode, agentId, title, isHead, managerKey })
+  }
+
+  addAssignment('director', 'direccion-general', 'general_director_operativo', 'Directora General Operativa', 1)
+  addAssignment('coordinator', 'direccion-general', 'coordinator', 'Coordinador técnico multiagente', 0, 'director')
+  addAssignment('architect', 'tecnologia-producto', 'architect', 'Responsable de Tecnología y Producto', 1, 'director')
+  addAssignment('coder', 'tecnologia-producto', 'coder', 'Ingeniero de implementación', 0, 'architect')
+  addAssignment('tester', 'tecnologia-producto', 'tester', 'QA y pruebas', 0, 'architect')
+  addAssignment('security', 'tecnologia-producto', 'security', 'Seguridad', 0, 'architect')
+  addAssignment('documentation-tech', 'tecnologia-producto', 'documentation', 'Documentación técnica', 0, 'architect')
+  addAssignment('analyst', 'comercial', 'analyst', 'Responsable Comercial y Ventas', 1, 'director')
+  addAssignment('planner', 'comercial', 'planner', 'Planificación comercial', 0, 'analyst')
+  addAssignment('reporting-marketing', 'marketing-adflow', 'reporting', 'Responsable de Marketing y AdFlow', 1, 'director')
+  addAssignment('optimization-marketing', 'marketing-adflow', 'optimization', 'Optimización de campañas y procesos', 0, 'reporting-marketing')
+  addAssignment('documentation-support', 'atencion-cliente', 'documentation', 'Responsable de Atención al Cliente', 1, 'director')
+  addAssignment('analyst-support', 'atencion-cliente', 'analyst', 'Análisis de experiencia y soporte', 0, 'documentation-support')
+  addAssignment('optimization-admin', 'administracion-finanzas', 'optimization', 'Responsable de Administración y Finanzas', 1, 'director')
+  addAssignment('reporting-admin', 'administracion-finanzas', 'reporting', 'Control e informes operativos', 0, 'optimization-admin')
+  addAssignment('researcher', 'investigacion-innovacion', 'researcher', 'Responsable de Investigación e Innovación', 1, 'director')
+  addAssignment('architect-research', 'investigacion-innovacion', 'architect', 'Investigación tecnológica y prototipos', 0, 'researcher')
+
+  try {
+    db.exec('BEGIN IMMEDIATE')
+    for (const [code, name, description, parentCode] of departmentDefs) {
+      db.prepare(`
+        INSERT INTO departments (id, organization_id, parent_department_id, code, name, description, created_at, updated_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(ids.get(code), organizationId, parentCode ? ids.get(parentCode) : null, code, name, description, now, now)
+    }
+    for (const assignment of assignmentIds.values()) {
+      const agent = db.prepare(`
+        SELECT id FROM agents
+        WHERE id = ? AND enabled = 1 AND (user_id IS NULL OR user_id = ?)
+      `).get(assignment.agentId, req.user.id)
+      if (!agent) throw new Error(`El agente base requerido "${assignment.agentId}" no está disponible`)
+      db.prepare(`
+        INSERT INTO department_agent_assignments (
+          id, organization_id, department_id, agent_id, assignment_title,
+          is_department_head, reports_to_assignment_id, enabled, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+      `).run(
+        assignment.id, organizationId, ids.get(assignment.departmentCode), assignment.agentId,
+        assignment.title, assignment.isHead,
+        assignment.managerKey ? assignmentIds.get(assignment.managerKey).id : null,
+        now, now,
+      )
+    }
+    db.exec('COMMIT')
+  } catch (error) {
+    try { db.exec('ROLLBACK') } catch { /* preserve original error */ }
+    return res.status(409).json({ error: { message: error.message || 'No se pudo inicializar el organigrama', type: 'organization_initialization_failed' } })
+  }
+
+  return respondWithStructure(req, res, 201)
+})
+
+organizationRouter.post('/departments', mutate, (req, res) => {
+  const organizationId = orgId(req)
+  const name = cleanText(req.body?.name, 100)
+  const code = cleanText(req.body?.code, 64).toLowerCase()
+  const description = cleanText(req.body?.description, 500)
+  const parentId = req.body?.parent_department_id ? String(req.body.parent_department_id) : null
+  if (!name || !/^[a-z0-9][a-z0-9-]{1,62}$/.test(code)) {
+    return res.status(400).json({ error: { message: 'Se requiere un nombre y un código válido (a-z, 0-9 y guiones)', type: 'invalid_department' } })
+  }
+  if (parentId && !validDepartment(organizationId, parentId)) {
+    return res.status(400).json({ error: { message: 'El departamento superior no pertenece a esta organización', type: 'invalid_parent_department' } })
+  }
+  const id = randomUUID()
+  const now = Date.now()
+  try {
+    db.prepare(`
+      INSERT INTO departments (id, organization_id, parent_department_id, code, name, description, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(id, organizationId, parentId, code, name, description, now, now)
+  } catch (error) {
+    return res.status(409).json({ error: { message: 'Ya existe un departamento con ese código o la relación no es válida', type: 'department_conflict' } })
+  }
+  return respondWithStructure(req, res, 201)
+})
+
+organizationRouter.patch('/departments/:id', mutate, (req, res) => {
+  const organizationId = orgId(req)
+  const existing = validDepartment(organizationId, req.params.id)
+  if (!existing) return res.status(404).json({ error: { message: 'Departamento no encontrado', type: 'department_not_found' } })
+  const name = req.body?.name !== undefined ? cleanText(req.body.name, 100) : existing.name
+  const description = req.body?.description !== undefined ? cleanText(req.body.description, 500) : existing.description
+  const parentId = req.body?.parent_department_id !== undefined
+    ? (req.body.parent_department_id ? String(req.body.parent_department_id) : null)
+    : existing.parent_department_id
+  const status = ['active', 'disabled'].includes(req.body?.status) ? req.body.status : existing.status
+  if (!name) return res.status(400).json({ error: { message: 'El nombre no puede quedar vacío', type: 'invalid_department' } })
+  if (parentId && !validDepartment(organizationId, parentId)) {
+    return res.status(400).json({ error: { message: 'El departamento superior no pertenece a esta organización', type: 'invalid_parent_department' } })
+  }
+  if (parentId === existing.id) {
+    return res.status(400).json({ error: { message: 'Un departamento no puede ser superior de sí mismo', type: 'department_cycle' } })
+  }
+  if (parentId) {
+    const cycle = db.prepare(`
+      WITH RECURSIVE ancestors(id, parent_department_id) AS (
+        SELECT id, parent_department_id FROM departments WHERE id = ? AND organization_id = ?
+        UNION ALL
+        SELECT parent.id, parent.parent_department_id
+        FROM departments parent JOIN ancestors child ON parent.id = child.parent_department_id
+        WHERE parent.organization_id = ?
+      )
+      SELECT 1 FROM ancestors WHERE id = ? LIMIT 1
+    `).get(parentId, organizationId, organizationId, existing.id)
+    if (cycle) return res.status(400).json({ error: { message: 'La relación crearía un ciclo en el organigrama', type: 'department_cycle' } })
+  }
+  db.prepare(`
+    UPDATE departments
+    SET parent_department_id = ?, name = ?, description = ?, status = ?, updated_at = ?
+    WHERE id = ? AND organization_id = ?
+  `).run(parentId, name, description, status, Date.now(), existing.id, organizationId)
+  return respondWithStructure(req, res)
+})
+
+organizationRouter.delete('/departments/:id', mutate, (req, res) => {
+  const organizationId = orgId(req)
+  const existing = validDepartment(organizationId, req.params.id)
+  if (!existing) return res.status(404).json({ error: { message: 'Departamento no encontrado', type: 'department_not_found' } })
+  const children = db.prepare('SELECT 1 FROM departments WHERE organization_id = ? AND parent_department_id = ? LIMIT 1').get(organizationId, existing.id)
+  const assignments = db.prepare('SELECT 1 FROM department_agent_assignments WHERE organization_id = ? AND department_id = ? LIMIT 1').get(organizationId, existing.id)
+  if (children || assignments) return res.status(409).json({ error: { message: 'No se puede eliminar un departamento con subdepartamentos o agentes asignados', type: 'department_not_empty' } })
+  db.prepare('DELETE FROM departments WHERE id = ? AND organization_id = ?').run(existing.id, organizationId)
+  return respondWithStructure(req, res)
+})
+
+organizationRouter.post('/assignments', mutate, (req, res) => {
+  const organizationId = orgId(req)
+  const departmentId = String(req.body?.department_id ?? '')
+  const agentId = String(req.body?.agent_id ?? '')
+  const title = cleanText(req.body?.assignment_title, 120)
+  const reportsToId = req.body?.reports_to_assignment_id ? String(req.body.reports_to_assignment_id) : null
+  const isHead = req.body?.is_department_head === true ? 1 : 0
+  if (!validDepartment(organizationId, departmentId) || !agentId || !title) {
+    return res.status(400).json({ error: { message: 'Departamento, agente y título de asignación son obligatorios', type: 'invalid_assignment' } })
+  }
+  const agent = db.prepare('SELECT id FROM agents WHERE id = ? AND enabled = 1 AND (user_id IS NULL OR user_id = ?)').get(agentId, req.user.id)
+  if (!agent) return res.status(404).json({ error: { message: 'Agente no disponible para este usuario', type: 'agent_not_found' } })
+  if (reportsToId && !validAssignment(organizationId, reportsToId)) {
+    return res.status(400).json({ error: { message: 'El responsable indicado no pertenece a esta organización', type: 'invalid_reporting_line' } })
+  }
+  if (agentId === 'general_director_operativo' && db.prepare('SELECT 1 FROM department_agent_assignments WHERE organization_id = ? AND agent_id = ?').get(organizationId, agentId)) {
+    return res.status(409).json({ error: { message: 'La organización ya tiene una Dirección General asignada', type: 'director_already_assigned' } })
+  }
+  const id = randomUUID()
+  const now = Date.now()
+  try {
+    db.prepare(`
+      INSERT INTO department_agent_assignments (
+        id, organization_id, department_id, agent_id, assignment_title,
+        is_department_head, reports_to_assignment_id, enabled, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+    `).run(id, organizationId, departmentId, agentId, title, isHead, reportsToId, now, now)
+  } catch {
+    return res.status(409).json({ error: { message: 'La asignación duplica un agente o un responsable del departamento', type: 'assignment_conflict' } })
+  }
+  return respondWithStructure(req, res, 201)
+})
+
+organizationRouter.patch('/assignments/:id', mutate, (req, res) => {
+  const organizationId = orgId(req)
+  const existing = validAssignment(organizationId, req.params.id)
+  if (!existing) return res.status(404).json({ error: { message: 'Asignación no encontrada', type: 'assignment_not_found' } })
+  const title = req.body?.assignment_title !== undefined ? cleanText(req.body.assignment_title, 120) : existing.assignment_title
+  const reportsToId = req.body?.reports_to_assignment_id !== undefined
+    ? (req.body.reports_to_assignment_id ? String(req.body.reports_to_assignment_id) : null)
+    : existing.reports_to_assignment_id
+  const isHead = req.body?.is_department_head !== undefined ? (req.body.is_department_head ? 1 : 0) : existing.is_department_head
+  const enabled = req.body?.enabled !== undefined ? (req.body.enabled ? 1 : 0) : existing.enabled
+  if (!title) return res.status(400).json({ error: { message: 'El título de la asignación no puede quedar vacío', type: 'invalid_assignment' } })
+  if (existing.agent_id === 'general_director_operativo' && (!enabled || !isHead || reportsToId)) {
+    return res.status(400).json({ error: { message: 'Dirección General debe permanecer activa, como responsable y sin superior dentro de la organización', type: 'director_assignment_invariant' } })
+  }
+  if (reportsToId && !validAssignment(organizationId, reportsToId)) {
+    return res.status(400).json({ error: { message: 'El responsable indicado no pertenece a esta organización', type: 'invalid_reporting_line' } })
+  }
+  if (createsReportingCycle(organizationId, existing.id, reportsToId)) {
+    return res.status(400).json({ error: { message: 'La relación crearía un ciclo de dependencia entre agentes', type: 'reporting_cycle' } })
+  }
+  try {
+    db.prepare(`
+      UPDATE department_agent_assignments
+      SET assignment_title = ?, reports_to_assignment_id = ?, is_department_head = ?, enabled = ?, updated_at = ?
+      WHERE id = ? AND organization_id = ?
+    `).run(title, reportsToId, isHead, enabled, Date.now(), existing.id, organizationId)
+  } catch {
+    return res.status(409).json({ error: { message: 'La asignación entra en conflicto con otra responsabilidad del departamento', type: 'assignment_conflict' } })
+  }
+  return respondWithStructure(req, res)
+})
+
+organizationRouter.delete('/assignments/:id', mutate, (req, res) => {
+  const organizationId = orgId(req)
+  const existing = validAssignment(organizationId, req.params.id)
+  if (!existing) return res.status(404).json({ error: { message: 'Asignación no encontrada', type: 'assignment_not_found' } })
+  if (existing.agent_id === 'general_director_operativo') {
+    return res.status(409).json({ error: { message: 'La Dirección General no puede eliminarse de la organización', type: 'director_assignment_required' } })
+  }
+  if (db.prepare('SELECT 1 FROM department_agent_assignments WHERE organization_id = ? AND reports_to_assignment_id = ? LIMIT 1').get(organizationId, existing.id)) {
+    return res.status(409).json({ error: { message: 'Hay agentes que reportan a esta asignación; reasignalos antes de eliminarla', type: 'assignment_has_reports' } })
+  }
+  db.prepare('DELETE FROM department_agent_assignments WHERE id = ? AND organization_id = ?').run(existing.id, organizationId)
+  return respondWithStructure(req, res)
+})
