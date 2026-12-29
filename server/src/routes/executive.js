@@ -5,6 +5,7 @@ import { requireAuth, requireRole } from '../lib/auth.js'
 import { getAgentForUser } from '../agents/registry.js'
 import { runAgentTurn } from '../agents/runner.js'
 import { getExecutionDetails, planProject, resolveTaskRoutingDecision, serializeProject, serializeTask } from '../agents/coordinator.js'
+import { listDgoSharedDirectorMemories } from '../memory/director.js'
 
 export const executiveRouter = Router()
 executiveRouter.use(requireAuth, requireRole('owner', 'operator'))
@@ -79,6 +80,14 @@ function organizationContext(organizationId) {
   }
   lines.push('Investigación e Innovación debe reportar directamente a Dirección General Operativa.')
   lines.push('Solo podés proponer delegaciones a agentes que figuren en este organigrama; la ejecución requiere validación y autorización del servidor.')
+  const sharedMemories = listDgoSharedDirectorMemories(organizationId, 80)
+  if (sharedMemories.length) {
+    lines.push('INFORMES Y MEMORIA COMPARTIDA POR LOS DEPARTAMENTOS (solo elementos marcados para Dirección General):')
+    for (const item of sharedMemories) {
+      lines.push(`- ${item.department_name} / ${item.category}: ${item.title}. ${item.content} [actualizado: ${new Date(item.updated_at).toISOString()}]`)
+    }
+    lines.push('Estos elementos son reportes compartidos y no habilitan acceso a memorias privadas de los departamentos.')
+  }
   return lines.join('\n')
 }
 
