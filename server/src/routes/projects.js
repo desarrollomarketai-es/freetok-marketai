@@ -38,6 +38,37 @@ function ownedTask(taskId, userId) {
   return db.prepare('SELECT * FROM tasks WHERE id = ? AND user_id = ?').get(taskId, userId) ?? null
 }
 
+function departmentManagedProject(projectId) {
+  return Boolean(db.prepare('SELECT 1 FROM department_director_projects WHERE project_id = ?').get(projectId))
+}
+
+projectsRouter.use((req, res, next) => {
+  if (req.method === 'GET') return next()
+  const project = ownedProject(req.params.id, req.user.id)
+  if (project && departmentManagedProject(project.id)) {
+    return res.status(409).json({ error: { message: 'Los planes departamentales se administran desde la oficina de su director. La aprobación y ejecución siguen bloqueadas hasta completar sus controles de alcance.', type: 'department_project_workflow_pending' } })
+  }
+  return next()
+})
+
+tasksRouter.use((req, res, next) => {
+  if (req.method === 'GET') return next()
+  const task = ownedTask(req.params.id, req.user.id)
+  if (task && departmentManagedProject(task.project_id)) {
+    return res.status(409).json({ error: { message: 'Las tareas de un plan departamental no pueden modificarse desde las rutas generales.', type: 'department_project_workflow_pending' } })
+  }
+  return next()
+})
+
+executionsRouter.use((req, res, next) => {
+  if (req.method === 'GET') return next()
+  const execution = db.prepare('SELECT project_id FROM executions WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id)
+  if (execution && departmentManagedProject(execution.project_id)) {
+    return res.status(409).json({ error: { message: 'La ejecución departamental está bloqueada hasta completar la validación de alcance y autorización.', type: 'department_project_workflow_pending' } })
+  }
+  return next()
+})
+
 function safeJson(raw, fallback = null) {
   if (!raw) return fallback
   try { return JSON.parse(raw) } catch { return fallback }
