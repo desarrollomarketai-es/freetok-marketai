@@ -211,6 +211,9 @@ export function DepartmentOffice() {
           ...result.request,
           source_department_name: current.department.name,
           target_department_name: target?.name || 'Departamento de destino',
+          receiver_decision: null,
+          receiver_note: null,
+          receiver_responded_at: null,
         }, ...current.collaboration_requests],
       } : current)
       setCollaborationTitle('')
