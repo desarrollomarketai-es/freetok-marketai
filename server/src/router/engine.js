@@ -14,7 +14,7 @@ const COOLDOWN_MS = 60_000
 const MAX_TRANSIENT_MS = 10 * 60_000
 // Hosts that route to reasoning models can take over a minute to first byte, so
 // the ceiling is generous; it exists to break hangs, not to police slow answers.
-const UPSTREAM_TIMEOUT_MS = Number(process.env.FREETOK_UPSTREAM_TIMEOUT_MS ?? 90_000)
+const UPSTREAM_TIMEOUT_MS = Number(process.env.NEXORA_UPSTREAM_TIMEOUT_MS ?? process.env.FREETOK_UPSTREAM_TIMEOUT_MS ?? 90_000)
 // A tier that started demanding credentials will not change its mind in a minute,
 // but blocking it forever would hide it if the provider ever opens it back up.
 const AUTH_BLOCK_MS = 30 * 60_000
@@ -275,7 +275,7 @@ function upstreamUrl(baseUrl) {
 
 // Cloudflare-fronted providers answer Node's default "node" UA with a 403 HTML
 // challenge from datacenter IPs, which looks exactly like a rejected key.
-const USER_AGENT = 'FreeTok/1.0 (self-hosted router)'
+const USER_AGENT = 'NEXORA/1.0 (self-hosted router)'
 
 function buildHeaders(candidate, secret) {
   const headers = { 'content-type': 'application/json', 'user-agent': USER_AGENT }
@@ -286,7 +286,7 @@ function buildHeaders(candidate, secret) {
   }
   if (candidate.provider_id === 'openrouter') {
     headers['HTTP-Referer'] = process.env.WEB_ORIGIN || 'http://localhost:3000'
-    headers['X-Title'] = 'FreeTok Router'
+    headers['X-Title'] = 'NEXORA Router'
   }
   return headers
 }
