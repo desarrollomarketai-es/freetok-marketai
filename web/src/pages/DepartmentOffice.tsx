@@ -330,18 +330,18 @@ export function DepartmentOffice() {
 
   const isViewer = user?.role === 'viewer'
   return (
-    <div className="mx-auto max-w-5xl space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="mx-auto max-w-[1440px] space-y-6 pb-10">
+      <div className="relative overflow-hidden rounded-3xl border border-blue/25 bg-gradient-to-br from-[#101d35] via-[#0c1729] to-[#10152a] p-6 shadow-[0_25px_80px_-40px_rgba(49,92,245,.45)] md:p-8">\n        <div className="pointer-events-none absolute -right-20 -top-28 size-80 rounded-full bg-blue/20 blur-3xl" />\n        <div className="pointer-events-none absolute -bottom-28 right-1/3 size-64 rounded-full bg-turquoise/10 blur-3xl" />\n        <div className="relative flex flex-wrap items-end justify-between gap-5">
         <div>
-          <Link to="/organization" className="text-xs text-accent hover:underline">← Organización</Link>
-          <h1 className="mt-2 text-xl font-semibold tracking-tight text-ink">{office.department.name}</h1>
-          <p className="mt-1 text-sm text-muted">Oficina de {office.director.assignment_title} · {office.director.agent_name}</p>
+          <Link to="/organization" className="text-xs font-semibold text-turquoise hover:underline">← Centro de organización</Link>
+          <div className="mb-2 mt-3 text-[10px] font-bold uppercase tracking-[.22em] text-turquoise">NEXORA · Unidad operativa</div>\n          <h1 className="text-3xl font-black tracking-tight text-white md:text-4xl">{office.department.name}</h1>
+          <p className="mt-2 text-sm text-slate-300">Oficina de {office.director.assignment_title} · {office.director.agent_name}</p>
         </div>
-        <span className="rounded-full border border-ok/30 bg-ok/10 px-3 py-1 text-xs font-medium text-ok">Director activo</span>
+        <span className="inline-flex items-center gap-2 rounded-full border border-turquoise/30 bg-turquoise/10 px-3 py-2 text-xs font-bold text-turquoise"><span className="size-2 rounded-full bg-turquoise shadow-[0_0_12px_2px_rgba(37,201,180,.6)]" /> Director activo</span>
       </div>
 
       {!isViewer && (
-        <Card className="space-y-3">
+        <Card className="space-y-4 border-line/80 bg-gradient-to-br from-surface to-blue/[0.045] shadow-[0_20px_55px_-38px_rgba(0,0,0,.9)]">
           <div>
             <h2 className="text-sm font-semibold text-ink">Delegación departamental</h2>
             <p className="mt-1 text-xs text-muted">El director preparará un plan usando únicamente los especialistas habilitados de este equipo.</p>
@@ -515,7 +515,7 @@ export function DepartmentOffice() {
       )}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
-        <Card className="flex min-h-[560px] flex-col">
+        <Card className="flex min-h-[600px] flex-col border-blue/20 bg-gradient-to-br from-surface via-surface to-blue/[0.06] shadow-[0_24px_70px_-42px_rgba(49,92,245,.35)]">
           <div className="border-b border-line pb-3">
             <h2 className="text-sm font-semibold text-ink">Chat operativo departamental</h2>
             <p className="mt-1 text-xs text-muted">Conversación persistente con el director y limitada a las responsabilidades de esta área.</p>
@@ -528,7 +528,7 @@ export function DepartmentOffice() {
               </div>
             )}
             {messages.map((message, index) => (
-              <div key={message.id ?? `${message.role}-${index}`} className={`max-w-[92%] rounded-xl px-4 py-3 text-sm leading-6 ${message.role === 'user' ? 'ml-auto bg-accent/10 text-ink' : 'mr-auto border border-line bg-raised/50 text-ink'}`}>
+              <div key={message.id ?? `${message.role}-${index}`} className={`max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-6 shadow-lg ${message.role === 'user' ? 'ml-auto border border-blue/20 bg-gradient-to-br from-blue/20 to-violet/10 text-ink' : 'mr-auto border border-line/80 bg-raised/60 text-ink'}`}>
                 <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted">{message.role === 'user' ? 'Dirección' : office.director.assignment_title}</p>
                 <p className="whitespace-pre-wrap">{message.content}</p>
               </div>
