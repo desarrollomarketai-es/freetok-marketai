@@ -1348,7 +1348,8 @@ GRANT EXECUTE ON PROCEDURE nexora.sp_budget_release TO 'nexora_app_m0'@'%';
 
 -- nexora_sys_worker_m0: privilegios para daemons system en nexora
 GRANT EXECUTE ON PROCEDURE nexora.sp_system_authenticate TO 'nexora_sys_worker_m0'@'%';
-GRANT EXECUTE ON PROCEDURE nexora.sp_system_revoke_session TO 'nexora_sys_worker_m0'@'%';
+-- sp_system_revoke_session no está implementado todavía; no otorgar EXECUTE a un objeto inexistente.
+
 GRANT EXECUTE ON PROCEDURE nexora.sp_budget_sweep_expired TO 'nexora_sys_worker_m0'@'%';
 GRANT SELECT ON nexora.budget_reservations TO 'nexora_sys_worker_m0'@'%';
 GRANT SELECT, INSERT ON nexora.security_audit_log TO 'nexora_sys_worker_m0'@'%';
