@@ -256,9 +256,9 @@ export function createInterdepartmentalProjectTask({
       ['low', 'normal', 'high', 'critical'].includes(priority) ? priority : 'normal', now, now)
     db.prepare(`
       INSERT INTO department_collaboration_project_tasks
-        (id, organization_id, collaboration_project_id, task_id, department_id, director_assignment_id, created_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-    `).run(randomUUID(), organizationId, collaborationProjectId, id, departmentId, directorAssignmentId, now)
+        (id, organization_id, collaboration_project_id, task_id, department_id, director_assignment_id, plan_version, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(randomUUID(), organizationId, collaborationProjectId, id, departmentId, directorAssignmentId, project.plan_version, now)
     return db.prepare('SELECT * FROM tasks WHERE id = ? AND user_id = ?').get(id, userId)
   })
 }
