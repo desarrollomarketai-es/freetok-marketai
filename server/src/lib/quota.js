@@ -1,19 +1,56 @@
 import { db } from './db.js'
 import { getState } from './providerState.js'
 
-db.exec(`
-CREATE TABLE IF NOT EXISTS quota_state (
-  provider_id        TEXT PRIMARY KEY,
-  requests_remaining INTEGER,
-  requests_total     INTEGER,
-  tokens_remaining   INTEGER,
-  tokens_total       INTEGER,
-  resets_at          INTEGER,
-  source             TEXT,
-  detail             TEXT,
-  observed_at        INTEGER NOT NULL
-);
-`)
+const quotaColumns = db.prepare('PRAGMA table_info(quota_state)').all()
+if (quotaColumns.length && !quotaColumns.some((column) => column.name === 'scope_id')) {
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    db.exec(`
+      ALTER TABLE quota_state RENAME TO quota_state_legacy;
+      CREATE TABLE quota_state (
+        scope_id TEXT NOT NULL, provider_id TEXT NOT NULL,
+        requests_remaining INTEGER, requests_total INTEGER,
+        tokens_remaining INTEGER, tokens_total INTEGER,
+        resets_at INTEGER, source TEXT, detail TEXT, observed_at INTEGER NOT NULL,
+        PRIMARY KEY (scope_id, provider_id)
+      );
+      INSERT INTO quota_state (
+        scope_id, provider_id, requests_remaining, requests_total, tokens_remaining,
+        tokens_total, resets_at, source, detail, observed_at
+      )
+      SELECT 'shared', old.provider_id, old.requests_remaining, old.requests_total,
+             old.tokens_remaining, old.tokens_total, old.resets_at, old.source, old.detail, old.observed_at
+      FROM quota_state_legacy old JOIN providers p ON p.id = old.provider_id
+      WHERE p.needs_key = 0;
+      INSERT OR IGNORE INTO quota_state (
+        scope_id, provider_id, requests_remaining, requests_total, tokens_remaining,
+        tokens_total, resets_at, source, detail, observed_at
+      )
+      SELECT 'user:' || pk.user_id, old.provider_id, old.requests_remaining, old.requests_total,
+             old.tokens_remaining, old.tokens_total, old.resets_at, old.source, old.detail, old.observed_at
+      FROM quota_state_legacy old JOIN provider_keys pk ON pk.provider_id = old.provider_id;
+      DROP TABLE quota_state_legacy;
+    `)
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
+} else {
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS quota_state (
+      scope_id TEXT NOT NULL, provider_id TEXT NOT NULL,
+      requests_remaining INTEGER, requests_total INTEGER,
+      tokens_remaining INTEGER, tokens_total INTEGER,
+      resets_at INTEGER, source TEXT, detail TEXT, observed_at INTEGER NOT NULL,
+      PRIMARY KEY (scope_id, provider_id)
+    );
+  `)
+}
+
+function quotaScope(userId = null, keyed = false) {
+  return keyed && userId != null ? `user:${userId}` : 'shared'
+}
 
 const NUM = (v) => {
   if (v === null || v === undefined) return null
@@ -192,36 +229,39 @@ export function parseRetryAfter(headers) {
   return Number.isFinite(date) ? Math.max(0, date - Date.now()) : null
 }
 
-export function recordQuota(providerId, info) {
+export function recordQuota(providerId, info, { userId = null, keyed = false } = {}) {
   if (!info) return
-  const existing = db.prepare('SELECT * FROM quota_state WHERE provider_id = ?').get(providerId)
+  const scopeId = quotaScope(userId, keyed)
+  const existing = db.prepare('SELECT * FROM quota_state WHERE scope_id = ? AND provider_id = ?').get(scopeId, providerId)
   db.prepare(`
-    INSERT INTO quota_state (provider_id, requests_remaining, requests_total, tokens_remaining, tokens_total,
+    INSERT INTO quota_state (scope_id, provider_id, requests_remaining, requests_total, tokens_remaining, tokens_total,
                              resets_at, source, detail, observed_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT (provider_id) DO UPDATE SET
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT (scope_id, provider_id) DO UPDATE SET
       requests_remaining = COALESCE(excluded.requests_remaining, quota_state.requests_remaining),
       requests_total     = COALESCE(excluded.requests_total,     quota_state.requests_total),
       tokens_remaining   = COALESCE(excluded.tokens_remaining,   quota_state.tokens_remaining),
       tokens_total       = COALESCE(excluded.tokens_total,       quota_state.tokens_total),
-      resets_at          = COALESCE(excluded.resets_at,          quota_state.resets_at),
+      resets_at          = COALESCE(excluded.resets_at,           quota_state.resets_at),
       source = excluded.source,
       detail = COALESCE(excluded.detail, quota_state.detail),
       observed_at = excluded.observed_at
   `).run(
-    providerId, info.requests_remaining ?? null, info.requests_total ?? null,
+    scopeId, providerId, info.requests_remaining ?? null, info.requests_total ?? null,
     info.tokens_remaining ?? null, info.tokens_total ?? null,
     info.resets_at ?? null, info.source ?? null, info.detail ?? null, Date.now(),
   )
-  return db.prepare('SELECT * FROM quota_state WHERE provider_id = ?').get(providerId) ?? existing
+  return db.prepare('SELECT * FROM quota_state WHERE scope_id = ? AND provider_id = ?').get(scopeId, providerId) ?? existing
 }
 
-export function getQuota(providerId) {
-  return db.prepare('SELECT * FROM quota_state WHERE provider_id = ?').get(providerId) ?? null
+export function getQuota(providerId, options = {}) {
+  const scopeId = quotaScope(options.userId, options.keyed)
+  return db.prepare('SELECT * FROM quota_state WHERE scope_id = ? AND provider_id = ?').get(scopeId, providerId) ?? null
 }
 
-export function allQuotas() {
-  return db.prepare('SELECT * FROM quota_state').all()
+export function allQuotas(userId = null) {
+  if (userId == null) return db.prepare("SELECT * FROM quota_state WHERE scope_id = 'shared'").all()
+  return db.prepare("SELECT * FROM quota_state WHERE scope_id = 'shared' OR scope_id = ?").all(`user:${userId}`)
 }
 
 const DAY_MS = 86_400_000
@@ -282,7 +322,7 @@ export function budgetStatus(userId) {
         resets_at: nextUtcMidnight(now),
       })
     }
-    const reported = getQuota(row.id)
+    const reported = getQuota(row.id, { userId, keyed: Boolean(userKey) })
     const userKey = db.prepare('SELECT 1 FROM provider_keys WHERE user_id = ? AND provider_id = ?').get(userId, row.id)
     const state = getState(row.id, { userId, keyed: Boolean(userKey) })
     const parkedUntil = state?.parked_until ?? null
