@@ -48,7 +48,7 @@ así que el chat funciona apenas creás la cuenta.
 
 ```bash
 curl http://localhost:8787/v1/chat/completions \
-  -H "Authorization: Bearer ftk_TU_TOKEN" \
+  -H "Authorization: Bearer nxr_TU_TOKEN" \
   -H "content-type: application/json" \
   -d '{"model":"kilo-auto/free","messages":[{"role":"user","content":"hola"}]}'
 ```
