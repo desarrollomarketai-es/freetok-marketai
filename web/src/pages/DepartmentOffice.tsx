@@ -35,6 +35,7 @@ export function DepartmentOffice() {
   const [collaborationJustification, setCollaborationJustification] = useState('')
   const [collaborationScope, setCollaborationScope] = useState('')
   const [submittingCollaboration, setSubmittingCollaboration] = useState(false)
+  const [respondingCollaborationId, setRespondingCollaborationId] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -222,6 +223,36 @@ export function DepartmentOffice() {
     }
   }
 
+
+  async function respondToCollaborationRequest(requestId: string, decision: 'accept' | 'reject') {
+    if (respondingCollaborationId) return
+    const note = window.prompt(decision === 'accept'
+      ? 'Condiciones o aclaraciones para aceptar (opcional):'
+      : 'Motivo para no aceptar la colaboración (opcional):')
+    if (note === null) return
+    setRespondingCollaborationId(requestId)
+    setError(null)
+    try {
+      const result = await api.post<{ response: { decision: 'accepted' | 'rejected'; note: string; created_at: number } }>(
+        `/api/organization/departments/${departmentId}/received-collaboration-requests/${requestId}/response`,
+        { decision, note },
+      )
+      setOffice((current) => current ? {
+        ...current,
+        received_collaboration_requests: current.received_collaboration_requests.map((item) => item.id === requestId ? {
+          ...item,
+          receiver_decision: result.response.decision,
+          receiver_note: result.response.note,
+          receiver_responded_at: result.response.created_at,
+        } : item),
+      } : current)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo responder la solicitud de colaboración')
+    } finally {
+      setRespondingCollaborationId(null)
+    }
+  }
+
   async function archiveMemory(memoryId: string) {
     try {
       await api.post(`/api/organization/departments/${departmentId}/memories/${memoryId}/archive`)
@@ -400,6 +431,33 @@ export function DepartmentOffice() {
           ))}
         </div>
       </Card>
+
+
+      {office.received_collaboration_requests.length > 0 && (
+        <Card className="space-y-3">
+          <div>
+            <h2 className="text-sm font-semibold text-ink">Solicitudes recibidas</h2>
+            <p className="mt-1 text-xs text-muted">Son solicitudes previamente autorizadas por Dirección General. El director de esta área debe aceptar o rechazar el apoyo antes de preparar un trabajo conjunto.</p>
+          </div>
+          {office.received_collaboration_requests.map((request) => (
+            <div key={request.id} className="space-y-2 rounded-lg border border-line p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold text-ink">{request.source_department_name}: {request.title}</p>
+                <span className="rounded-full border border-line px-2 py-1 text-[10px] text-muted">{request.receiver_decision === 'accepted' ? 'Aceptada por el área' : request.receiver_decision === 'rejected' ? 'No aceptada' : 'Esperando respuesta del área'}</span>
+              </div>
+              <p className="text-xs text-muted">Justificación: {request.justification}</p>
+              <p className="whitespace-pre-wrap text-xs leading-5 text-muted">Alcance solicitado: {request.requested_scope}</p>
+              {request.receiver_note && <p className="text-xs text-muted">Respuesta: {request.receiver_note}</p>}
+              {!request.receiver_decision && !isViewer && (
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" size="sm" loading={respondingCollaborationId === request.id} disabled={Boolean(respondingCollaborationId)} onClick={() => respondToCollaborationRequest(request.id, 'accept')}>Aceptar colaboración</Button>
+                  <Button type="button" size="sm" variant="outline" disabled={Boolean(respondingCollaborationId)} onClick={() => respondToCollaborationRequest(request.id, 'reject')}>No aceptar</Button>
+                </div>
+              )}
+            </div>
+          ))}
+        </Card>
+      )}
 
       {plans.length > 0 && (
         <Card className="space-y-3">
