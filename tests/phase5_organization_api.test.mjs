@@ -267,6 +267,55 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.ok(savedDepartmentPlan)
     assert.equal(savedDepartmentPlan.director_assignment_id, researchLead.id)
 
+    assert.deepEqual(researchOffice.reports, [])
+    const reportWrongScope = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/reports`, {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        source_project_id: statusProject.id,
+        category: 'progress', priority: 'normal',
+        title: 'Informe fuera de alcance', summary: 'No debe vincular un proyecto ejecutivo general.',
+      }),
+    })
+    assert.equal(reportWrongScope.status, 404)
+    assert.equal((await reportWrongScope.json()).error.type, 'department_report_project_not_found')
+
+    const reportDraftResponse = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/reports`, {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        source_project_id: departmentPlan.project.id,
+        category: 'progress', priority: 'high',
+        title: 'Investigación de oportunidad Android',
+        summary: 'El equipo inició la validación de demanda y competencia.',
+        details: 'El plan permanece en borrador y todavía no tiene ejecución aprobada.',
+      }),
+    })
+    assert.equal(reportDraftResponse.status, 201)
+    const reportDraft = (await reportDraftResponse.json()).report
+    assert.equal(reportDraft.status, 'draft')
+    assert.equal(reportDraft.department_id, researchDept.id)
+    assert.equal(reportDraft.director_assignment_id, researchLead.id)
+
+    const reportsBeforePublish = await fetch(`${baseUrl}/api/executive/reports`, { headers })
+    assert.equal(reportsBeforePublish.status, 200)
+    assert.equal((await reportsBeforePublish.json()).reports.some((item) => item.id === reportDraft.id), false)
+
+    const publishedReportResponse = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/reports/${reportDraft.id}/publish`, {
+      method: 'POST', headers,
+    })
+    assert.equal(publishedReportResponse.status, 200)
+    const publishedReport = (await publishedReportResponse.json()).report
+    assert.equal(publishedReport.status, 'published')
+    assert.ok(publishedReport.published_at)
+
+    const reportsAfterPublish = await fetch(`${baseUrl}/api/executive/reports`, { headers })
+    assert.equal(reportsAfterPublish.status, 200)
+    const executiveReports = (await reportsAfterPublish.json()).reports
+    assert.equal(executiveReports.some((item) => item.id === reportDraft.id), true)
+    assert.equal(executiveReports.find((item) => item.id === reportDraft.id).department_name, 'Investigación e Innovación')
+
+    const refreshedOfficeReports = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/office`, { headers })
+    assert.equal((await refreshedOfficeReports.json()).reports[0].status, 'published')
+
     const rawDepartmentDb = new DatabaseSync(join(dataDir, 'nexora.db'))
     const ownerId = rawDepartmentDb.prepare("SELECT id FROM users WHERE email = 'director@nexora.test'").get().id
     const existingTaskCount = rawDepartmentDb.prepare('SELECT COUNT(*) AS count FROM tasks WHERE project_id = ?').get(departmentPlan.project.id).count
