@@ -589,6 +589,28 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.ok(jointProjectRecord?.project_id)
     const secondaryCookie = (secondaryRegister.headers.get('set-cookie') || '').split(';')[0]
     const secondaryHeaders = { cookie: secondaryCookie, 'content-type': 'application/json' }
+
+    // Custom workspaces must remain isolated between projects, including nested paths.
+    const isolatedWorkspacePath = join(dataDir, 'workspaces', 'custom-workspace-isolation-test')
+    const firstWorkspaceProject = await fetch(`${baseUrl}/api/projects`, {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        name: 'Workspace aislado A',
+        objective: 'Verificar aislamiento de workspace.',
+        workspace_path: isolatedWorkspacePath,
+      }),
+    })
+    assert.equal(firstWorkspaceProject.status, 201)
+    const overlappingWorkspaceProject = await fetch(`${baseUrl}/api/projects`, {
+      method: 'POST', headers,
+      body: JSON.stringify({
+        name: 'Workspace solapado B',
+        objective: 'No debe compartir el workspace de otro proyecto.',
+        workspace_path: join(isolatedWorkspacePath, 'nested'),
+      }),
+    })
+    assert.equal(overlappingWorkspaceProject.status, 409)
+    assert.equal((await overlappingWorkspaceProject.json()).error.type, 'workspace_project_isolation_required')
     const directJointProjectToolCall = await fetch(`${baseUrl}/api/tools/execute`, {
       method: 'POST',
       headers: secondaryHeaders,
