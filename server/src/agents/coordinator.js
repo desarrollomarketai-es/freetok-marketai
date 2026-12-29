@@ -2229,18 +2229,26 @@ async function runProjectExecution({ executionId, userId, project, allRootTasks,
         cp.source_director_assignment_id, cp.target_director_assignment_id,
         cpt.plan_version AS task_plan_version, cpt.department_id, cpt.director_assignment_id,
         director.enabled AS director_enabled, director.is_department_head,
-        department.status AS department_status, specialist.agent_id AS specialist_agent_id
+        director_agent.id AS current_director_agent_id,
+        department.status AS department_status, specialist.agent_id AS specialist_agent_id,
+        specialist_agent.id AS current_specialist_agent_id
       FROM department_collaboration_project_tasks cpt
       JOIN department_collaboration_projects cp
         ON cp.id = cpt.collaboration_project_id AND cp.organization_id = cpt.organization_id
       LEFT JOIN department_agent_assignments director
         ON director.id = cpt.director_assignment_id
         AND director.organization_id = cpt.organization_id AND director.department_id = cpt.department_id
+      LEFT JOIN agents director_agent
+        ON director_agent.id = director.agent_id AND director_agent.user_id IS NULL
+        AND director_agent.source = 'builtin' AND director_agent.enabled = 1
       LEFT JOIN departments department
         ON department.id = cpt.department_id AND department.organization_id = cpt.organization_id
       LEFT JOIN department_agent_assignments specialist
         ON specialist.organization_id = cpt.organization_id AND specialist.department_id = cpt.department_id
         AND specialist.agent_id = ? AND specialist.enabled = 1 AND specialist.is_department_head = 0
+      LEFT JOIN agents specialist_agent
+        ON specialist_agent.id = specialist.agent_id AND specialist_agent.user_id IS NULL
+        AND specialist_agent.source = 'builtin' AND specialist_agent.enabled = 1
       WHERE cpt.task_id = ? LIMIT 1
     `).get(t.assigned_agent_id, t.id)
     if (jointTaskScope) {
@@ -2256,8 +2264,10 @@ async function runProjectExecution({ executionId, userId, project, allRootTasks,
         [jointTaskScope.source_department_id, jointTaskScope.target_department_id].includes(jointTaskScope.department_id) &&
         jointTaskScope.director_assignment_id === expectedDirectorId &&
         jointTaskScope.director_enabled === 1 && jointTaskScope.is_department_head === 1 &&
+        Boolean(jointTaskScope.current_director_agent_id) &&
         jointTaskScope.department_status === 'active' &&
-        jointTaskScope.specialist_agent_id === t.assigned_agent_id
+        jointTaskScope.specialist_agent_id === t.assigned_agent_id &&
+        Boolean(jointTaskScope.current_specialist_agent_id)
       if (!scopeIsCurrent) {
         const reason = 'La asignación departamental o la versión aprobada del plan cambió durante la ejecución'
         markStepFailure(stepId, new Error(reason))
