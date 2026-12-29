@@ -33,7 +33,7 @@ const DEFAULT_ARGS_BY_TOOL: Record<string, string> = {
   list_files: '{\n  "path": ".",\n  "maxDepth": 2\n}',
   read_file: '{\n  "path": "README.md",\n  "startLine": 1,\n  "endLine": 80\n}',
   search_files: '{\n  "query": "TODO",\n  "path": "."\n}',
-  write_file: '{\n  "path": "notes.md",\n  "content": "# Nota\\nCreada desde FreeTok."\n}',
+  write_file: '{\n  "path": "notes.md",\n  "content": "# Nota\\nCreada desde NEXORA."\n}',
   patch_file: '{\n  "path": "notes.md",\n  "search": "Nota",\n  "replace": "Nota actualizada"\n}',
   delete_file: '{\n  "path": "notes.md"\n}',
   git_status: '{}',
@@ -649,7 +649,7 @@ export function Tools() {
                 <div>
                   <h2 className="text-sm font-semibold text-ink">Diagnóstico real de OpenCode y ECC en el entorno</h2>
                   <p className="text-xs text-muted">
-                    FreeTok detecta binarios y directorios reales sin simular instalaciones ausentes.
+                    NEXORA detecta binarios y directorios reales sin simular instalaciones ausentes.
                   </p>
                 </div>
                 <Button size="sm" variant="outline" loading={busyKey === 'sync_host'} onClick={() => void handleSyncHost()}>
@@ -701,9 +701,9 @@ export function Tools() {
             <Card className="space-y-3">
               <div className="flex items-center justify-between border-b border-line pb-3">
                 <div>
-                  <h2 className="text-sm font-semibold text-ink">Configuración OpenCode para FreeTok (/v1)</h2>
+                  <h2 className="text-sm font-semibold text-ink">Configuración OpenCode para NEXORA (/v1)</h2>
                   <p className="text-xs text-muted">
-                    Usá este bloque en <code className="font-mono">opencode.json</code> para enrutar OpenCode a través del router inteligente de FreeTok.
+                    Usá este bloque en <code className="font-mono">opencode.json</code> para enrutar OpenCode a través del router inteligente de NEXORA.
                   </p>
                 </div>
                 <Button
