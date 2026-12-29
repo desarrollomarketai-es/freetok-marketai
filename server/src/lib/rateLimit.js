@@ -53,7 +53,8 @@ export function createRateLimiter({
 }
 
 export function envLimit(name, fallback) {
-  const raw = Number(process.env[name])
+  const nexoraName = name.startsWith('FREETOK_') ? name.replace(/^FREETOK_/, 'NEXORA_') : name
+  const raw = Number(process.env[nexoraName] ?? process.env[name])
   return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : fallback
 }
 
