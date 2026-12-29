@@ -1,19 +1,10 @@
 {
-  "name": "@freetok/web",
+  "name": "@nexora/web",
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "lint": "tsc --noEmit",
-    "preview": "vite preview"
-  },
-  "dependencies": {
-    "react": "^19.1.0",
-    "react-dom": "^19.1.0",
-    "react-router-dom": "^7.6.0"
-  },
+  "scripts": { "dev": "vite", "build": "tsc --noEmit && vite build", "lint": "tsc --noEmit", "preview": "vite preview" },
+  "dependencies": { "react": "^19.1.0", "react-dom": "^19.1.0", "react-router-dom": "^7.6.0" },
   "devDependencies": {
     "@tailwindcss/vite": "^4.1.0",
     "@types/react": "^19.1.0",

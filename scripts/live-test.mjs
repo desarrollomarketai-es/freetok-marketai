@@ -5,7 +5,7 @@ import { sha256, tokenPrefix } from '../server/src/lib/crypto.js'
 // para que cuenten también el estacionamiento, el header de autenticación y el
 // logging. Modelos: argv, o uno por proveedor con clave.
 const user = db.prepare('SELECT id FROM users ORDER BY id LIMIT 1').get()
-const raw = 'ftk_live_test_only'
+const raw = 'nxr_live_test_only'
 const tok = db.prepare('INSERT INTO api_tokens (user_id, token_hash, prefix, name, created_at) VALUES (?, ?, ?, ?, ?)')
   .run(user.id, sha256(raw), tokenPrefix(raw), 'live-test', Date.now())
 

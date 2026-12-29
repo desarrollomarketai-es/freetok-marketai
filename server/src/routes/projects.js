@@ -38,6 +38,43 @@ function ownedTask(taskId, userId) {
   return db.prepare('SELECT * FROM tasks WHERE id = ? AND user_id = ?').get(taskId, userId) ?? null
 }
 
+function departmentManagedProject(projectId) {
+  return Boolean(
+    db.prepare('SELECT 1 FROM department_director_projects WHERE project_id = ?').get(projectId) ||
+    db.prepare('SELECT 1 FROM department_collaboration_projects WHERE project_id = ?').get(projectId)
+  )
+}
+
+projectsRouter.use((req, res, next) => {
+  if (req.method === 'GET') return next()
+  const resourceId = req.path.split('/').filter(Boolean)[0]
+  const project = resourceId ? ownedProject(resourceId, req.user.id) : null
+  if (project && departmentManagedProject(project.id)) {
+    return res.status(409).json({ error: { message: 'Los planes departamentales se administran desde la oficina de su director. La aprobación y ejecución siguen bloqueadas hasta completar sus controles de alcance.', type: 'department_project_workflow_pending' } })
+  }
+  return next()
+})
+
+tasksRouter.use((req, res, next) => {
+  if (req.method === 'GET') return next()
+  const resourceId = req.path.split('/').filter(Boolean)[0]
+  const task = resourceId ? ownedTask(resourceId, req.user.id) : null
+  if (task && departmentManagedProject(task.project_id)) {
+    return res.status(409).json({ error: { message: 'Las tareas de un plan departamental no pueden modificarse desde las rutas generales.', type: 'department_project_workflow_pending' } })
+  }
+  return next()
+})
+
+executionsRouter.use((req, res, next) => {
+  if (req.method === 'GET') return next()
+  const resourceId = req.path.split('/').filter(Boolean)[0]
+  const execution = resourceId ? db.prepare('SELECT project_id FROM executions WHERE id = ? AND user_id = ?').get(resourceId, req.user.id) : null
+  if (execution && departmentManagedProject(execution.project_id)) {
+    return res.status(409).json({ error: { message: 'La ejecución departamental está bloqueada hasta completar la validación de alcance y autorización.', type: 'department_project_workflow_pending' } })
+  }
+  return next()
+})
+
 function safeJson(raw, fallback = null) {
   if (!raw) return fallback
   try { return JSON.parse(raw) } catch { return fallback }
@@ -107,12 +144,12 @@ projectsRouter.post('/', async (req, res) => {
 
   db.prepare(`
     INSERT INTO projects (
-      id, user_id, name, objective, context_text, mode, plan_status, status,
+      id, organization_id, user_id, name, objective, context_text, mode, plan_status, status,
       default_model, default_profile, workspace_path, workspace_policy_json, created_at, updated_at
     )
-    VALUES (?, ?, ?, ?, ?, ?, 'none', 'active', ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'none', 'active', ?, ?, ?, ?, ?, ?)
   `).run(
-    id, req.user.id, name.slice(0, 120), objective, contextText, mode,
+    id, req.user.organization_id || 'marketai', req.user.id, name.slice(0, 120), objective, contextText, mode,
     defaultModel, defaultProfile, workspacePath, JSON.stringify(workspacePolicy), now, now,
   )
 

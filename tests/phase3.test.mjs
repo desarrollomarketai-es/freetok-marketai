@@ -181,22 +181,16 @@ async function pollExecutionUntilPauseOrEnd(baseUrl, cookie, executionId, timeou
   throw new Error(`Execution ${executionId} timed out`)
 }
 
-test('Fase 3: workspace seguro, Git, terminal sin shell, aprobaciones humanas, pausa/reanudación de agentes y OpenCode/ECC', async (t) => {
-  const tempRoot = mkdtempSync(join(tmpdir(), 'freetok-phase3-'))
+test('Fase 3: workspace seguro, Git, terminal sin shell, aprobaciones humanas y pausa/reanudación de agentes', async (t) => {
+  const tempRoot = mkdtempSync(join(tmpdir(), 'nexora-phase3-'))
   const dataDir = join(tempRoot, 'data')
   const workspacesRoot = join(tempRoot, 'workspaces')
   const projectRepo = join(workspacesRoot, 'demo-repo')
   const outsideDir = join(tempRoot, 'outside')
-  const opencodeDir = join(tempRoot, 'opencode-cfg')
-  const eccDir = join(tempRoot, 'ecc-cfg')
 
   mkdirSync(dataDir, { recursive: true })
   mkdirSync(projectRepo, { recursive: true })
   mkdirSync(outsideDir, { recursive: true })
-  mkdirSync(opencodeDir, { recursive: true })
-  mkdirSync(join(eccDir, 'agents'), { recursive: true })
-  mkdirSync(join(eccDir, 'commands'), { recursive: true })
-  mkdirSync(join(eccDir, 'skills', 'tdd-strict'), { recursive: true })
 
   // Secret outside workspace + symlink escape inside workspace
   writeFileSync(join(outsideDir, 'secret.txt'), 'TOP_SECRET_OUTSIDE', 'utf8')
@@ -204,20 +198,11 @@ test('Fase 3: workspace seguro, Git, terminal sin shell, aprobaciones humanas, p
 
   // Initialize real Git repo inside allowed workspace
   spawnSync('git', ['init'], { cwd: projectRepo, shell: false })
-  spawnSync('git', ['config', 'user.email', 'bot@freetok.local'], { cwd: projectRepo, shell: false })
-  spawnSync('git', ['config', 'user.name', 'FreeTok Bot'], { cwd: projectRepo, shell: false })
+  spawnSync('git', ['config', 'user.email', 'bot@nexora.local'], { cwd: projectRepo, shell: false })
+  spawnSync('git', ['config', 'user.name', 'NEXORA Bot'], { cwd: projectRepo, shell: false })
   writeFileSync(join(projectRepo, 'README.md'), '# Demo Repo\n', 'utf8')
   spawnSync('git', ['add', 'README.md'], { cwd: projectRepo, shell: false })
   spawnSync('git', ['commit', '-m', 'init'], { cwd: projectRepo, shell: false })
-
-  // Populate OpenCode + ECC fixture files on host
-  writeFileSync(join(opencodeDir, 'opencode.json'), JSON.stringify({
-    $schema: 'https://opencode.ai/config.json',
-    model: 'freetok/auto:coding',
-  }, null, 2))
-  writeFileSync(join(eccDir, 'agents', 'code-reviewer.md'), '---\nname: code-reviewer\ndescription: Revisa calidad y seguridad\n---\nVerificar manejo de errores.\n')
-  writeFileSync(join(eccDir, 'commands', 'verify.md'), '---\ndescription: Verifica tests antes de entregar\n---\nEjecutar suite de pruebas.\n')
-  writeFileSync(join(eccDir, 'skills', 'tdd-strict', 'SKILL.md'), '---\nname: tdd-strict\ndescription: Flujo TDD estricto\n---\nEscribir prueba primero.\n')
 
   const mock = await startPhase3MockUpstream()
   const serverPort = 5100 + Math.floor(Math.random() * 400)
@@ -227,11 +212,9 @@ test('Fase 3: workspace seguro, Git, terminal sin shell, aprobaciones humanas, p
     env: {
       ...process.env,
       PORT: String(serverPort),
-      FREETOK_DATA: dataDir,
-      FREETOK_WORKSPACE_ROOT: workspacesRoot,
-      OPENCODE_CONFIG_DIR: opencodeDir,
-      ECC_DIR: eccDir,
-      FREETOK_AGENT_RETRY_DELAY_MS: '15',
+      NEXORA_DATA: dataDir,
+      NEXORA_WORKSPACE_ROOT: workspacesRoot,
+      NEXORA_AGENT_RETRY_DELAY_MS: '15',
       WEB_ORIGIN: baseUrl,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -249,7 +232,7 @@ test('Fase 3: workspace seguro, Git, terminal sin shell, aprobaciones humanas, p
   const reg1 = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: 'ops@freetok.test', password: 'password123' }),
+    body: JSON.stringify({ email: 'ops@nexora.test', password: 'password123' }),
   })
   assert.equal(reg1.status, 201)
   const cookie1 = cookieFrom(reg1)
@@ -257,14 +240,14 @@ test('Fase 3: workspace seguro, Git, terminal sin shell, aprobaciones humanas, p
   const reg2 = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: 'other@freetok.test', password: 'password123' }),
+    body: JSON.stringify({ email: 'other@nexora.test', password: 'password123' }),
   })
   assert.equal(reg2.status, 201)
   const cookie2 = cookieFrom(reg2)
 
   // Seed mock provider supporting tools & coding
   const { DatabaseSync } = await import('node:sqlite')
-  const testDb = new DatabaseSync(join(dataDir, 'freetok.db'))
+  const testDb = new DatabaseSync(join(dataDir, 'nexora.db'))
   testDb.exec(`
     UPDATE providers SET enabled = 0 WHERE source = 'builtin';
     INSERT INTO providers (id, name, base_url, needs_key, keyless_chat, enabled, source, cost_tier, rpm)
@@ -302,7 +285,7 @@ test('Fase 3: workspace seguro, Git, terminal sin shell, aprobaciones humanas, p
   const { project: manualProject } = await manualProjRes.json()
 
   // 2a. Path traversal & sensitive files & symlink escape must be blocked (403)
-  for (const dangerousPath of ['../outside/secret.txt', '../../data/.vault.key', '.env', 'freetok.db', 'escape-link.txt']) {
+  for (const dangerousPath of ['../outside/secret.txt', '../../data/.vault.key', '.env', 'nexora.db', 'escape-link.txt']) {
     const res = await fetch(`${baseUrl}/api/tools/execute`, {
       method: 'POST',
       headers: { 'content-type': 'application/json', cookie: cookie1 },
@@ -417,37 +400,7 @@ test('Fase 3: workspace seguro, Git, terminal sin shell, aprobaciones humanas, p
   assert.equal(approveBody.tool_execution.status, 'completed')
   assert.equal(existsSync(join(projectRepo, 'notes.txt')), false)
 
-  // 4. OpenCode & ECC discovery, sync, manual catalog, and honest CLI check
-  const oeRes = await fetch(`${baseUrl}/api/integrations/opencode-ecc`, { headers: { cookie: cookie1 } })
-  assert.equal(oeRes.status, 200)
-  const oeBody = await oeRes.json()
-  assert.equal(oeBody.host.opencode.config_found, true)
-  assert.equal(oeBody.host.ecc.configured, true)
-  assert.ok(oeBody.host.ecc.discovered_count >= 3)
-  assert.equal(oeBody.host.opencode.cli_installed, false)
-  assert.ok(oeBody.host.vps_requirements.notes.length >= 1)
-
-  const syncRes = await fetch(`${baseUrl}/api/integrations/opencode-ecc/sync`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', cookie: cookie1 },
-    body: JSON.stringify({}),
-  })
-  assert.equal(syncRes.status, 200)
-  const syncBody = await syncRes.json()
-  assert.ok(syncBody.synced >= 4)
-
-  const eccToolRes = await fetch(`${baseUrl}/api/tools/execute`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', cookie: cookie1 },
-    body: JSON.stringify({ project_id: manualProject.id, tool_name: 'ecc_catalog', args: {} }),
-  })
-  assert.equal(eccToolRes.status, 200)
-  const eccToolBody = await eccToolRes.json()
-  assert.ok(eccToolBody.result.data.ecc_agents.some((i) => i.name === 'code-reviewer'))
-  assert.ok(eccToolBody.result.data.ecc_commands.some((i) => i.name === 'verify'))
-  assert.ok(eccToolBody.result.data.ecc_skills.some((i) => i.name === 'tdd-strict'))
-
-  // 5. Autonomous Project Workflow: Plan -> Approve -> Coder writes -> Approval pause -> Approve & Resume -> Tester verifies -> Consolidate
+  // 4. Autonomous Project Workflow: Plan -> Approve -> Coder writes -> Approval pause -> Approve & Resume -> Tester verifies -> Consolidate
   const autoRepo = join(workspacesRoot, 'auto-app')
   mkdirSync(autoRepo, { recursive: true })
 

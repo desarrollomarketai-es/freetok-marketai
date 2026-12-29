@@ -10,7 +10,7 @@ import { createRateLimiter, envLimit } from '../lib/rateLimit.js'
 
 const chatCompletionsLimiter = createRateLimiter({
   windowMs: 60_000,
-  max: () => envLimit('FREETOK_RATE_LIMIT_CHAT_MAX', 120),
+  max: () => envLimit('NEXORA_RATE_LIMIT_CHAT_MAX', 120),
   keyFn: (req) => `v1:${req.user?.id ?? req.ip}`,
   message: 'Límite de solicitudes /v1/chat/completions alcanzado. Esperá unos segundos.',
 })
@@ -30,7 +30,7 @@ v1Router.get('/models', (req, res) => {
   // crédito elige `auto` y el router recorre el catálogo por él.
   res.json({
     object: 'list',
-    data: [{ id: 'auto', object: 'model', owned_by: 'freetok', provider: 'FreeTok (elige el que tenga crédito)', context_length: null }, ...models],
+    data: [{ id: 'auto', object: 'model', owned_by: 'nexora', provider: 'NEXORA (elige el que tenga crédito)', context_length: null }, ...models],
   })
 })
 
@@ -63,7 +63,7 @@ v1Router.post('/chat/completions', chatCompletionsLimiter, async (req, res) => {
       messages,
       stream,
       extra: pickExtras(req.body),
-      profile: req.body?.route_profile ?? req.get('x-freetok-profile'),
+      profile: req.body?.route_profile ?? req.get('x-nexora-profile'),
       signal: controller.signal,
       onAttempt: (a) => attempts.push(a),
     })

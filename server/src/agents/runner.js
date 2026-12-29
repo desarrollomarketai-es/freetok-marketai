@@ -1,7 +1,7 @@
 import { logRequest, promptTokensFrom, routeChatCompletion, RouterError } from '../router/engine.js'
 import { ApprovalRequiredError } from '../tools/registry.js'
 
-const RETRY_BASE_MS = Number(process.env.FREETOK_AGENT_RETRY_DELAY_MS ?? 150)
+const RETRY_BASE_MS = Number(process.env.NEXORA_AGENT_RETRY_DELAY_MS ?? 150)
 
 export class AgentStepError extends Error {
   constructor(message, { code = 'agent_step_failed', retryable = false, status = 500, attempts = [], toolCalls = [] } = {}) {
@@ -97,7 +97,7 @@ function extractFallbackToolCalls(rawContent) {
 
 /**
  * Executes an LLM turn (with optional multi-step tool calling loop) for an agent
- * through FreeTok's existing router and vault, preserving retry semantics and
+ * through NEXORA's existing router and vault, preserving retry semantics and
  * cleanly surfacing ApprovalRequiredError so executions pause safely.
  */
 export async function runAgentTurn({

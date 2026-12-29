@@ -18,7 +18,7 @@ USE nexora;
 CREATE TABLE IF NOT EXISTS organizations (
   id          VARCHAR(64) NOT NULL,
   name        VARCHAR(120) NOT NULL,
-  status      ENUM('active','suspended') NOT NULL DEFAULT 'active',
+  status      ENUM('active','disabled') NOT NULL DEFAULT 'active',
   created_at  BIGINT UNSIGNED NOT NULL,
   updated_at  BIGINT UNSIGNED NOT NULL,
   PRIMARY KEY (id)
@@ -306,6 +306,85 @@ CREATE TABLE IF NOT EXISTS agents (
   CONSTRAINT fk_agents_org FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS departments (
+  id                    CHAR(36) NOT NULL,
+  organization_id       VARCHAR(64) NOT NULL,
+  parent_department_id  CHAR(36) NULL,
+  code                  VARCHAR(64) NOT NULL,
+  name                  VARCHAR(120) NOT NULL,
+  description           TEXT NULL,
+  status                ENUM('active','disabled') NOT NULL DEFAULT 'active',
+  created_at            BIGINT UNSIGNED NOT NULL,
+  updated_at            BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_departments_org_id (organization_id, id),
+  UNIQUE KEY uq_departments_org_code (organization_id, code),
+  KEY idx_departments_org_parent (organization_id, parent_department_id, status),
+  CONSTRAINT fk_departments_org FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_departments_parent FOREIGN KEY (organization_id, parent_department_id)
+    REFERENCES departments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS department_agent_assignments (
+  id                       CHAR(36) NOT NULL,
+  organization_id          VARCHAR(64) NOT NULL,
+  department_id            CHAR(36) NOT NULL,
+  agent_id                 VARCHAR(64) NOT NULL,
+  assignment_title         VARCHAR(120) NOT NULL,
+  mission                  TEXT NULL,
+  instructions             MEDIUMTEXT NULL,
+  responsibilities_json    JSON NULL,
+  delegation_policy_json    JSON NULL,
+  is_department_head       TINYINT(1) NOT NULL DEFAULT 0,
+  head_department_id       CHAR(36) GENERATED ALWAYS AS (CASE WHEN is_department_head = 1 THEN department_id ELSE NULL END) STORED,
+  director_organization_id VARCHAR(64) GENERATED ALWAYS AS (CASE WHEN agent_id = 'general_director_operativo' THEN organization_id ELSE NULL END) STORED,
+  reports_to_assignment_id CHAR(36) NULL,
+  enabled                  TINYINT(1) NOT NULL DEFAULT 1,
+  created_at               BIGINT UNSIGNED NOT NULL,
+  updated_at               BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_department_assignments_org_id (organization_id, id),
+  UNIQUE KEY uq_department_assignment_scope (organization_id, department_id, id),
+  UNIQUE KEY uq_department_agent (organization_id, department_id, agent_id),
+  UNIQUE KEY uq_department_head (organization_id, head_department_id),
+  UNIQUE KEY uq_organization_general_director (director_organization_id),
+  KEY idx_department_assignments_agent (organization_id, agent_id, enabled),
+  KEY idx_department_assignments_reports_to (organization_id, reports_to_assignment_id),
+  CONSTRAINT fk_department_assignments_org FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_assignments_department FOREIGN KEY (organization_id, department_id)
+    REFERENCES departments(organization_id, id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_assignments_agent FOREIGN KEY (agent_id) REFERENCES agents(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_assignments_manager FOREIGN KEY (organization_id, reports_to_assignment_id)
+    REFERENCES department_agent_assignments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT chk_department_assignment_head CHECK (is_department_head IN (0,1)),
+  CONSTRAINT chk_department_assignment_enabled CHECK (enabled IN (0,1))
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS department_director_conversations (
+  id                       CHAR(36) NOT NULL,
+  organization_id          VARCHAR(64) NOT NULL,
+  department_id            CHAR(36) NOT NULL,
+  director_assignment_id   CHAR(36) NOT NULL,
+  user_id                  BIGINT UNSIGNED NOT NULL,
+  conversation_id          CHAR(36) NOT NULL,
+  created_at               BIGINT UNSIGNED NOT NULL,
+  updated_at               BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_department_director_office_scope (organization_id, department_id, director_assignment_id, user_id),
+  UNIQUE KEY uq_department_director_conversation (conversation_id),
+  KEY idx_department_director_office_updated (organization_id, department_id, updated_at),
+  CONSTRAINT fk_department_director_office_department
+    FOREIGN KEY (organization_id, department_id)
+    REFERENCES departments(organization_id, id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_director_office_assignment
+    FOREIGN KEY (organization_id, director_assignment_id)
+    REFERENCES department_agent_assignments(organization_id, id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_director_office_user
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_director_office_conversation
+    FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS projects (
   id                     CHAR(36) NOT NULL,
   organization_id        VARCHAR(64) NOT NULL,
@@ -331,6 +410,31 @@ CREATE TABLE IF NOT EXISTS projects (
   KEY idx_projects_org_user (organization_id, user_id, updated_at),
   CONSTRAINT fk_projects_org FOREIGN KEY (organization_id) REFERENCES organizations(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT fk_projects_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS department_director_projects (
+  id                       CHAR(36) NOT NULL,
+  organization_id          VARCHAR(64) NOT NULL,
+  department_id            CHAR(36) NOT NULL,
+  director_assignment_id   CHAR(36) NOT NULL,
+  project_id               CHAR(36) NOT NULL,
+  created_by_user_id       BIGINT UNSIGNED NOT NULL,
+  created_at               BIGINT UNSIGNED NOT NULL,
+  updated_at               BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_department_director_project (project_id),
+  KEY idx_department_director_projects_scope (organization_id, department_id, created_at),
+  CONSTRAINT fk_department_director_projects_department
+    FOREIGN KEY (organization_id, department_id)
+    REFERENCES departments(organization_id, id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_director_projects_assignment
+    FOREIGN KEY (organization_id, director_assignment_id)
+    REFERENCES department_agent_assignments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_director_projects_project
+    FOREIGN KEY (organization_id, project_id)
+    REFERENCES projects(organization_id, id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_director_projects_user
+    FOREIGN KEY (created_by_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS tasks (
@@ -362,6 +466,33 @@ CREATE TABLE IF NOT EXISTS tasks (
   CONSTRAINT fk_tasks_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT fk_tasks_parent FOREIGN KEY (organization_id, project_id, parent_task_id) REFERENCES tasks(organization_id, project_id, id) ON DELETE CASCADE ON UPDATE RESTRICT,
   CONSTRAINT fk_tasks_agent FOREIGN KEY (assigned_agent_id) REFERENCES agents(id) ON DELETE SET NULL ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS task_recovery_proposals (
+  id                    CHAR(36) NOT NULL,
+  organization_id       VARCHAR(64) NOT NULL,
+  project_id            CHAR(36) NOT NULL,
+  task_id               CHAR(36) NOT NULL,
+  user_id                BIGINT UNSIGNED NOT NULL,
+  status                 ENUM('pending_approval','applied','rejected') NOT NULL DEFAULT 'pending_approval',
+  diagnosis              MEDIUMTEXT NOT NULL,
+  acceptance_criteria    MEDIUMTEXT NOT NULL,
+  original_json          JSON NOT NULL,
+  proposed_json          JSON NOT NULL,
+  decision_reason        TEXT NULL,
+  reviewed_by_user_id    BIGINT UNSIGNED NULL,
+  created_at             BIGINT UNSIGNED NOT NULL,
+  reviewed_at            BIGINT UNSIGNED NULL,
+  applied_at             BIGINT UNSIGNED NULL,
+  PRIMARY KEY (id),
+  KEY idx_recovery_proposals_project (organization_id, project_id, status, created_at),
+  KEY idx_recovery_proposals_task (organization_id, task_id, status),
+  CONSTRAINT fk_recovery_proposals_project FOREIGN KEY (organization_id, project_id)
+    REFERENCES projects(organization_id, id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT fk_recovery_proposals_task FOREIGN KEY (organization_id, project_id, task_id)
+    REFERENCES tasks(organization_id, project_id, id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT fk_recovery_proposals_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_recovery_proposals_reviewer FOREIGN KEY (reviewed_by_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS executions (
@@ -763,6 +894,236 @@ CREATE TABLE IF NOT EXISTS memory_history (
   ),
   CONSTRAINT fk_mem_hist_entry FOREIGN KEY (memory_id) REFERENCES memory_entries(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT fk_mem_hist_sys_principal FOREIGN KEY (system_principal_id) REFERENCES service_principals(id) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS department_director_memories (
+  id                     CHAR(36) NOT NULL,
+  organization_id        VARCHAR(64) NOT NULL,
+  department_id          CHAR(36) NOT NULL,
+  director_assignment_id CHAR(36) NOT NULL,
+  category               ENUM('decision','strategy','project','lesson','context','pending') NOT NULL,
+  visibility             ENUM('private','shared_dgo') NOT NULL DEFAULT 'private',
+  title                  VARCHAR(180) NOT NULL,
+  content                TEXT NOT NULL,
+  source_ref             VARCHAR(320) NULL,
+  confidence             DECIMAL(4,3) NOT NULL DEFAULT 0.900,
+  status                 ENUM('active','archived') NOT NULL DEFAULT 'active',
+  created_by_user_id     BIGINT UNSIGNED NOT NULL,
+  approved_by_user_id    BIGINT UNSIGNED NOT NULL,
+  created_at             BIGINT UNSIGNED NOT NULL,
+  updated_at             BIGINT UNSIGNED NOT NULL,
+  archived_at            BIGINT UNSIGNED NULL,
+  PRIMARY KEY (id),
+  KEY idx_director_memory_instance (organization_id, department_id, director_assignment_id, status, updated_at),
+  KEY idx_director_memory_dgo (organization_id, visibility, status, updated_at),
+  CONSTRAINT fk_director_memory_department FOREIGN KEY (organization_id, department_id)
+    REFERENCES departments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_director_memory_creator FOREIGN KEY (created_by_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_director_memory_approver FOREIGN KEY (approved_by_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT chk_director_memory_confidence CHECK (confidence >= 0 AND confidence <= 1)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS department_director_memory_proposals (
+  id                     CHAR(36) NOT NULL,
+  organization_id        VARCHAR(64) NOT NULL,
+  department_id          CHAR(36) NOT NULL,
+  director_assignment_id CHAR(36) NOT NULL,
+  conversation_id        CHAR(36) NULL,
+  source_ref             VARCHAR(320) NULL,
+  category               ENUM('decision','strategy','project','lesson','context','pending') NOT NULL,
+  visibility             ENUM('private','shared_dgo') NOT NULL DEFAULT 'private',
+  title                  VARCHAR(180) NOT NULL,
+  content                TEXT NOT NULL,
+  confidence             DECIMAL(4,3) NOT NULL DEFAULT 0.700,
+  status                 ENUM('pending','approved','rejected') NOT NULL DEFAULT 'pending',
+  review_reason          TEXT NULL,
+  proposed_by_user_id    BIGINT UNSIGNED NOT NULL,
+  reviewed_by_user_id    BIGINT UNSIGNED NULL,
+  created_at             BIGINT UNSIGNED NOT NULL,
+  reviewed_at            BIGINT UNSIGNED NULL,
+  applied_memory_id      CHAR(36) NULL,
+  PRIMARY KEY (id),
+  KEY idx_director_memory_proposals_scope
+    (organization_id, department_id, director_assignment_id, status, created_at),
+  CONSTRAINT fk_director_proposal_department FOREIGN KEY (organization_id, department_id)
+    REFERENCES departments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_director_proposal_assignment FOREIGN KEY (organization_id, director_assignment_id)
+    REFERENCES department_agent_assignments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_director_proposal_creator FOREIGN KEY (proposed_by_user_id)
+    REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_director_proposal_reviewer FOREIGN KEY (reviewed_by_user_id)
+    REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_director_proposal_applied_memory FOREIGN KEY (applied_memory_id)
+    REFERENCES department_director_memories(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT chk_director_proposal_confidence CHECK (confidence >= 0 AND confidence <= 1)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS department_reports (
+  id                     CHAR(36) NOT NULL,
+  organization_id        VARCHAR(64) NOT NULL,
+  department_id          CHAR(36) NOT NULL,
+  director_assignment_id CHAR(36) NOT NULL,
+  source_project_id      CHAR(36) NULL,
+  source_execution_id    CHAR(36) NULL,
+  category               ENUM('summary','progress','decision','risk','need') NOT NULL,
+  priority               ENUM('low','normal','high','critical') NOT NULL DEFAULT 'normal',
+  title                  VARCHAR(180) NOT NULL,
+  summary                VARCHAR(2000) NOT NULL,
+  details                MEDIUMTEXT NOT NULL,
+  status                 ENUM('draft','published','archived') NOT NULL DEFAULT 'draft',
+  created_by_user_id     BIGINT UNSIGNED NOT NULL,
+  published_by_user_id   BIGINT UNSIGNED NULL,
+  created_at             BIGINT UNSIGNED NOT NULL,
+  updated_at             BIGINT UNSIGNED NOT NULL,
+  published_at           BIGINT UNSIGNED NULL,
+  PRIMARY KEY (id),
+  KEY idx_department_reports_dgo (organization_id, status, published_at),
+  KEY idx_department_reports_department (organization_id, department_id, director_assignment_id, status, created_at),
+  CONSTRAINT fk_department_report_department FOREIGN KEY (organization_id, department_id)
+    REFERENCES departments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_report_assignment FOREIGN KEY (organization_id, department_id, director_assignment_id)
+    REFERENCES department_agent_assignments(organization_id, department_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_report_project FOREIGN KEY (organization_id, source_project_id)
+    REFERENCES projects(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_report_creator FOREIGN KEY (created_by_user_id)
+    REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_report_publisher FOREIGN KEY (published_by_user_id)
+    REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS department_collaboration_requests (
+  id                            CHAR(36) NOT NULL,
+  organization_id               VARCHAR(64) NOT NULL,
+  source_department_id          CHAR(36) NOT NULL,
+  source_director_assignment_id CHAR(36) NOT NULL,
+  target_department_id          CHAR(36) NOT NULL,
+  title                         VARCHAR(180) NOT NULL,
+  justification                 VARCHAR(3000) NOT NULL,
+  requested_scope               VARCHAR(5000) NOT NULL,
+  status                        ENUM('pending','approved','rejected','cancelled') NOT NULL DEFAULT 'pending',
+  decision_note                 VARCHAR(3000) NOT NULL DEFAULT '',
+  created_by_user_id            BIGINT UNSIGNED NOT NULL,
+  reviewed_by_user_id           BIGINT UNSIGNED NULL,
+  created_at                    BIGINT UNSIGNED NOT NULL,
+  updated_at                    BIGINT UNSIGNED NOT NULL,
+  reviewed_at                   BIGINT UNSIGNED NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_department_collaboration_org_id (organization_id, id),
+  KEY idx_department_collaboration_dgo (organization_id, status, created_at),
+  KEY idx_department_collaboration_source (organization_id, source_department_id, source_director_assignment_id, status, created_at),
+  KEY idx_department_collaboration_target (organization_id, target_department_id, status, created_at),
+  CONSTRAINT fk_collaboration_source_department FOREIGN KEY (organization_id, source_department_id)
+    REFERENCES departments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collaboration_target_department FOREIGN KEY (organization_id, target_department_id)
+    REFERENCES departments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collaboration_source_director FOREIGN KEY (organization_id, source_department_id, source_director_assignment_id)
+    REFERENCES department_agent_assignments(organization_id, department_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collaboration_creator FOREIGN KEY (created_by_user_id)
+    REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collaboration_reviewer FOREIGN KEY (reviewed_by_user_id)
+    REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT chk_collaboration_distinct_departments CHECK (source_department_id <> target_department_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS department_collaboration_responses (
+  id                            CHAR(36) NOT NULL,
+  organization_id               VARCHAR(64) NOT NULL,
+  request_id                    CHAR(36) NOT NULL,
+  target_department_id          CHAR(36) NOT NULL,
+  receiver_director_assignment_id CHAR(36) NOT NULL,
+  decision                      ENUM('accepted','rejected') NOT NULL,
+  note                          VARCHAR(3000) NOT NULL DEFAULT '',
+  created_by_user_id            BIGINT UNSIGNED NOT NULL,
+  created_at                    BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_department_collaboration_response_request (organization_id, request_id),
+  KEY idx_department_collaboration_responses_target (organization_id, target_department_id, created_at),
+  CONSTRAINT fk_collaboration_response_request FOREIGN KEY (organization_id, request_id)
+    REFERENCES department_collaboration_requests(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collaboration_response_target FOREIGN KEY (organization_id, target_department_id)
+    REFERENCES departments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collaboration_response_director FOREIGN KEY (organization_id, target_department_id, receiver_director_assignment_id)
+    REFERENCES department_agent_assignments(organization_id, department_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collaboration_response_creator FOREIGN KEY (created_by_user_id)
+    REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+
+-- Proyectos conjuntos interdepartamentales: ciclo gobernado y aprobaciones versionadas.
+CREATE TABLE IF NOT EXISTS department_collaboration_projects (
+  id CHAR(36) NOT NULL,
+  organization_id VARCHAR(64) NOT NULL,
+  request_id CHAR(36) NOT NULL,
+  project_id CHAR(36) NOT NULL,
+  source_department_id CHAR(36) NOT NULL,
+  source_director_assignment_id CHAR(36) NOT NULL,
+  target_department_id CHAR(36) NOT NULL,
+  target_director_assignment_id CHAR(36) NOT NULL,
+  status ENUM('draft','source_approved','target_approved','dgo_approved','ready','running','completed','rejected','blocked','cancelled') NOT NULL DEFAULT 'draft',
+  plan_version INT UNSIGNED NOT NULL DEFAULT 1,
+  plan_json JSON NOT NULL,
+  created_by_user_id BIGINT UNSIGNED NOT NULL,
+  created_at BIGINT UNSIGNED NOT NULL,
+  updated_at BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_collab_project_request (organization_id, request_id),
+  UNIQUE KEY uq_collab_project_project (organization_id, project_id),
+  UNIQUE KEY uq_collaboration_projects_org_id (organization_id, id),
+  KEY idx_collab_projects_status (organization_id, status, updated_at),
+  CONSTRAINT fk_collab_project_request FOREIGN KEY (organization_id, request_id)
+    REFERENCES department_collaboration_requests(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collab_project_project FOREIGN KEY (organization_id, project_id)
+    REFERENCES projects(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collab_project_source_dept FOREIGN KEY (organization_id, source_department_id)
+    REFERENCES departments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collab_project_source_head FOREIGN KEY (organization_id, source_department_id, source_director_assignment_id)
+    REFERENCES department_agent_assignments(organization_id, department_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collab_project_target_dept FOREIGN KEY (organization_id, target_department_id)
+    REFERENCES departments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collab_project_target_head FOREIGN KEY (organization_id, target_department_id, target_director_assignment_id)
+    REFERENCES department_agent_assignments(organization_id, department_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collab_project_creator FOREIGN KEY (created_by_user_id)
+    REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT chk_collab_project_version CHECK (plan_version >= 1)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS department_collaboration_project_approvals (
+  id CHAR(36) NOT NULL,
+  organization_id VARCHAR(64) NOT NULL,
+  collaboration_project_id CHAR(36) NOT NULL,
+  stage ENUM('source','target','dgo') NOT NULL,
+  plan_version INT UNSIGNED NOT NULL,
+  decision ENUM('approved','rejected') NOT NULL,
+  actor_user_id BIGINT UNSIGNED NOT NULL,
+  note VARCHAR(3000) NOT NULL DEFAULT '',
+  created_at BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_collab_project_approval (organization_id, collaboration_project_id, stage, plan_version),
+  KEY idx_collab_project_approvals (organization_id, collaboration_project_id, plan_version),
+  CONSTRAINT fk_collab_approval_project FOREIGN KEY (organization_id, collaboration_project_id)
+    REFERENCES department_collaboration_projects(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collab_approval_actor FOREIGN KEY (actor_user_id)
+    REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS department_collaboration_project_tasks (
+  id CHAR(36) NOT NULL,
+  organization_id VARCHAR(64) NOT NULL,
+  collaboration_project_id CHAR(36) NOT NULL,
+  task_id CHAR(36) NOT NULL,
+  department_id CHAR(36) NOT NULL,
+  director_assignment_id CHAR(36) NOT NULL,
+  created_at BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_collab_project_task (organization_id, task_id),
+  KEY idx_collab_project_task_scope (organization_id, collaboration_project_id, department_id),
+  CONSTRAINT fk_collab_task_project FOREIGN KEY (organization_id, collaboration_project_id)
+    REFERENCES department_collaboration_projects(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collab_task_department FOREIGN KEY (organization_id, department_id)
+    REFERENCES departments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collab_task_director FOREIGN KEY (organization_id, department_id, director_assignment_id)
+    REFERENCES department_agent_assignments(organization_id, department_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collab_task_task FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS schema_migrations (

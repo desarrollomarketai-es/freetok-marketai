@@ -58,29 +58,29 @@ export function envLimit(name, fallback) {
 }
 
 export const authLoginLimiter = createRateLimiter({
-  windowMs: envLimit('FREETOK_RATE_LIMIT_WINDOW_MS', 5 * 60_000),
-  max: () => envLimit('FREETOK_RATE_LIMIT_AUTH_MAX', 20),
+  windowMs: envLimit('NEXORA_RATE_LIMIT_WINDOW_MS', 5 * 60_000),
+  max: () => envLimit('NEXORA_RATE_LIMIT_AUTH_MAX', 20),
   keyFn: (req) => `login:${req.ip}:${String(req.body?.email ?? '').trim().toLowerCase().slice(0, 120)}`,
   message: 'Demasiados intentos de inicio de sesión. Esperá unos minutos antes de reintentar.',
 })
 
 export const authRegisterLimiter = createRateLimiter({
-  windowMs: envLimit('FREETOK_RATE_LIMIT_WINDOW_MS', 15 * 60_000),
-  max: () => envLimit('FREETOK_RATE_LIMIT_AUTH_MAX', 20),
+  windowMs: envLimit('NEXORA_RATE_LIMIT_WINDOW_MS', 15 * 60_000),
+  max: () => envLimit('NEXORA_RATE_LIMIT_AUTH_MAX', 20),
   keyFn: (req) => `register:${req.ip}`,
   message: 'Demasiados intentos de registro desde esta dirección. Esperá unos minutos.',
 })
 
 export const toolsExecuteLimiter = createRateLimiter({
   windowMs: 60_000,
-  max: () => envLimit('FREETOK_RATE_LIMIT_TOOLS_MAX', 120),
+  max: () => envLimit('NEXORA_RATE_LIMIT_TOOLS_MAX', 120),
   keyFn: (req) => `tools:${req.user?.id ?? req.ip}`,
   message: 'Límite de ejecuciones de herramientas alcanzado. Esperá unos segundos.',
 })
 
 export const sensitiveActionLimiter = createRateLimiter({
   windowMs: 60_000,
-  max: () => envLimit('FREETOK_RATE_LIMIT_SENSITIVE_MAX', 60),
+  max: () => envLimit('NEXORA_RATE_LIMIT_SENSITIVE_MAX', 60),
   keyFn: (req) => `sensitive:${req.user?.id ?? req.ip}`,
   message: 'Demasiadas operaciones sensibles en poco tiempo. Esperá unos segundos.',
 })

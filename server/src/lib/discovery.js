@@ -230,7 +230,7 @@ export async function probeProvider(providerId, userId) {
   const provider = db.prepare('SELECT * FROM providers WHERE id = ?').get(providerId)
   if (!provider) return { ok: false, error: 'unknown provider' }
 
-  const headers = { accept: 'application/json', 'user-agent': 'FreeTok/1.0 (self-hosted router)' }
+  const headers = { accept: 'application/json', 'user-agent': 'NEXORA/1.0 (self-hosted router)' }
   const keyRow = db.prepare('SELECT secret_enc, secret_iv, secret_tag FROM provider_keys WHERE user_id = ? AND provider_id = ?')
     .get(userId ?? -1, providerId)
   if (keyRow) {
@@ -333,7 +333,7 @@ export async function probeAll(userId) {
 export async function checkSources() {
   return Promise.all(DISCOVERY_SOURCES.map(async (src) => {
     try {
-      const { res, latency } = await fetchJson(src.url, { 'user-agent': 'freetok-discovery' })
+      const { res, latency } = await fetchJson(src.url, { 'user-agent': 'nexora-discovery' })
       return { ...src, ok: res.ok, http_status: res.status, latency_ms: latency, error: res.ok ? null : `HTTP ${res.status}` }
     } catch (err) {
       return { ...src, ok: false, http_status: null, latency_ms: null, error: err?.name === 'AbortError' ? 'timeout' : err.message }

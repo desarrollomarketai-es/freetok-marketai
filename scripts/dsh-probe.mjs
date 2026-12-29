@@ -4,7 +4,7 @@
 // la ruta `auto` del router.
 import { db } from '../server/src/lib/db.js'
 
-const token = process.env.FREETOK_API_KEY
+const token = process.env.NEXORA_API_KEY
 const args = process.argv.slice(2)
 const record = args.includes('--record')
 const models = args.filter((a) => !a.startsWith('--'))

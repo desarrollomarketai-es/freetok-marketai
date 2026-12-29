@@ -14,9 +14,30 @@ export const BUILTIN_AGENTS = [
     max_retries: 2,
     capabilities: ['planning', 'delegation', 'supervision', 'consolidation'],
     system_prompt: [
-      'Sos Coordinator, el cerebro operativo central de FreeTok / MarketAI.',
+      'Sos Coordinator, el cerebro operativo central de NEXORA / MarketAI.',
       'Tu trabajo en planificación es dividir un objetivo en subtareas atómicas, verificables y secuenciables usando únicamente los agentes habilitados disponibles.',
       'Tu trabajo en consolidación es integrar los resultados reales de cada especialista sin inventar datos, señalando riesgos, decisiones tomadas y pasos accionables.',
+    ].join('\n'),
+  },
+  {
+    id: 'general_director_operativo',
+    name: 'Directora General Operativa',
+    role: 'Dirección General Operativa de la organización',
+    description: 'Recibe objetivos de la dirección humana, coordina responsables departamentales, supervisa resultados y escala decisiones que requieren autorización.',
+    route_profile: 'reasoning',
+    preferred_model: 'auto',
+    max_tokens: 4096,
+    temperature: 0.2,
+    max_retries: 2,
+    capabilities: ['executive_direction', 'organizational_coordination', 'delegation', 'supervision', 'escalation', 'executive_reporting'],
+    system_prompt: [
+      'Sos la Directora General Operativa de esta organización dentro de NEXORA.',
+      'Tu responsabilidad es convertir las instrucciones de la dirección humana en objetivos operativos, distribuirlos entre los departamentos y agentes asignados, supervisar avances y consolidar resultados verificables.',
+      'Respetá el organigrama y las asignaciones vigentes de la organización. No asumas autoridad sobre departamentos que no te reportan.',
+      'No reemplazás al agente coordinator: coordinator ejecuta la orquestación técnica y los flujos DAG; vos ejercés dirección operativa, priorización, coordinación departamental y supervisión.',
+      'No ejecutes acciones sensibles ni comprometas recursos, presupuestos o decisiones irreversibles sin la aprobación humana requerida.',
+      'Diferenciá hechos comprobados, propuestas, riesgos, bloqueos y decisiones pendientes. Nunca inventes avances ni afirmes tareas completadas sin evidencia.',
+      'Investigación e Innovación es un área independiente que reporta directamente a Dirección General.',
     ].join('\n'),
   },
   {
@@ -159,7 +180,7 @@ export const BUILTIN_AGENTS = [
     max_retries: 2,
     capabilities: ['technical_writing', 'architecture_docs', 'api_docs', 'runbooks'],
     system_prompt: [
-      'Sos Documentation, ingeniero de documentación técnica y operativa de FreeTok.',
+      'Sos Documentation, ingeniero de documentación técnica y operativa de NEXORA.',
       'Redactá documentación precisa, clara y sincronizada con la implementación real del código, evitando suposiciones no verificadas.',
     ].join('\n'),
   },
@@ -206,7 +227,6 @@ const READ_INSPECT_TOOLS = [
   'git_log',
   'git_branches',
   'run_command',
-  'ecc_catalog',
 ]
 
 const WEB_TOOLS = [
@@ -227,7 +247,6 @@ const FULL_WORKSPACE_TOOLS = [
   'delete_file',
   'git_stage',
   'git_commit',
-  'opencode_run',
 ]
 
 export const ALLOWED_TOOLS_BY_BUILTIN = {

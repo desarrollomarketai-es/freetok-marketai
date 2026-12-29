@@ -113,7 +113,7 @@ test('M0 programmability targets the production schema and exact app SQL identit
 
   assert.match(sql, /^USE nexora;/m)
   assert.doesNotMatch(sql, /nexora_m0_test/)
-  assert.match(sql, /CREATE USER IF NOT EXISTS 'nexora_app_m0'/)
+  assert.doesNotMatch(sql, /CREATE USER IF NOT EXISTS 'nexora_app_m0'/)
   assert.equal(sql.split("SUBSTRING_INDEX(USER(), '@', 1) = 'nexora_app_m0'").length - 1, 2)
   assert.ok(sql.includes("GRANT SELECT ON nexora.budget_reservations TO 'nexora_app_m0'@'%';"))
   assert.doesNotMatch(sql, /TO 'nexora'@'%'/)
@@ -148,8 +148,114 @@ test('M0 provisions SQL accounts before applying REVOKE statements', () => {
 test('ETL resolves the same default SQLite database as the current runtime', () => {
   const etlPath = path.resolve(process.cwd(), 'scripts/etl_sqlite_to_mariadb.mjs')
   const etl = fs.readFileSync(etlPath, 'utf8')
-  assert.match(etl, /process\.env\.FREETOK_DATA\s*\|\|\s*path\.resolve\(process\.cwd\(\),\s*'data'\)/)
-  assert.match(etl, /process\.env\.SQLITE_DB_PATH\s*\|\|\s*path\.resolve\(sqliteDataDir,\s*'freetok\.db'\)/)
+  assert.ok(etl.includes("process.env.NEXORA_DATA || path.resolve(process.cwd(), 'data')"))
+  assert.ok(etl.includes('process.env.SQLITE_DB_PATH || process.env.NEXORA_DB_FILE || nexoraDbPath'))
+  assert.ok(etl.includes("path.resolve(sqliteDataDir, 'nexora.db')"))
   assert.match(etl, /ETL_SOURCE_NOT_FOUND/)
   assert.doesNotMatch(etl, /Initializing empty migration dry-run or skipping/)
+})
+
+
+test('M0 MariaDB installer and ETL preserve task recovery proposals', () => {
+  const ddl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/install_nexora_m0.sql'), 'utf8')
+  const etl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/etl_sqlite_to_mariadb.mjs'), 'utf8')
+  const proposals = ddl.match(/CREATE TABLE IF NOT EXISTS task_recovery_proposals \(([\s\S]*?)\) ENGINE=InnoDB/)
+  assert.ok(proposals, 'MariaDB installer must create task_recovery_proposals')
+  assert.match(proposals[1], /FOREIGN KEY \(organization_id, project_id\)/)
+  assert.match(proposals[1], /FOREIGN KEY \(organization_id, project_id, task_id\)/)
+  for (const column of ['diagnosis', 'acceptance_criteria', 'original_json', 'proposed_json', 'reviewed_by_user_id', 'reviewed_at', 'applied_at']) {
+    assert.match(proposals[1], new RegExp('\\b' + column + '\\b'))
+  }
+  assert.ok(etl.indexOf("'task_recovery_proposals'") > etl.indexOf("'tasks'"))
+  assert.ok(etl.indexOf("'task_recovery_proposals'") < etl.indexOf("'executions'"))
+})
+
+test('M0 MariaDB installer and ETL preserve department director project ownership', () => {
+  const ddl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/install_nexora_m0.sql'), 'utf8')
+  const etl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/etl_sqlite_to_mariadb.mjs'), 'utf8')
+  const projects = ddl.indexOf('CREATE TABLE IF NOT EXISTS projects (')
+  const relation = ddl.indexOf('CREATE TABLE IF NOT EXISTS department_director_projects (')
+  const tasks = ddl.indexOf('CREATE TABLE IF NOT EXISTS tasks (')
+  const table = ddl.match(/CREATE TABLE IF NOT EXISTS department_director_projects \(([\s\S]*?)\) ENGINE=InnoDB/)
+  assert.ok(table, 'MariaDB installer must create department_director_projects')
+  assert.ok(relation > projects && relation < tasks, 'Department project relation must be created after projects and before tasks')
+  assert.match(table[1], /FOREIGN KEY \(organization_id, department_id\)/)
+  assert.match(table[1], /FOREIGN KEY \(organization_id, director_assignment_id\)/)
+  assert.match(table[1], /FOREIGN KEY \(organization_id, project_id\)/)
+  assert.ok(etl.indexOf("'department_director_projects'") > etl.indexOf("'projects'"))
+  assert.ok(etl.indexOf("'department_director_projects'") < etl.indexOf("'tasks'"))
+})
+
+test('M0 MariaDB installer and ETL preserve organization departments and agent hierarchy', () => {
+  const ddl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/install_nexora_m0.sql'), 'utf8')
+  const etl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/etl_sqlite_to_mariadb.mjs'), 'utf8')
+
+  const departments = ddl.match(/CREATE TABLE IF NOT EXISTS departments \(([\s\S]*?)\) ENGINE=InnoDB/)
+  const assignments = ddl.match(/CREATE TABLE IF NOT EXISTS department_agent_assignments \(([\s\S]*?)\) ENGINE=InnoDB/)
+  const directorOffices = ddl.match(/CREATE TABLE IF NOT EXISTS department_director_conversations \(([\s\S]*?)\) ENGINE=InnoDB/)
+  assert.ok(departments, 'MariaDB installer must create departments')
+  assert.ok(assignments, 'MariaDB installer must create department_agent_assignments')
+  assert.ok(directorOffices, 'MariaDB installer must create department_director_conversations')
+  assert.match(directorOffices[1], /FOREIGN KEY \(organization_id, department_id\)/)
+  assert.match(directorOffices[1], /FOREIGN KEY \(organization_id, director_assignment_id\)/)
+  assert.match(directorOffices[1], /FOREIGN KEY \(conversation_id\)/)
+  assert.ok(etl.indexOf("'department_director_conversations'") > etl.indexOf("'department_agent_assignments'"))
+  assert.ok(etl.indexOf("'department_director_conversations'") < etl.indexOf("'projects'"))
+  for (const column of ['mission', 'instructions', 'responsibilities_json', 'delegation_policy_json']) {
+    assert.ok(assignments[1].includes(column), `MariaDB assignment schema must persist ${column}`)
+  }
+  assert.match(departments[1], /FOREIGN KEY \(organization_id, parent_department_id\)/)
+  assert.match(assignments[1], /FOREIGN KEY \(organization_id, department_id\)/)
+  assert.match(assignments[1], /FOREIGN KEY \(organization_id, reports_to_assignment_id\)/)
+  assert.match(assignments[1], /UNIQUE KEY uq_department_head/)
+  assert.match(assignments[1], /UNIQUE KEY uq_organization_general_director/)
+  assert.ok(etl.indexOf("'departments'") > etl.indexOf("'agents'"))
+  assert.ok(etl.indexOf("'department_agent_assignments'") > etl.indexOf("'departments'"))
+  assert.ok(etl.indexOf("'department_agent_assignments'") < etl.indexOf("'projects'"))
+  assert.match(etl, /orphanDepartmentParents/)
+  assert.match(etl, /orphanAssignments/)
+  assert.match(etl, /orphanReportingLines/)
+})
+
+
+test('M0 installer and ETL preserve assignment-scoped department director memory', () => {
+  const ddl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/install_nexora_m0.sql'), 'utf8')
+  const etl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/etl_sqlite_to_mariadb.mjs'), 'utf8')
+  const memory = ddl.match(/CREATE TABLE IF NOT EXISTS department_director_memories \(([\s\S]*?)\) ENGINE=InnoDB/)
+  assert.ok(memory, 'MariaDB installer must create department_director_memories')
+  assert.match(memory[1], /FOREIGN KEY \(organization_id, department_id\)/)
+  assert.match(memory[1], /director_assignment_id/)
+  assert.doesNotMatch(memory[1], /FOREIGN KEY.*director_assignment_id/)
+  assert.match(memory[1], /visibility\s+ENUM\('private','shared_dgo'\)/)
+  assert.ok(etl.includes("'department_director_memories'"), 'ETL must migrate director memory')
+  assert.ok(etl.indexOf("'department_agent_assignments'") < etl.indexOf("'department_director_memories'"))
+})
+
+
+test('Interdepartmental project schema is versioned and migrated with organization-scoped approval/task ownership', () => {
+  const migrations = fs.readFileSync(path.resolve(process.cwd(), 'server/src/persistence/migrations.js'), 'utf8')
+  const ddl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/install_nexora_m0.sql'), 'utf8')
+  const etl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/etl_sqlite_to_mariadb.mjs'), 'utf8')
+  assert.match(migrations, /014_c1_interdepartmental_projects/)
+  for (const tableName of [
+    'department_collaboration_projects',
+    'department_collaboration_project_approvals',
+    'department_collaboration_project_tasks',
+  ]) {
+    assert.ok(ddl.includes(`CREATE TABLE IF NOT EXISTS ${tableName}`), `MariaDB installer must create ${tableName}`)
+    assert.ok(etl.includes(`'${tableName}'`), `ETL must migrate ${tableName}`)
+    assert.ok(migrations.includes(`CREATE TABLE IF NOT EXISTS ${tableName}`), `SQLite migration must create ${tableName}`)
+  }
+  const projectTable = ddl.match(/CREATE TABLE IF NOT EXISTS department_collaboration_projects \(([\s\S]*?)\) ENGINE=InnoDB/)
+  const approvals = ddl.match(/CREATE TABLE IF NOT EXISTS department_collaboration_project_approvals \(([\s\S]*?)\) ENGINE=InnoDB/)
+  const taskLinks = ddl.match(/CREATE TABLE IF NOT EXISTS department_collaboration_project_tasks \(([\s\S]*?)\) ENGINE=InnoDB/)
+  assert.ok(projectTable && approvals && taskLinks)
+  assert.match(projectTable[1], /FOREIGN KEY \(organization_id, request_id\)/)
+  assert.match(projectTable[1], /FOREIGN KEY \(organization_id, source_department_id, source_director_assignment_id\)/)
+  assert.match(projectTable[1], /FOREIGN KEY \(organization_id, target_department_id, target_director_assignment_id\)/)
+  assert.match(approvals[1], /UNIQUE KEY uq_collab_project_approval/)
+  assert.match(taskLinks[1], /FOREIGN KEY \(organization_id, department_id, director_assignment_id\)/)
+  assert.ok(etl.indexOf("'department_collaboration_projects'") < etl.indexOf("'tasks'"))
+  assert.ok(etl.indexOf("'tasks'") < etl.indexOf("'department_collaboration_project_approvals'"))
+  assert.ok(etl.indexOf("'tasks'") < etl.indexOf("'department_collaboration_project_tasks'"))
 })

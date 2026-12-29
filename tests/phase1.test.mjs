@@ -86,7 +86,7 @@ async function waitForHealth(baseUrl) {
     } catch { /* wait */ }
     await new Promise((r) => setTimeout(r, 100))
   }
-  throw new Error('FreeTok server did not start in time')
+  throw new Error('NEXORA server did not start in time')
 }
 
 function cookieFrom(res) {
@@ -95,7 +95,7 @@ function cookieFrom(res) {
 }
 
 test('Fase 1: Chat consolidado, Router inteligente y compatibilidad /v1', async (t) => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'freetok-phase1-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'nexora-phase1-'))
   const mock = await startMockUpstream()
   const serverPort = 3200 + Math.floor(Math.random() * 500)
   const baseUrl = `http://127.0.0.1:${serverPort}`
@@ -104,7 +104,7 @@ test('Fase 1: Chat consolidado, Router inteligente y compatibilidad /v1', async 
     env: {
       ...process.env,
       PORT: String(serverPort),
-      FREETOK_DATA: dataDir,
+      NEXORA_DATA: dataDir,
       WEB_ORIGIN: baseUrl,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -128,7 +128,7 @@ test('Fase 1: Chat consolidado, Router inteligente y compatibilidad /v1', async 
   })
   assert.equal(regRes.status, 201)
   const cookie = cookieFrom(regRes)
-  assert.ok(cookie.startsWith('ftk_session='))
+  assert.ok(cookie.startsWith('nexora_session='))
 
   // 2. Verify all 24 builtin providers are present
   const provRes = await fetch(`${baseUrl}/api/providers`, { headers: { cookie } })
@@ -146,7 +146,7 @@ test('Fase 1: Chat consolidado, Router inteligente y compatibilidad /v1', async 
   })
   assert.equal(tokRes.status, 201)
   const tokJson = await tokRes.json()
-  assert.ok(tokJson.token.startsWith('ftk_'))
+  assert.ok(tokJson.token.startsWith('nxr_'))
   const bearer = `Bearer ${tokJson.token}`
 
   // 4. Verify /v1/models OpenAI compatibility
@@ -160,7 +160,7 @@ test('Fase 1: Chat consolidado, Router inteligente y compatibilidad /v1', async 
   // 5. Seed two controlled mock providers directly in the isolated test DB
   // to test routing profiles, latency/success scoring, fallback, JSON & SSE without external API keys.
   const { DatabaseSync } = await import('node:sqlite')
-  const testDb = new DatabaseSync(join(dataDir, 'freetok.db'))
+  const testDb = new DatabaseSync(join(dataDir, 'nexora.db'))
   testDb.exec(`
     INSERT INTO providers (id, name, base_url, needs_key, keyless_chat, enabled, source, cost_tier)
     VALUES
@@ -215,7 +215,7 @@ test('Fase 1: Chat consolidado, Router inteligente y compatibilidad /v1', async 
   assert.ok(prevCoding.ranked.some((r) => r.provider_id === 'mock_tools' && r.capabilities.supports_tools))
 
   // 6b. Test free_only profile excludes paid models and keeps free models
-  const dbCheck = new DatabaseSync(join(dataDir, 'freetok.db'))
+  const dbCheck = new DatabaseSync(join(dataDir, 'nexora.db'))
   dbCheck.exec(`
     INSERT INTO providers (id, name, base_url, needs_key, keyless_chat, enabled, source, cost_tier)
     VALUES ('mock_paid', 'Mock Paid', 'http://127.0.0.1:${mock.port}/paid/v1', 0, 1, 1, 'custom', 'paid');
@@ -258,7 +258,7 @@ test('Fase 1: Chat consolidado, Router inteligente y compatibilidad /v1', async 
   assert.equal(jsonChat.choices[0].message.content, 'JSON ok desde mock-shared-model')
 
   // 7b. Test fallback when one provider returns 429 (mock_only_fail -> mock_fallback via same model)
-  const dbFallback = new DatabaseSync(join(dataDir, 'freetok.db'))
+  const dbFallback = new DatabaseSync(join(dataDir, 'nexora.db'))
   dbFallback.exec(`
     INSERT INTO models (provider_id, model_id, label, context_length, free_tier, supports_chat, cost_tier, source)
     VALUES

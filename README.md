@@ -1,4 +1,4 @@
-# FreeTok
+# NEXORA
 
 Router de LLMs gratuitos con un único endpoint compatible con OpenAI.
 Inspirado en [freellmapi](https://github.com/tashfeenahmed/freellmapi).
@@ -22,6 +22,12 @@ Es idempotente: lo que ya está corriendo lo respeta.
 - Parar: `./parar.sh` (deja dsh vivo) · `./parar.sh --con-dsh` (apaga los dos)
 - Consumo de la prueba: `node scripts/consumo.mjs` (pedidos y tokens de las últimas 24 h, por proveedor)
 
+## Identidad y configuración NEXORA
+
+NEXORA es la identidad única del sistema. La configuración utiliza exclusivamente variables
+`NEXORA_*`. La base SQLite canónica es `data/nexora.db` y puede cambiarse con
+`NEXORA_DB_FILE`. No se admiten nombres, variables, cookies, tokens ni rutas de identidades anteriores.
+
 Si querés la UI con recarga en caliente en vez de la versión compilada, usá `npm run dev`
 (API en 8787, Vite en 5173).
 
@@ -32,7 +38,7 @@ así que el chat funciona apenas creás la cuenta.
 
 ```bash
 curl http://localhost:8787/v1/chat/completions \
-  -H "Authorization: Bearer ftk_TU_TOKEN" \
+  -H "Authorization: Bearer nxr_TU_TOKEN" \
   -H "content-type: application/json" \
   -d '{"model":"kilo-auto/free","messages":[{"role":"user","content":"hola"}]}'
 ```
@@ -49,7 +55,7 @@ perdía y el cliente veía un `[DONE]` vacío. Ahora también reemite deltas de
 herramienta, el `role` inicial y el `finish_reason`. Se verifica con:
 
 ```bash
-node scripts/dsh-probe.mjs gpt-oss-120b deepseek-v4-flash   # FREETOK_API_KEY en el entorno
+node scripts/dsh-probe.mjs gpt-oss-120b deepseek-v4-flash   # NEXORA_API_KEY en el entorno
 ```
 
 ### DeepSeek Harness (`dsh`)
@@ -62,9 +68,9 @@ renombra a `.imported`). Un provider propio entra como cualquier otro:
 - id: llm-pi-ai
   config:
     providers:
-      freetok:
-        displayName: FreeTok
-        apiKeyEnv: FREETOK_API_KEY
+      nexora:
+        displayName: NEXORA
+        apiKeyEnv: NEXORA_API_KEY
         api: openai-completions
         baseURL: http://localhost:8787/v1
         models:
@@ -132,7 +138,7 @@ clave nueva es una cuenta con saldo propio, no la que se quedó sin crédito.
      - **Una respuesta buena borra las strikes** (`noteSuccess`): sin eso el contador sólo subía y
        el proveedor quedaba para siempre en modo "ignoro avisos cortos".
 5. Un **429/5xx/error de red** sin señal de cuota, o un **upstream que no contesta las cabeceras
-   en 90 s** (`FREETOK_UPSTREAM_TIMEOUT_MS`, y sólo hasta la primera cabecera: un stream que ya
+   en 90 s** (`NEXORA_UPSTREAM_TIMEOUT_MS`, y sólo hasta la primera cabecera: un stream que ya
    empezó se deja correr), es un *fallo transitorio*: backoff corto y se prueba el candidato
    siguiente. Sin plazo, un proveedor colgado se quedaba con el pedido para siempre y la rotación
    automática no llegaba nunca al que sí respondía.
@@ -196,7 +202,7 @@ Inventarlos es peor que no tenerlos: el router los usa para ordenar candidatos p
 
 - Contraseñas: `scrypt` (N=16384) con salt aleatorio por usuario.
 - Claves de proveedor: AES-256-GCM, IV nuevo por secreto, tag de autenticación verificado.
-- La clave maestra vive en `data/.vault.key` (0600) o en `FREETOK_MASTER_KEY` (hex, 32 bytes).
+- La clave maestra vive en `data/.vault.key` (0600) o en `NEXORA_MASTER_KEY` (hex, 32 bytes).
 - Tokens de API: se guarda sólo el hash SHA-256; el valor completo se muestra una vez.
 - Sesión: cookie `HttpOnly` + `SameSite=Lax`.
 

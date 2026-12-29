@@ -11,8 +11,9 @@ import mysql from 'mysql2/promise'
  */
 
 async function runEtl() {
-  const sqliteDataDir = process.env.FREETOK_DATA || path.resolve(process.cwd(), 'data')
-  const sqliteDbPath = process.env.SQLITE_DB_PATH || path.resolve(sqliteDataDir, 'freetok.db')
+  const sqliteDataDir = process.env.NEXORA_DATA || path.resolve(process.cwd(), 'data')
+  const nexoraDbPath = path.resolve(sqliteDataDir, 'nexora.db')
+  const sqliteDbPath = process.env.SQLITE_DB_PATH || process.env.NEXORA_DB_FILE || nexoraDbPath
   const mariadbConfig = {
     host: process.env.MARIADB_HOST || 'localhost',
     port: Number(process.env.MARIADB_PORT || 3306),
@@ -46,8 +47,21 @@ async function runEtl() {
     'conversations',
     'messages',
     'agents',
+    'departments',
+    'department_agent_assignments',
+    'department_director_conversations',
     'projects',
+    'department_director_projects',
+    'department_director_memories',
+    'department_director_memory_proposals',
+    'department_reports',
+    'department_collaboration_requests',
+    'department_collaboration_responses',
+    'department_collaboration_projects',
     'tasks',
+    'department_collaboration_project_approvals',
+    'department_collaboration_project_tasks',
+    'task_recovery_proposals',
     'executions',
     'execution_steps',
     'artifacts',
@@ -139,7 +153,51 @@ async function runEtl() {
       throw new Error(`INTEGRITY_CHECK_FAILED: Found ${orphanTasks[0].cnt} orphan tasks`)
     }
 
-    // 4. Executions without valid project/org
+    // 4. Department parent references must remain inside their organization
+    const [orphanDepartmentParents] = await mariadb.query(`
+      SELECT COUNT(*) AS cnt FROM departments d
+      WHERE d.parent_department_id IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM departments p
+          WHERE p.id = d.parent_department_id AND p.organization_id = d.organization_id
+        )
+    `)
+    if (Number(orphanDepartmentParents[0]?.cnt ?? 0) > 0) {
+      throw new Error(`INTEGRITY_CHECK_FAILED: Found ${orphanDepartmentParents[0].cnt} cross-organization department parent references`)
+    }
+
+    // 5. Agent assignments must reference a department and an agent available to that organization
+    const [orphanAssignments] = await mariadb.query(`
+      SELECT COUNT(*) AS cnt FROM department_agent_assignments da
+      WHERE NOT EXISTS (
+        SELECT 1 FROM departments d
+        WHERE d.id = da.department_id AND d.organization_id = da.organization_id
+      )
+      OR NOT EXISTS (
+        SELECT 1 FROM agents a
+        WHERE a.id = da.agent_id
+          AND (a.organization_id IS NULL OR a.organization_id = da.organization_id)
+      )
+    `)
+    if (Number(orphanAssignments[0]?.cnt ?? 0) > 0) {
+      throw new Error(`INTEGRITY_CHECK_FAILED: Found ${orphanAssignments[0].cnt} invalid department agent assignments`)
+    }
+
+    // 6. Reporting lines must reference assignments in the same organization
+    const [orphanReportingLines] = await mariadb.query(`
+      SELECT COUNT(*) AS cnt FROM department_agent_assignments da
+      WHERE da.reports_to_assignment_id IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM department_agent_assignments manager
+          WHERE manager.id = da.reports_to_assignment_id
+            AND manager.organization_id = da.organization_id
+        )
+    `)
+    if (Number(orphanReportingLines[0]?.cnt ?? 0) > 0) {
+      throw new Error(`INTEGRITY_CHECK_FAILED: Found ${orphanReportingLines[0].cnt} cross-organization agent reporting lines`)
+    }
+
+    // 7. Executions without valid project/org
     const [orphanExecs] = await mariadb.query(`
       SELECT COUNT(*) AS cnt FROM executions e
       WHERE NOT EXISTS (SELECT 1 FROM projects p WHERE p.id = e.project_id AND p.organization_id = e.organization_id)

@@ -236,6 +236,121 @@ export type Agent = {
   updated_at: number
 }
 
+export type OrganizationAssignment = {
+  id: string
+  organization_id: string
+  department_id: string
+  agent_id: string
+  agent_name: string
+  agent_role: string
+  agent_source: 'builtin' | 'custom'
+  assignment_title: string
+  is_department_head: number
+  reports_to_assignment_id: string | null
+  reports_to_title: string | null
+  reports_to_agent_id: string | null
+  mission: string | null
+  instructions: string | null
+  responsibilities: string[]
+  delegation_policy: { approval_mode: 'strict' | 'owner_approval'; allow_cross_department: false; max_specialists: number }
+  enabled: number
+  created_at: number
+  updated_at: number
+}
+
+export type OrganizationDepartment = {
+  id: string
+  organization_id: string
+  parent_department_id: string | null
+  parent_name: string | null
+  code: string
+  name: string
+  description: string
+  status: 'active' | 'disabled'
+  created_at: number
+  updated_at: number
+  assignments: OrganizationAssignment[]
+}
+
+export type OrganizationStructure = {
+  organization: { id: string; name: string; status: 'active' | 'disabled' } | null
+  departments: OrganizationDepartment[]
+}
+
+export type DepartmentDirectorMemory = { id: string; category: 'decision' | 'strategy' | 'project' | 'lesson' | 'context' | 'pending'; visibility: 'private' | 'shared_dgo'; title: string; content: string; source_ref: string | null; confidence: number; status: 'active' | 'archived'; created_at: number; updated_at: number; archived_at: number | null }
+
+export type DepartmentDirectorMemoryProposal = {
+  id: string
+  conversation_id: string | null
+  source_ref: string | null
+  category: 'decision' | 'strategy' | 'project' | 'lesson' | 'context' | 'pending'
+  visibility: 'private' | 'shared_dgo'
+  title: string
+  content: string
+  confidence: number
+  status: 'pending' | 'approved' | 'rejected'
+  review_reason: string | null
+  created_at: number
+  reviewed_at: number | null
+  applied_memory_id: string | null
+}
+
+export type DepartmentReport = {
+  id: string
+  source_project_id: string | null
+  source_execution_id: string | null
+  category: 'summary' | 'progress' | 'decision' | 'risk' | 'need'
+  priority: 'low' | 'normal' | 'high' | 'critical'
+  title: string
+  summary: string
+  details: string
+  status: 'draft' | 'published' | 'archived'
+  created_at: number
+  updated_at: number
+  published_at: number | null
+}
+
+export type DepartmentCollaborationRequest = {
+  id: string
+  source_department_id: string
+  source_department_name: string
+  target_department_id: string
+  target_department_name: string
+  title: string
+  justification: string
+  requested_scope: string
+  status: 'pending' | 'approved' | 'rejected' | 'cancelled'
+  decision_note: string
+  receiver_decision: 'accepted' | 'rejected' | null
+  receiver_note: string | null
+  receiver_responded_at: number | null
+  created_at: number
+  updated_at: number
+  reviewed_at: number | null
+}
+
+export type DepartmentOffice = {
+  organization: { id: string; name: string }
+  department: OrganizationDepartment
+  director: {
+    assignment_id: string
+    agent_id: string
+    agent_name: string
+    assignment_title: string
+    mission: string
+    responsibilities: string[]
+  }
+  team: Array<{ id: string; assignment_title: string; agent_id: string; agent_name: string; agent_role: string }>
+  conversation_id: string | null
+  messages: Array<{ id: number; role: 'user' | 'assistant'; content: string; created_at: number }>
+  memories: DepartmentDirectorMemory[]
+  memory_proposals: DepartmentDirectorMemoryProposal[]
+  reports: DepartmentReport[]
+  collaboration_requests: DepartmentCollaborationRequest[]
+  collaboration_targets: Array<{ id: string; name: string }>
+  received_collaboration_requests: DepartmentCollaborationRequest[]
+}
+
 export type TaskRoutingDecision = {
   agent_id: string
   effective_profile: string
@@ -468,53 +583,6 @@ export type HumanApproval = {
   decided_at: number | null
   consumed_at?: number | null
   created_at: number
-}
-
-export type EccItem = {
-  id: string
-  user_id: number | null
-  kind: 'opencode_config' | 'ecc_agent' | 'ecc_command' | 'ecc_skill'
-  name: string
-  source: string
-  source_path: string | null
-  description: string | null
-  content: string | null
-  metadata: Record<string, unknown>
-  enabled: boolean
-  created_at: number
-  updated_at: number
-}
-
-export type OpenCodeEccResponse = {
-  host: {
-    opencode: {
-      binary_path: string | null
-      cli_installed: boolean
-      config_paths: string[]
-      config_found: boolean
-      config_file: string | null
-      config: Record<string, unknown> | null
-    }
-    ecc: {
-      detected_dirs: string[]
-      configured: boolean
-      discovered_count: number
-      items: { kind: string; name: string; description: string; source_path?: string }[]
-    }
-    dsh: {
-      binary_path: string | null
-      arrancar_script: boolean
-      cordis_patch_exists: boolean
-      configured: boolean
-    }
-    vps_requirements: {
-      opencode_cli_missing: boolean
-      ecc_dir_missing: boolean
-      notes: string[]
-    }
-  }
-  items: EccItem[]
-  opencode_snippet: Record<string, unknown>
 }
 
 export type ExecutionSummary = {

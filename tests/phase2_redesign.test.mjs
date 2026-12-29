@@ -172,7 +172,7 @@ async function pollExecution(baseUrl, cookie, executionId, timeoutMs = 10_000) {
 }
 
 test('Rediseño de Proyectos: modo automático, selección inteligente, aprobación obligatoria, edición, pausa/reanudación y modo manual', async (t) => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'freetok-redesign-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'nexora-redesign-'))
   const mock = await startMockUpstream()
   const serverPort = 4600 + Math.floor(Math.random() * 400)
   const baseUrl = `http://127.0.0.1:${serverPort}`
@@ -181,8 +181,8 @@ test('Rediseño de Proyectos: modo automático, selección inteligente, aprobaci
     env: {
       ...process.env,
       PORT: String(serverPort),
-      FREETOK_DATA: dataDir,
-      FREETOK_AGENT_RETRY_DELAY_MS: '15',
+      NEXORA_DATA: dataDir,
+      NEXORA_AGENT_RETRY_DELAY_MS: '15',
       WEB_ORIGIN: baseUrl,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -213,7 +213,7 @@ test('Rediseño de Proyectos: modo automático, selección inteligente, aprobaci
 
   // Seed mock providers: one available free coding/reasoning model, and one unavailable/paid model
   const { DatabaseSync } = await import('node:sqlite')
-  const testDb = new DatabaseSync(join(dataDir, 'freetok.db'))
+  const testDb = new DatabaseSync(join(dataDir, 'nexora.db'))
   testDb.exec(`
     UPDATE providers SET enabled = 0 WHERE source = 'builtin';
     INSERT INTO providers (id, name, base_url, needs_key, keyless_chat, enabled, source, cost_tier, rpm)

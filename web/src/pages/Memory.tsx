@@ -353,7 +353,7 @@ export function Memory() {
                 <Input
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  placeholder="Ej.: Regla de separación entre MarketAI y FreeTok"
+                  placeholder="Ej.: Regla de separación entre MarketAI y NEXORA"
                   required
                 />
               </Field>

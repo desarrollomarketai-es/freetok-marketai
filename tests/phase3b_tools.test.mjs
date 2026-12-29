@@ -246,7 +246,7 @@ test('web_search arquitectura desacoplada: cambio de proveedor, parseo DuckDuckG
       source: 'unit_custom_search',
     },
   ])
-  const customRes = await webSearch({ query: 'freetok phase b' }, { provider: 'unit_custom_search' })
+  const customRes = await webSearch({ query: 'nexora phase b' }, { provider: 'unit_custom_search' })
   assert.equal(customRes.data.provider, 'unit_custom_search')
   assert.equal(customRes.data.results[0].source, 'unit_custom_search')
   assert.equal(customRes.data.results[0].url, 'https://custom-engine.example.org/doc')
@@ -329,7 +329,7 @@ function startMockUpstream() {
 }
 
 test('Fase B integración completa: test_runner, web_search, web_fetch, permisos, aprobaciones y Coordinator/Runner', async (t) => {
-  const tempRoot = mkdtempSync(join(tmpdir(), 'freetok-fase-b-'))
+  const tempRoot = mkdtempSync(join(tmpdir(), 'nexora-fase-b-'))
   const dataDir = join(tempRoot, 'data')
   const workspacesRoot = join(dataDir, 'workspaces')
   const appDir = join(workspacesRoot, 'app-suite')
@@ -380,9 +380,9 @@ test('Fase B integración completa: test_runner, web_search, web_fetch, permisos
     env: {
       ...process.env,
       PORT: String(port),
-      FREETOK_DATA: dataDir,
-      FREETOK_REGISTRATION_MODE: 'open',
-      FREETOK_WEB_SEARCH_PROVIDER: 'duckduckgo',
+      NEXORA_DATA: dataDir,
+      NEXORA_REGISTRATION_MODE: 'open',
+      NEXORA_WEB_SEARCH_PROVIDER: 'duckduckgo',
       WEB_ORIGIN: baseUrl,
       NODE_ENV: 'test',
     },
@@ -401,7 +401,7 @@ test('Fase B integración completa: test_runner, web_search, web_fetch, permisos
   const reg = await fetch(`${baseUrl}/api/auth/register`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: 'faseb@freetok.local', password: 'password1234', name: 'FaseB' }),
+    body: JSON.stringify({ email: 'faseb@nexora.local', password: 'password1234', name: 'FaseB' }),
   })
   assert.equal(reg.status, 201)
   const cookie = cookieFrom(reg)
@@ -414,6 +414,8 @@ test('Fase B integración completa: test_runner, web_search, web_fetch, permisos
   assert.equal(names.has('test_runner'), true)
   assert.equal(names.has('web_search'), true)
   assert.equal(names.has('web_fetch'), true)
+  assert.equal(names.has('ecc_catalog'), false)
+  assert.equal(names.has('opencode_run'), false)
 
   const agentsRes = await fetch(`${baseUrl}/api/agents`, { headers: { cookie } })
   assert.equal(agentsRes.status, 200)
@@ -572,14 +574,14 @@ test('Fase B integración completa: test_runner, web_search, web_fetch, permisos
     body: JSON.stringify({
       project_id: strictProject.id,
       tool_name: 'web_search',
-      args: { query: 'freetok phase b' },
+      args: { query: 'nexora phase b' },
     }),
   })
   assert.equal(strictSearchPending.status, 202)
 
   // 6) Seed mock LLM provider and verify Coordinator + Runner + allowed_tools end-to-end
   const { DatabaseSync } = await import('node:sqlite')
-  const testDb = new DatabaseSync(join(dataDir, 'freetok.db'))
+  const testDb = new DatabaseSync(join(dataDir, 'nexora.db'))
   testDb.exec(`
     UPDATE providers SET enabled = 0 WHERE source = 'builtin';
     INSERT INTO providers (id, name, base_url, needs_key, keyless_chat, enabled, source, cost_tier, rpm)
