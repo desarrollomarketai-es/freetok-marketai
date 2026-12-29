@@ -369,7 +369,7 @@ CREATE TABLE IF NOT EXISTS department_director_conversations (
   created_at               BIGINT UNSIGNED NOT NULL,
   updated_at               BIGINT UNSIGNED NOT NULL,
   PRIMARY KEY (id),
-  UNIQUE KEY uq_department_director_office_scope (organization_id, department_id, user_id),
+  UNIQUE KEY uq_department_director_office_scope (organization_id, department_id, director_assignment_id, user_id),
   UNIQUE KEY uq_department_director_conversation (conversation_id),
   KEY idx_department_director_office_updated (organization_id, department_id, updated_at),
   CONSTRAINT fk_department_director_office_department
