@@ -587,9 +587,11 @@ test('organization API initializes and protects the executive reporting hierarch
       'SELECT project_id FROM department_collaboration_projects WHERE id = ?',
     ).get(jointProject.id)
     assert.ok(jointProjectRecord?.project_id)
+    const secondaryCookie = (secondaryRegister.headers.get('set-cookie') || '').split(';')[0]
+    const secondaryHeaders = { cookie: secondaryCookie, 'content-type': 'application/json' }
     const directJointProjectToolCall = await fetch(`${baseUrl}/api/tools/execute`, {
       method: 'POST',
-      headers,
+      headers: secondaryHeaders,
       body: JSON.stringify({
         project_id: jointProjectRecord.project_id,
         tool_name: 'list_files',
