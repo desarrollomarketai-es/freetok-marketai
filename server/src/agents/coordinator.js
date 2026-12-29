@@ -1153,9 +1153,8 @@ async function runOrchestratedExecution({ executionId, userId, project, task, mo
         `).get(t.assigned_agent_id, t.id)
         const latestApprovals = latestScope ? db.prepare(`
           SELECT COUNT(*) AS count FROM department_collaboration_project_approvals
-          WHERE collaboration_project_id = (
-            SELECT collaboration_project_id FROM department_collaboration_project_tasks WHERE task_id = ? LIMIT 1
-          ) AND organization_id = ? AND plan_version = ? AND decision = 'approved'
+          WHERE collaboration_project_id = ? AND organization_id = ?
+            AND plan_version = ? AND decision = 'approved'
         `).get(latestScope.collaboration_project_id, latestScope.organization_id, latestScope.plan_version).count : 0
         const latestDirectorId = latestScope?.department_id === latestScope?.source_department_id
           ? latestScope?.source_director_assignment_id : latestScope?.target_director_assignment_id
