@@ -15,7 +15,7 @@ const MAX_TIMEOUT_MS = 60_000
  * 1) Interactive shells and arbitrary scripting interpreters are hard-blocked.
  * 2) Flag smuggling on `node`, `npm`, and `git` is strictly rejected.
  * 3) Any non-trivial Node/npm/script execution requires explicit human approval
- *    and runs under the FreeTok server OS user until containerized in VPS.
+ *    and runs under the NEXORA server OS user until containerized in VPS.
  */
 const HARD_BLOCKED_BINS = new Set([
   // Privilege escalation & system administration
@@ -122,7 +122,7 @@ function inspectArgsForSensitiveAccess(workspaceRoot, tokens) {
     const lower = tok.toLowerCase()
     if (
       lower.includes('.vault.key')
-      || lower.includes('freetok.db')
+      || lower.includes('nexora.db') || lower.includes('freetok.db')
       || lower === '.env'
       || lower.startsWith('.env.')
       || lower.includes('/.env')
