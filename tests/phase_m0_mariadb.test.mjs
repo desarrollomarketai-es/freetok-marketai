@@ -102,7 +102,7 @@ test('M0 DDL includes provider quota state used by the runtime', () => {
   assert.match(quotaTable[1], /FOREIGN KEY \(provider_id\)/)
   assert.match(quotaTable[1], /REFERENCES providers\(id\) ON DELETE CASCADE/)
   for (const column of ['provider_id', 'requests_remaining', 'requests_total', 'tokens_remaining', 'tokens_total', 'resets_at', 'source', 'detail', 'observed_at']) {
-    assert.ok(new RegExp('\\b' + column + '\\b').test(quotaTable[1]), `quota_state must define \${column}`)
+    assert.ok(new RegExp('\\b' + column + '\\b').test(quotaTable[1]), `quota_state must define ${column}`)
   }
 })
 
@@ -114,7 +114,7 @@ test('M0 programmability targets the production schema and exact app SQL identit
   assert.match(sql, /^USE nexora;/m)
   assert.doesNotMatch(sql, /nexora_m0_test/)
   assert.match(sql, /CREATE USER IF NOT EXISTS 'nexora_app_m0'/)
-  assert.equal((sql.match(/SUBSTRING_INDEX\(USER\(\), '@', 1\) = 'nexora_app_m0'/g) || []).length, 2)
-  assert.match(sql, /GRANT SELECT ON nexora\\.budget_reservations TO 'nexora_app_m0'@'%'/)
+  assert.equal(sql.split("SUBSTRING_INDEX(USER(), '@', 1) = 'nexora_app_m0'").length - 1, 2)
+  assert.ok(sql.includes("GRANT SELECT ON nexora.budget_reservations TO 'nexora_app_m0'@'%';"))
   assert.doesNotMatch(sql, /TO 'nexora'@'%'/)
 })
