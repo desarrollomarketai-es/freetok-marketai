@@ -249,6 +249,10 @@ export type OrganizationAssignment = {
   reports_to_assignment_id: string | null
   reports_to_title: string | null
   reports_to_agent_id: string | null
+  mission: string | null
+  instructions: string | null
+  responsibilities: string[]
+  delegation_policy: { approval_mode: 'strict' | 'owner_approval'; allow_cross_department: false; max_specialists: number }
   enabled: number
   created_at: number
   updated_at: number
