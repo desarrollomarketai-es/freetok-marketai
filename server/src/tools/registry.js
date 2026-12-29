@@ -303,7 +303,7 @@ function assertCurrentCollaborationTaskScope({ userId, projectId, taskId }) {
       cp.plan_version, cpt.plan_version AS task_plan_version, cpt.department_id,
       cpt.director_assignment_id, cp.source_department_id, cp.target_department_id,
       cp.source_director_assignment_id, cp.target_director_assignment_id,
-      t.project_id, t.user_id
+      t.project_id
     FROM department_collaboration_project_tasks cpt
     JOIN department_collaboration_projects cp
       ON cp.id = cpt.collaboration_project_id AND cp.organization_id = cpt.organization_id
@@ -345,7 +345,7 @@ function assertCurrentCollaborationTaskScope({ userId, projectId, taskId }) {
 
   const valid = mapping.status === 'ready' &&
     mapping.plan_version === mapping.task_plan_version &&
-    mapping.project_id === projectId && mapping.user_id === userId &&
+    mapping.project_id === projectId &&
     Number(approvals.total) === 3 && Number(approvals.stages) === 3 &&
     Boolean(validDirector) && Boolean(validSpecialist)
   if (!valid) {
