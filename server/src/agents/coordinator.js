@@ -2223,6 +2223,52 @@ async function runProjectExecution({ executionId, userId, project, allRootTasks,
       continue
     }
 
+    const jointTaskScope = db.prepare(`
+      SELECT cp.id AS collaboration_project_id, cp.organization_id, cp.plan_version,
+        cp.status AS collaboration_status, cp.source_department_id, cp.target_department_id,
+        cp.source_director_assignment_id, cp.target_director_assignment_id,
+        cpt.plan_version AS task_plan_version, cpt.department_id, cpt.director_assignment_id,
+        director.enabled AS director_enabled, director.is_department_head,
+        department.status AS department_status, specialist.agent_id AS specialist_agent_id
+      FROM department_collaboration_project_tasks cpt
+      JOIN department_collaboration_projects cp
+        ON cp.id = cpt.collaboration_project_id AND cp.organization_id = cpt.organization_id
+      LEFT JOIN department_agent_assignments director
+        ON director.id = cpt.director_assignment_id
+        AND director.organization_id = cpt.organization_id AND director.department_id = cpt.department_id
+      LEFT JOIN departments department
+        ON department.id = cpt.department_id AND department.organization_id = cpt.organization_id
+      LEFT JOIN department_agent_assignments specialist
+        ON specialist.organization_id = cpt.organization_id AND specialist.department_id = cpt.department_id
+        AND specialist.agent_id = ? AND specialist.enabled = 1 AND specialist.is_department_head = 0
+      WHERE cpt.task_id = ? LIMIT 1
+    `).get(t.assigned_agent_id, t.id)
+    if (jointTaskScope) {
+      const expectedDirectorId = jointTaskScope.department_id === jointTaskScope.source_department_id
+        ? jointTaskScope.source_director_assignment_id : jointTaskScope.target_director_assignment_id
+      const currentApprovals = db.prepare(`
+        SELECT COUNT(*) AS count FROM department_collaboration_project_approvals
+        WHERE collaboration_project_id = ? AND organization_id = ?
+          AND plan_version = ? AND decision = 'approved'
+      `).get(jointTaskScope.collaboration_project_id, jointTaskScope.organization_id, jointTaskScope.plan_version).count
+      const scopeIsCurrent = jointTaskScope.task_plan_version === jointTaskScope.plan_version &&
+        jointTaskScope.collaboration_status === 'ready' && Number(currentApprovals) === 3 &&
+        [jointTaskScope.source_department_id, jointTaskScope.target_department_id].includes(jointTaskScope.department_id) &&
+        jointTaskScope.director_assignment_id === expectedDirectorId &&
+        jointTaskScope.director_enabled === 1 && jointTaskScope.is_department_head === 1 &&
+        jointTaskScope.department_status === 'active' &&
+        jointTaskScope.specialist_agent_id === t.assigned_agent_id
+      if (!scopeIsCurrent) {
+        const reason = 'La asignación departamental o la versión aprobada del plan cambió durante la ejecución'
+        markStepFailure(stepId, new Error(reason))
+        db.prepare(`UPDATE tasks SET status = 'failed', error = ?, updated_at = ? WHERE id = ?`)
+          .run(reason, Date.now(), t.id)
+        failedTasks.push({ id: t.id, agent_id: t.assigned_agent_id, error: reason })
+        updateExecutionCounts(executionId)
+        continue
+      }
+    }
+
     const agent = getAgentForUser(t.assigned_agent_id || 'analyst', userId)
     if (!agent || !agent.enabled) {
       const reason = `El agente "${t.assigned_agent_id}" no está disponible o está deshabilitado`
