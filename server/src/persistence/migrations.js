@@ -564,6 +564,46 @@ export const C1_MIGRATIONS = [
       `)
     },
   },
+,
+
+  {
+    version: '012_c1_interdepartmental_collaboration',
+    name: 'Supervised interdepartmental collaboration requests',
+    up(adapter) {
+      adapter.exec(`
+        CREATE TABLE IF NOT EXISTS department_collaboration_requests (
+          id TEXT PRIMARY KEY,
+          organization_id TEXT NOT NULL,
+          source_department_id TEXT NOT NULL,
+          source_director_assignment_id TEXT NOT NULL,
+          target_department_id TEXT NOT NULL,
+          title TEXT NOT NULL,
+          justification TEXT NOT NULL,
+          requested_scope TEXT NOT NULL,
+          status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected','cancelled')),
+          decision_note TEXT NOT NULL DEFAULT '',
+          created_by_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          reviewed_by_user_id INTEGER REFERENCES users(id) ON DELETE RESTRICT,
+          created_at INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL,
+          reviewed_at INTEGER,
+          FOREIGN KEY (organization_id, source_department_id)
+            REFERENCES departments(organization_id, id) ON DELETE RESTRICT,
+          FOREIGN KEY (organization_id, target_department_id)
+            REFERENCES departments(organization_id, id) ON DELETE RESTRICT,
+          FOREIGN KEY (organization_id, source_department_id, source_director_assignment_id)
+            REFERENCES department_agent_assignments(organization_id, department_id, id) ON DELETE RESTRICT,
+          CHECK (source_department_id <> target_department_id)
+        );
+        CREATE INDEX IF NOT EXISTS idx_department_collaboration_dgo
+          ON department_collaboration_requests(organization_id, status, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_department_collaboration_source
+          ON department_collaboration_requests(organization_id, source_department_id, source_director_assignment_id, status, created_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_department_collaboration_target
+          ON department_collaboration_requests(organization_id, target_department_id, status, created_at DESC);
+      `)
+    },
+  },
 
 ]
 
