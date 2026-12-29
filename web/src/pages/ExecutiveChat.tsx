@@ -16,6 +16,9 @@ type ExecutiveCollaborationRequest = {
   requested_scope: string
   status: 'pending' | 'approved' | 'rejected' | 'cancelled'
   decision_note: string
+  receiver_decision: 'accepted' | 'rejected' | null
+  receiver_note: string | null
+  receiver_responded_at: number | null
   created_at: number
   reviewed_at: number | null
 }
@@ -302,6 +305,12 @@ export function ExecutiveChat() {
                 <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-muted">{request.justification}</p>
                 <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-muted">Apoyo solicitado: {request.requested_scope}</p>
                 {request.decision_note && <p className="mt-2 text-xs text-muted">Condiciones/decisión: {request.decision_note}</p>}
+                {request.status === 'approved' && (
+                  <p className="mt-2 text-xs text-muted">
+                    Respuesta del área receptora: {request.receiver_decision === 'accepted' ? 'Aceptó la colaboración' : request.receiver_decision === 'rejected' ? 'No aceptó la colaboración' : 'Pendiente de aceptación'}.
+                    {request.receiver_note ? ` Nota: ${request.receiver_note}` : ''}
+                  </p>
+                )}
                 {request.status === 'pending' && (
                   <div className="mt-3 flex flex-wrap gap-2">
                     <Button type="button" size="sm" loading={decidingCollaborationId === request.id} disabled={Boolean(decidingCollaborationId)} onClick={() => decideCollaborationRequest(request.id, 'approve')}>Autorizar colaboración</Button>
