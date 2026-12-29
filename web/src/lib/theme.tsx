@@ -7,7 +7,7 @@ const ThemeContext = createContext<Theme | null>(null)
 const KEY = 'nexora.theme'
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [choice, setChoice] = useState<Choice>(() => (localStorage.getItem(KEY) as Choice) ?? 'system')
+  const [choice, setChoice] = useState<Choice>(() => (localStorage.getItem(KEY) as Choice) ?? 'dark')
   const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches)
 
   useEffect(() => {
