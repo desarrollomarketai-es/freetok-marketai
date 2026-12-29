@@ -163,6 +163,26 @@ export function approveInterdepartmentalProject({ organizationId, collaborationP
     )
     db.prepare('UPDATE department_collaboration_projects SET status = ?, updated_at = ? WHERE id = ? AND organization_id = ?')
       .run(status, now, collaborationProjectId, organizationId)
+
+    // The coordinator's execution gate reads projects.plan_status. Open it only
+    // after the DGO has approved the current plan version and all prior stages.
+    if (stage === 'dgo' && decision === 'approved') {
+      const approvedStages = db.prepare(`
+        SELECT stage, decision
+        FROM department_collaboration_project_approvals
+        WHERE organization_id = ? AND collaboration_project_id = ? AND plan_version = ?
+      `).all(organizationId, collaborationProjectId, project.plan_version)
+      const approved = new Map(approvedStages.map(row => [row.stage, row.decision]))
+      if (STAGES.some(requiredStage => approved.get(requiredStage) !== 'approved')) {
+        throw new Error('No se puede habilitar la ejecución sin las tres aprobaciones vigentes')
+      }
+      const updatedProject = db.prepare(`
+        UPDATE projects SET plan_status = 'approved', updated_at = ?
+        WHERE id = ? AND organization_id = ?
+      `).run(now, project.project_id, organizationId)
+      if (updatedProject.changes !== 1) throw new Error('No se pudo habilitar el plan del proyecto conjunto')
+    }
+
     return readProject(organizationId, collaborationProjectId)
   })
 }
