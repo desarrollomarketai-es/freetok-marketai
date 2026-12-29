@@ -211,6 +211,41 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(researchOffice.team.some((member) => member.agent_id === 'coordinator'), false)
     assert.equal(researchOffice.conversation_id, null)
     assert.deepEqual(researchOffice.messages, [])
+    assert.deepEqual(researchOffice.memories, [])
+
+    const privateMemoryResponse = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/memories`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ category: 'decision', visibility: 'private', title: 'Prioridad de investigación', content: 'Validar demanda antes de proponer desarrollo.' }),
+    })
+    assert.equal(privateMemoryResponse.status, 201)
+    const privateMemory = (await privateMemoryResponse.json()).memory
+    assert.equal(privateMemory.visibility, 'private')
+    assert.equal(privateMemory.director_assignment_id, undefined)
+
+    const sharedMemoryResponse = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/memories`, {
+      method: 'POST', headers,
+      body: JSON.stringify({ category: 'strategy', visibility: 'shared_dgo', title: 'Informe a Dirección', content: 'La investigación debe validar demanda y competencia.' }),
+    })
+    assert.equal(sharedMemoryResponse.status, 201)
+    const sharedMemory = (await sharedMemoryResponse.json()).memory
+    assert.equal(sharedMemory.visibility, 'shared_dgo')
+
+    const refreshedResearchOffice = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/office`, { headers })
+    const researchMemories = (await refreshedResearchOffice.json()).memories
+    assert.equal(researchMemories.length, 2)
+    assert.equal(researchMemories.some((item) => item.id === privateMemory.id), true)
+    assert.equal(researchMemories.some((item) => item.id === sharedMemory.id), true)
+
+    const otherDepartmentMemories = await fetch(`${baseUrl}/api/organization/departments/${byCode.get('comercial').id}/office`, { headers })
+    assert.equal((await otherDepartmentMemories.json()).memories.length, 0)
+
+    const archivedMemoryResponse = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/memories/${privateMemory.id}/archive`, {
+      method: 'POST', headers,
+    })
+    assert.equal(archivedMemoryResponse.status, 200)
+    const afterArchive = await (await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/office`, { headers })).json()
+    assert.equal(afterArchive.memories.some((item) => item.id === privateMemory.id), false)
+    assert.equal(afterArchive.memories.some((item) => item.id === sharedMemory.id), true)
 
     const departmentPlanResponse = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/plans`, {
       method: 'POST',
