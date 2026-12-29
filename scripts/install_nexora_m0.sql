@@ -165,9 +165,25 @@ CREATE TABLE IF NOT EXISTS providers (
   PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Estado de cuotas observado desde cabeceras de proveedores LLM.
--- Necesario para mantener la persistencia que hoy implementa server/src/lib/quota.js.
+-- Estado de disponibilidad y cuotas separado por credencial.
+-- 'shared' conserva el tier anónimo; 'user:<id>' aísla claves personales.
+CREATE TABLE IF NOT EXISTS provider_state (
+  scope_id      VARCHAR(96) NOT NULL,
+  provider_id   VARCHAR(64) NOT NULL,
+  status        VARCHAR(16) NOT NULL DEFAULT 'active',
+  parked_until  BIGINT UNSIGNED NULL,
+  reason        VARCHAR(255) NULL,
+  strikes       INT UNSIGNED NOT NULL DEFAULT 0,
+  parked_at     BIGINT UNSIGNED NULL,
+  updated_at    BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (scope_id, provider_id),
+  KEY idx_provider_state_provider_status (provider_id, status, parked_until),
+  CONSTRAINT fk_provider_state_provider FOREIGN KEY (provider_id)
+    REFERENCES providers(id) ON DELETE CASCADE ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS quota_state (
+  scope_id           VARCHAR(96) NOT NULL,
   provider_id        VARCHAR(64) NOT NULL,
   requests_remaining BIGINT NULL,
   requests_total     BIGINT NULL,
@@ -177,7 +193,8 @@ CREATE TABLE IF NOT EXISTS quota_state (
   source             VARCHAR(64) NULL,
   detail             TEXT NULL,
   observed_at        BIGINT UNSIGNED NOT NULL,
-  PRIMARY KEY (provider_id),
+  PRIMARY KEY (scope_id, provider_id),
+  KEY idx_quota_state_provider (provider_id),
   CONSTRAINT fk_quota_state_provider FOREIGN KEY (provider_id)
     REFERENCES providers(id) ON DELETE CASCADE ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
