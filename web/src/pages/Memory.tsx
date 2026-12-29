@@ -491,7 +491,7 @@ export function Memory() {
         <div className="flex flex-wrap items-center gap-3">
           <form
             onSubmit={(e) => { e.preventDefault(); void loadList({ q: query }) }}
-            className="flex min-w-[240px] flex-1 items-center gap-2"
+            className="flex w-full min-w-0 flex-1 items-center gap-2 sm:min-w-[240px]"
           >
             <Input
               value={query}
