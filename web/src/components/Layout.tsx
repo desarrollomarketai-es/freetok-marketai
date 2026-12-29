@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../lib/auth'
 import { useTheme } from '../lib/theme'
@@ -84,6 +84,25 @@ export function Layout() {
   const navigate = useNavigate()
   const location = useLocation()
   const [mobileOpen, setMobileOpen] = useState(false)
+
+  useEffect(() => {
+    if (!mobileOpen) return
+    const previousOverflow = document.body.style.overflow
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMobileOpen(false)
+    }
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [mobileOpen])
+
+  useEffect(() => {
+    setMobileOpen(false)
+  }, [location.pathname])
+
   const title = TITLES[location.pathname] ?? (location.pathname.startsWith('/departments/') ? 'Oficina departamental' : 'NEXORA')
 
   const navItems = (items: { to: string; label: string; icon: string; end?: boolean }[]) => items.map((item) => (
@@ -140,16 +159,19 @@ export function Layout() {
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <button aria-label="Cerrar menú" className="absolute inset-0 bg-slate-950/65 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
-          <aside className="glass-panel relative flex h-full w-[min(86vw,300px)] flex-col shadow-2xl">{sidebar}</aside>
+          <button aria-label="Cerrar menú" tabIndex={-1} className="absolute inset-0 bg-slate-950/70 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
+          <aside id="nexora-mobile-navigation" role="dialog" aria-modal="true" aria-label="Navegación principal"
+            className="glass-panel relative flex h-full w-[min(86vw,320px)] max-w-full flex-col border-y-0 border-l-0 shadow-2xl">
+            {sidebar}
+          </aside>
         </div>
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="glass-panel sticky top-0 z-30 flex h-[82px] shrink-0 items-center justify-between border-x-0 border-t-0 px-4 shadow-[0_12px_45px_-35px_rgba(49,92,245,.5)] sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
-            <button onClick={() => setMobileOpen(true)} aria-label="Abrir menú"
-              className="flex size-10 items-center justify-center rounded-xl border border-line bg-surface text-muted lg:hidden">
+            <button onClick={() => setMobileOpen(true)} aria-label="Abrir menú" aria-expanded={mobileOpen} aria-controls="nexora-mobile-navigation"
+              className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-line bg-surface text-muted transition-colors hover:border-blue/40 hover:text-blue focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue/70 lg:hidden">
               <Icon name="menu" className="size-5" />
             </button>
             <div className="min-w-0">
