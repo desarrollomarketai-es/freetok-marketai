@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 import { db } from '../lib/db.js'
 import { getEnabledEccSummary, runOpenCodeCli } from '../integrations/opencodeEcc.js'
+import { memoryEngine, MEMORY_LIFECYCLES, MEMORY_SCOPES, normalizeAgentMemoryScope } from '../memory/engine.js'
 import { deleteFile, listFiles, patchFile, readFile, searchFiles, writeFile } from './files.js'
 import { gitBranches, gitCommit, gitDiff, gitLog, gitStage, gitStatus } from './git.js'
 import { classifyCommandPolicy, runControlledCommand } from './terminal.js'
@@ -256,6 +257,41 @@ export const TOOL_CATALOG = [
       },
     },
   },
+  {
+    name: 'memory_search',
+    category: 'memory',
+    default_risk: 'safe',
+    description: 'Consulta la memoria empresarial persistente de FreeTok con búsqueda contextual, respetando alcance del agente y excluyendo memorias obsoletas o expiradas.',
+    parameters: {
+      type: 'object',
+      properties: {
+        query: { type: 'string', description: 'Consulta de búsqueda (términos clave o tema)' },
+        scope: { type: 'string', description: 'Filtro opcional: global | project | agent | task' },
+        lifecycle: { type: 'string', description: 'Filtro opcional: ephemeral | working | operational | permanent | approved_decision' },
+        topK: { type: 'number', description: 'Cantidad máxima de resultados (1-15, por defecto 6)' },
+      },
+    },
+  },
+  {
+    name: 'memory_save',
+    category: 'memory',
+    default_risk: 'sensitive',
+    description: 'Guarda un aprendizaje, contexto operativo o decisión en la memoria persistente con procedencia, confianza y retención. Guardar approved_decision o conocimiento permanente global requiere aprobación humana.',
+    parameters: {
+      type: 'object',
+      required: ['title', 'content'],
+      properties: {
+        title: { type: 'string', description: 'Título corto y descriptivo' },
+        content: { type: 'string', description: 'Contenido completo y verificable' },
+        scope: { type: 'string', description: 'global | project | agent | task (por defecto project si hay proyecto, sino working/global)' },
+        lifecycle: { type: 'string', description: 'ephemeral | working | operational | permanent | approved_decision' },
+        tags: { type: 'array', items: { type: 'string' }, description: 'Etiquetas opcionales' },
+        confidence: { type: 'number', description: 'Confianza entre 0 y 1 (por defecto 0.8)' },
+        retention_policy: { type: 'string', description: 'session | days_7 | days_30 | days_90 | indefinite' },
+        reason: { type: 'string', description: 'Motivo o evidencia de esta memoria' },
+      },
+    },
+  },
 ]
 
 const TOOL_BY_NAME = new Map(TOOL_CATALOG.map((t) => [t.name, t]))
@@ -283,7 +319,7 @@ function safeJson(raw, fallback = null) {
   try { return JSON.parse(raw) } catch { return fallback }
 }
 
-export function assessToolRisk({ toolName, args = {}, workspaceRoot, projectPolicy = {} }) {
+export function assessToolRisk({ toolName, args = {}, workspaceRoot, projectPolicy = {}, agent = null, hasProject = false }) {
   const def = TOOL_BY_NAME.get(toolName)
   if (!def) {
     throw new WorkspaceSecurityError(`Herramienta desconocida "${toolName}"`, 'unknown_tool', 400)
@@ -291,7 +327,7 @@ export function assessToolRisk({ toolName, args = {}, workspaceRoot, projectPoli
 
   const approvalMode = projectPolicy?.approval_mode === 'strict' ? 'strict' : 'balanced'
 
-  if (['list_files', 'read_file', 'search_files', 'git_status', 'git_diff', 'git_log', 'git_branches', 'ecc_catalog'].includes(toolName)) {
+  if (['list_files', 'read_file', 'search_files', 'git_status', 'git_diff', 'git_log', 'git_branches', 'ecc_catalog', 'memory_search'].includes(toolName)) {
     return { category: def.category, risk_level: 'safe', requiresApproval: false, reason: 'Operación de solo lectura' }
   }
 
@@ -420,10 +456,54 @@ export function assessToolRisk({ toolName, args = {}, workspaceRoot, projectPoli
     }
   }
 
+  if (toolName === 'memory_save') {
+    const title = typeof args.title === 'string' ? args.title.trim() : ''
+    const content = typeof args.content === 'string' ? args.content.trim() : ''
+    if (!title || !content) {
+      throw new WorkspaceSecurityError('Se requiere "title" y "content" para guardar en memoria', 'invalid_memory_payload', 400)
+    }
+    const requestedScope = typeof args.scope === 'string' && args.scope.trim()
+      ? args.scope.trim().toLowerCase()
+      : (hasProject ? 'project' : (agent ? 'agent' : 'global'))
+    if (!MEMORY_SCOPES.has(requestedScope)) {
+      throw new WorkspaceSecurityError(`Scope de memoria inválido "${requestedScope}"`, 'invalid_memory_scope', 400)
+    }
+    const requestedLifecycle = typeof args.lifecycle === 'string' && args.lifecycle.trim()
+      ? args.lifecycle.trim().toLowerCase()
+      : 'working'
+    if (!MEMORY_LIFECYCLES.has(requestedLifecycle) || requestedLifecycle === 'obsolete') {
+      throw new WorkspaceSecurityError(`Ciclo de vida no permitido en memory_save: "${requestedLifecycle}"`, 'invalid_memory_lifecycle', 400)
+    }
+    if (agent) {
+      const memScope = normalizeAgentMemoryScope(agent.memory_scope, agent.id)
+      if (!memScope.write_scopes.includes(requestedScope)) {
+        throw new WorkspaceSecurityError(
+          `El agente "${agent.name}" no tiene permiso para escribir memoria en scope "${requestedScope}"`,
+          'memory_scope_denied',
+          403,
+        )
+      }
+    }
+    const needsApproval = approvalMode === 'strict'
+      || Boolean(args.require_approval)
+      || requestedScope === 'global'
+      || requestedLifecycle === 'approved_decision'
+      || (requestedLifecycle === 'permanent' && requestedScope === 'global')
+    return {
+      category: 'memory',
+      risk_level: needsApproval ? 'sensitive' : 'safe',
+      requiresApproval: needsApproval,
+      title: `Guardar memoria (${requestedLifecycle}/${requestedScope}): ${title.slice(0, 60)}`,
+      summary: needsApproval
+        ? `Registrar decisión o conocimiento permanente global en memoria persistente: "${title.slice(0, 80)}"`
+        : `Guardar memoria operativa (${requestedLifecycle}/${requestedScope}): "${title.slice(0, 80)}"`,
+    }
+  }
+
   return { category: def.category, risk_level: 'sensitive', requiresApproval: true, title: toolName, summary: toolName }
 }
 
-async function runToolRaw({ userId, workspaceRoot, toolName, args, signal }) {
+async function runToolRaw({ userId, project = null, taskId = null, executionId = null, agent = null, sourceAgentId = null, workspaceRoot, toolName, args, signal }) {
   switch (toolName) {
     case 'list_files': return { ok: true, data: listFiles(workspaceRoot, args) }
     case 'read_file': return { ok: true, data: readFile(workspaceRoot, args) }
@@ -443,6 +523,52 @@ async function runToolRaw({ userId, workspaceRoot, toolName, args, signal }) {
     case 'web_fetch': return await webFetch(args, { signal })
     case 'ecc_catalog': return { ok: true, data: getEnabledEccSummary(userId) }
     case 'opencode_run': return await runOpenCodeCli(workspaceRoot, { ...args, signal })
+    case 'memory_search': {
+      const effectiveAgentId = agent?.id ?? sourceAgentId ?? null
+      const agentScope = agent ? normalizeAgentMemoryScope(agent.memory_scope, agent.id) : null
+      const entries = memoryEngine.searchMemories({
+        userId,
+        query: typeof args.query === 'string' ? args.query : '',
+        projectId: project?.id ?? null,
+        taskId,
+        agentId: effectiveAgentId,
+        agentScope,
+        scope: typeof args.scope === 'string' && args.scope.trim() ? args.scope.trim().toLowerCase() : null,
+        lifecycle: typeof args.lifecycle === 'string' && args.lifecycle.trim() ? args.lifecycle.trim().toLowerCase() : null,
+        topK: Number(args.topK || agent?.max_memory_items || 6),
+        trackAccess: true,
+      })
+      return { ok: true, data: { count: entries.length, entries } }
+    }
+    case 'memory_save': {
+      const effectiveAgentId = agent?.id ?? sourceAgentId ?? null
+      const scope = typeof args.scope === 'string' && args.scope.trim()
+        ? args.scope.trim().toLowerCase()
+        : (project?.id ? 'project' : (effectiveAgentId ? 'agent' : 'global'))
+      const lifecycle = typeof args.lifecycle === 'string' && args.lifecycle.trim()
+        ? args.lifecycle.trim().toLowerCase()
+        : 'working'
+      const entry = memoryEngine.createMemory({
+        userId,
+        title: args.title,
+        content: args.content,
+        scope,
+        lifecycle,
+        projectId: scope === 'project' || scope === 'task' ? (project?.id ?? args.project_id ?? null) : (args.project_id ?? project?.id ?? null),
+        taskId: scope === 'task' ? (taskId ?? args.task_id ?? null) : (args.task_id ?? taskId ?? null),
+        agentId: effectiveAgentId,
+        executionId,
+        tags: args.tags ?? [],
+        sourceType: effectiveAgentId === 'coordinator' ? 'coordinator' : (effectiveAgentId ? 'agent' : 'user'),
+        sourceRef: executionId ? `execution:${executionId}` : (taskId ? `task:${taskId}` : null),
+        confidence: args.confidence ?? null,
+        retentionPolicy: args.retention_policy ?? null,
+        actorType: effectiveAgentId ? 'agent' : 'user',
+        actorId: effectiveAgentId || String(userId),
+        reason: args.reason ?? null,
+      })
+      return { ok: true, data: { entry } }
+    }
     default:
       throw new WorkspaceSecurityError(`Herramienta desconocida "${toolName}"`, 'unknown_tool', 400)
   }
@@ -473,6 +599,7 @@ export async function executeToolWithAudit({
   executionId = null,
   stepId = null,
   agent = null,
+  sourceAgentId = null,
   toolName,
   args = {},
   approvedApprovalId = null,
@@ -523,7 +650,7 @@ export async function executeToolWithAudit({
         taskId,
         executionId,
         stepId,
-        agent?.id ?? null,
+        agent?.id ?? sourceAgentId ?? null,
         toolName,
         category,
         JSON.stringify(cleanArgs),
@@ -545,7 +672,14 @@ export async function executeToolWithAudit({
 
   let risk
   try {
-    risk = assessToolRisk({ toolName, args: cleanArgs, workspaceRoot, projectPolicy })
+    risk = assessToolRisk({
+      toolName,
+      args: cleanArgs,
+      workspaceRoot,
+      projectPolicy,
+      agent,
+      hasProject: Boolean(project?.id),
+    })
   } catch (err) {
     recordToolOutcome({
       status: 'blocked',
@@ -642,7 +776,18 @@ export async function executeToolWithAudit({
   }
 
   try {
-    const rawResult = await runToolRaw({ userId, workspaceRoot, toolName, args: cleanArgs, signal })
+    const rawResult = await runToolRaw({
+      userId,
+      project,
+      taskId,
+      executionId,
+      agent,
+      sourceAgentId,
+      workspaceRoot,
+      toolName,
+      args: cleanArgs,
+      signal,
+    })
     const now = Date.now()
     const durationMs = rawResult.duration_ms ?? (now - started)
     const status = rawResult.timed_out ? 'timed_out' : (rawResult.ok === false ? 'failed' : 'completed')
@@ -714,6 +859,7 @@ export async function executeApprovedOperation({ userId, approvalId, signal = nu
     executionId: approval.execution_id,
     stepId: approval.step_id,
     agent: null,
+    sourceAgentId: approval.agent_id ?? payload.agent_id ?? null,
     toolName: approval.tool_name,
     args: payload.args ?? {},
     approvedApprovalId: approval.id,

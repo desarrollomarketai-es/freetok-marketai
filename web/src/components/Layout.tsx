@@ -8,6 +8,7 @@ const NAV = [
   { to: '/projects', label: 'Proyectos y tareas', icon: 'layers' },
   { to: '/tools', label: 'Herramientas y OpenCode', icon: 'wrench' },
   { to: '/agents', label: 'Agentes', icon: 'cpu' },
+  { to: '/memory', label: 'Memoria', icon: 'memory' },
   { to: '/models/chat', label: 'Chat', icon: 'chat' },
   { to: '/providers', label: 'Proveedores y claves', icon: 'key' },
   { to: '/models', label: 'Modelos', icon: 'cube' },
@@ -25,6 +26,7 @@ function Icon({ name, className }: { name: string; className?: string }) {
     grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     layers: 'M12 2 2 7l10 5 10-5zM2 12l10 5 10-5M2 17l10 5 10-5',
     cpu: 'M9 3v2M15 3v2M9 19v2M15 19v2M3 9h2M3 15h2M19 9h2M19 15h2M6 6h12v12H6zM9 9h6v6H9z',
+    memory: 'M4 6a8 3 0 1 0 16 0a8 3 0 1 0-16 0M4 6v6a8 3 0 0 0 16 0V6M4 12v6a8 3 0 0 0 16 0v-6',
     chat: 'M21 12a8 8 0 0 1-8 8H7l-4 3V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z',
     plug: 'M9 2v6M15 2v6M6 8h12v4a6 6 0 0 1-12 0zM12 18v4',
     cube: 'M12 2 3 7v10l9 5 9-5V7zM3 7l9 5 9-5M12 12v10',
@@ -108,7 +110,9 @@ export function Layout() {
           </nav>
         </div>
         <div className="border-t border-line p-3">
-          <p className="truncate px-2 pb-2 text-xs text-muted" title={user?.email}>{user?.email}</p>
+          <p className="truncate px-2 pb-2 text-xs text-muted" title={user?.email}>
+            {user?.email}{user?.role ? ` · ${user.role}` : ''}
+          </p>
           <button
             onClick={async () => { await logout(); navigate('/login') }}
             className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-sm text-muted transition-colors hover:bg-raised hover:text-ink"

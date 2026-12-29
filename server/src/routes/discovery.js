@@ -1,10 +1,11 @@
 import { Router } from 'express'
-import { requireApiAuth } from '../lib/auth.js'
+import { requireApiAuth, requireRole } from '../lib/auth.js'
 import { checkSources, probeAll, probeHistory, probeProvider } from '../lib/discovery.js'
 import { sensitiveActionLimiter } from '../lib/rateLimit.js'
 
 export const discoveryRouter = Router()
 discoveryRouter.use(requireApiAuth)
+discoveryRouter.use((req, res, next) => (req.method === 'GET' ? next() : requireRole('owner', 'operator')(req, res, next)))
 
 discoveryRouter.get('/history', (req, res) => {
   res.json({ probes: probeHistory(Number(req.query.limit) || 200) })

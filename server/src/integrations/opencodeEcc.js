@@ -35,9 +35,29 @@ function findBinary(name) {
   return null
 }
 
+export function redactSensitiveData(obj) {
+  if (obj === null || obj === undefined) return obj
+  if (typeof obj !== 'object') return obj
+  if (Array.isArray(obj)) {
+    return obj.map((item) => redactSensitiveData(item))
+  }
+  const result = {}
+  for (const [key, value] of Object.entries(obj)) {
+    if (/key|secret|token|password|auth/i.test(key) && typeof value === 'string' && value.length > 0) {
+      result[key] = '[REDACTED]'
+    } else if (typeof value === 'object' && value !== null) {
+      result[key] = redactSensitiveData(value)
+    } else {
+      result[key] = value
+    }
+  }
+  return result
+}
+
 function readJsonSafe(filePath) {
   try {
-    return JSON.parse(readFileSync(filePath, 'utf8'))
+    const parsed = JSON.parse(readFileSync(filePath, 'utf8'))
+    return redactSensitiveData(parsed)
   } catch {
     return null
   }

@@ -1,7 +1,8 @@
 import { Router } from 'express'
-import { requireAuth } from '../lib/auth.js'
+import { requireAuth, requireRole } from '../lib/auth.js'
 import { db } from '../lib/db.js'
 import { toolsExecuteLimiter } from '../lib/rateLimit.js'
+import { getAgentForUser } from '../agents/registry.js'
 import { getExecutionLineageIds } from '../agents/coordinator.js'
 import {
   ApprovalRequiredError,
@@ -13,6 +14,7 @@ import { getAllowedWorkspaceRoots, resolveProjectWorkspace, WorkspaceSecurityErr
 
 export const toolsRouter = Router()
 toolsRouter.use(requireAuth)
+toolsRouter.use((req, res, next) => (req.method === 'GET' ? next() : requireRole('owner', 'operator')(req, res, next)))
 
 toolsRouter.get('/catalog', (req, res) => {
   res.json({
@@ -71,6 +73,14 @@ toolsRouter.post('/execute', toolsExecuteLimiter, async (req, res) => {
     ? body.workspace_path.trim()
     : null
 
+  let agent = null
+  if (typeof body.agent_id === 'string' && body.agent_id.trim()) {
+    agent = getAgentForUser(body.agent_id.trim(), req.user.id)
+    if (!agent) {
+      return res.status(404).json({ error: { message: 'Agente no encontrado', type: 'invalid_request_error' } })
+    }
+  }
+
   try {
     const resolvedWorkspace = workspacePath
       ? resolveProjectWorkspace({ id: project?.id ?? 'direct', workspace_path: workspacePath })
@@ -79,6 +89,7 @@ toolsRouter.post('/execute', toolsExecuteLimiter, async (req, res) => {
     const result = await executeToolWithAudit({
       userId: req.user.id,
       project,
+      agent,
       workspacePath: resolvedWorkspace,
       toolName,
       args: body.args && typeof body.args === 'object' ? body.args : {},

@@ -1,0 +1,1097 @@
+# FREETOK — DOCUMENTO MAESTRO DE ARQUITECTURA Y DESARROLLO
+## Sistema Operativo Inteligente de MarketAI
+
+**Versión del documento:** 1.0  
+**Destino:** Google AI Studio — Gemini  
+**Proyecto:** FreeTok  
+**Organización:** MarketAI  
+**Repositorio oficial:** https://github.com/desarrollomarketai-es/freetok-marketai
+
+---
+
+# 1. VISIÓN GENERAL
+
+FreeTok será el sistema operativo interno y el cerebro operativo de MarketAI.
+
+No se construirá como un SaaS comercial ni como una plataforma multiempresa para vender a terceros. Su finalidad es gestionar, coordinar, ejecutar y supervisar las operaciones internas de MarketAI y de todos sus productos actuales y futuros.
+
+El objetivo es que MarketAI pueda funcionar de forma altamente automatizada, con agentes especializados que realicen las tareas operativas y con el fundador y ChatGPT a cargo de la dirección estratégica.
+
+FreeTok deberá poder:
+
+- Recibir objetivos estratégicos.
+- Analizar qué trabajo hace falta realizar.
+- Dividir objetivos complejos en tareas.
+- Elegir los agentes adecuados.
+- Seleccionar los modelos y proveedores apropiados.
+- Ejecutar tareas de forma autónoma cuando esté autorizado.
+- Coordinar agentes y equipos de agentes.
+- Supervisar resultados.
+- Detectar errores y volver a intentar tareas cuando corresponda.
+- Conservar memoria y continuidad entre sesiones.
+- Registrar todas las operaciones.
+- Informar de resultados, problemas y decisiones pendientes.
+- Trabajar las 24 horas, incluso cuando el fundador y ChatGPT no estén conectados.
+
+FreeTok no debe limitarse a responder preguntas. Debe ser capaz de realizar trabajo real y demostrar qué hizo, cuándo lo hizo y cuál fue el resultado.
+
+# 2. PRINCIPIOS FUNDAMENTALES
+
+1. No empezar desde cero. Auditar el proyecto existente y evolucionarlo.
+2. No eliminar ni reemplazar funcionalidades que ya funcionan sin una razón técnica demostrada.
+3. No construir departamentos completos de MarketAI todavía. Primero terminar el cerebro y su infraestructura de inteligencia.
+4. Los agentes ejecutan; el fundador y ChatGPT dirigen estratégicamente.
+5. La autonomía debe ser real, persistente, verificable y controlada.
+6. Seguridad y permisos desde el diseño inicial.
+7. Las acciones sensibles requieren autorización humana.
+8. Toda ejecución debe dejar trazabilidad.
+9. No simular funcionalidades que todavía no estén implementadas.
+10. Cada fase debe tener pruebas y criterios de aceptación antes de avanzar.
+
+# 3. ESTADO ACTUAL Y PUNTO DE PARTIDA
+
+FreeTok ya dispone de una primera fase de infraestructura de modelos y proveedores.
+
+Según el estado comunicado y validado anteriormente:
+
+- 24 proveedores incorporados al catálogo.
+- Aproximadamente 2.433 modelos registrados en la última referencia de la Fase 1.
+- API unificada compatible con OpenAI.
+- Endpoint `/v1/models`.
+- Endpoint `/v1/chat/completions`.
+- Router de proveedores y modelos.
+- Descubrimiento y selección de modelos.
+- Infraestructura de autenticación, cuotas y analíticas existente.
+
+La Fase 1 se considera implementada y aceptada como punto de partida, pero deberá conservarse mediante pruebas de regresión.
+
+**No reconstruir el router ni volver a crear el catálogo de proveedores desde cero.**
+
+Antes de desarrollar nuevas funcionalidades, realizar una inspección técnica breve y dirigida para identificar:
+
+- Qué módulos están implementados.
+- Qué módulos funcionan realmente.
+- Qué partes están incompletas.
+- Qué funcionalidades están simuladas.
+- Qué puede reutilizarse directamente.
+- Qué interfaces y contratos deben mantenerse.
+
+La auditoría debe ser concreta y servir para comenzar el desarrollo, no convertirse en un proyecto documental independiente.
+
+# 4. ARQUITECTURA GENERAL OBJETIVO
+
+FreeTok debe organizarse alrededor de los siguientes componentes:
+
+## 4.1. AI Router
+
+Es el sistema que permite seleccionar el modelo más adecuado para cada tarea.
+
+Debe considerar:
+
+- Capacidades del modelo.
+- Tipo de tarea.
+- Calidad esperada.
+- Velocidad.
+- Coste.
+- Disponibilidad del proveedor.
+- Context window.
+- Soporte de herramientas.
+- Soporte multimodal.
+- Límites de uso y cuotas.
+- Historial de rendimiento.
+
+Debe poder utilizar distintos proveedores sin obligar a los agentes a conocer sus particularidades.
+
+El router debe disponer de mecanismos de fallback cuando un proveedor falle, siempre que exista una alternativa compatible y autorizada.
+
+## 4.2. Agent Runtime
+
+Entorno de ejecución de agentes.
+
+Responsabilidades:
+
+- Crear instancias de agentes.
+- Mantener sus estados.
+- Ejecutar tareas.
+- Gestionar contextos.
+- Invocar modelos.
+- Invocar herramientas autorizadas.
+- Registrar resultados.
+- Controlar límites de tiempo, tokens y costes.
+- Gestionar errores y reintentos.
+- Suspender o cancelar ejecuciones.
+
+## 4.3. Coordinator Engine
+
+Es el núcleo de inteligencia y coordinación de FreeTok.
+
+Será responsable de convertir objetivos en trabajos ejecutables.
+
+Funciones:
+
+1. Interpretar el objetivo recibido.
+2. Identificar el resultado esperado.
+3. Analizar el contexto y la memoria disponible.
+4. Dividir el trabajo en subtareas.
+5. Identificar dependencias.
+6. Seleccionar agentes especialistas.
+7. Asignar tareas.
+8. Determinar el orden de ejecución.
+9. Supervisar el progreso.
+10. Evaluar los resultados.
+11. Solicitar correcciones cuando corresponda.
+12. Consolidar resultados.
+13. Informar al usuario.
+14. Solicitar autorización cuando una acción lo requiera.
+
+El coordinador no debe limitarse a generar una lista de tareas. Debe gestionar su ejecución real.
+
+Debe mantener un registro persistente de cada proyecto, tarea, asignación, ejecución, resultado y autorización.
+
+## 4.4. Memory Engine
+
+FreeTok necesita una memoria empresarial central y persistente.
+
+Debe almacenar y recuperar:
+
+- Decisiones estratégicas.
+- Objetivos.
+- Contexto de proyectos.
+- Documentación.
+- Arquitectura.
+- Historial de tareas.
+- Resultados.
+- Errores conocidos.
+- Preferencias operativas.
+- Instrucciones permanentes.
+- Aprendizajes validados.
+- Estado de cada producto.
+
+La memoria debe distinguir entre:
+
+- Información temporal.
+- Contexto de trabajo.
+- Memoria operativa.
+- Conocimiento permanente.
+- Decisiones aprobadas.
+- Información obsoleta.
+
+Debe disponer de búsqueda contextual y recuperación relevante, evitando introducir indiscriminadamente todo el historial en cada solicitud.
+
+Los agentes autorizados deben poder consultar la memoria compartida según sus permisos.
+
+Los cambios importantes de memoria deben conservar origen, fecha y trazabilidad.
+
+## 4.5. Task Engine
+
+Sistema persistente de tareas.
+
+Cada tarea deberá tener, como mínimo:
+
+- Identificador.
+- Proyecto.
+- Descripción.
+- Objetivo.
+- Prioridad.
+- Estado.
+- Agente responsable.
+- Dependencias.
+- Fecha de creación.
+- Fecha de inicio.
+- Fecha de finalización.
+- Coste estimado.
+- Coste real.
+- Resultado.
+- Evidencias.
+- Errores.
+- Aprobaciones requeridas.
+
+Estados recomendados:
+
+- Pendiente.
+- Planificada.
+- Asignada.
+- En ejecución.
+- En revisión.
+- Esperando autorización.
+- Completada.
+- Fallida.
+- Cancelada.
+- Bloqueada.
+
+Debe soportar colas persistentes, reanudación de trabajos y recuperación después de reinicios.
+
+## 4.6. Tool Engine
+
+Sistema centralizado de herramientas que los agentes pueden utilizar.
+
+Debe permitir integrar:
+
+- Herramientas de desarrollo.
+- Lectura y escritura de archivos autorizados.
+- Gestión de repositorios.
+- Ejecución de pruebas.
+- Navegación web.
+- Investigación.
+- Análisis de documentos.
+- Gestión de datos.
+- APIs externas.
+- Automatizaciones.
+- Herramientas de comunicación.
+
+Cada herramienta debe declarar:
+
+- Qué hace.
+- Qué parámetros acepta.
+- Qué permisos necesita.
+- Qué efectos puede producir.
+- Qué límites tiene.
+- Si requiere aprobación humana.
+- Cómo se registra su ejecución.
+
+No todos los agentes deben tener acceso a todas las herramientas.
+
+## 4.7. Audit Engine
+
+Registro central de operaciones.
+
+Debe registrar:
+
+- Quién inició una acción.
+- Qué agente la ejecutó.
+- Qué modelo utilizó.
+- Qué herramientas invocó.
+- Qué datos modificó.
+- Qué resultado produjo.
+- Cuánto costó.
+- Qué errores aparecieron.
+- Si hubo intervención humana.
+- Qué autorización permitió continuar.
+
+Los registros importantes no deben poder modificarse silenciosamente desde la interfaz ordinaria.
+
+---
+
+# 5. SISTEMA DE AGENTES ESPECIALIZADOS
+
+FreeTok debe disponer de agentes especializados y permitir crear nuevos agentes sin reescribir el núcleo.
+
+## 5.1. Coordinator Agent
+
+Es el agente responsable de dirigir la ejecución.
+
+Debe planificar, distribuir, supervisar, evaluar y consolidar trabajos.
+
+No debe realizar personalmente todas las tareas si existe un agente especialista adecuado.
+
+## 5.2. Planner Agent
+
+Transforma objetivos complejos en planes concretos.
+
+Identifica:
+
+- Subtareas.
+- Dependencias.
+- Riesgos.
+- Recursos.
+- Tiempo estimado.
+- Criterios de finalización.
+
+## 5.3. Research Agent
+
+Investiga información, documentación, tendencias, tecnologías, proveedores y oportunidades.
+
+Debe diferenciar información confirmada, hipótesis y recomendaciones.
+
+## 5.4. Development Agent
+
+Realiza tareas de programación.
+
+Debe poder:
+
+- Analizar código.
+- Comprender arquitecturas.
+- Implementar funcionalidades.
+- Corregir errores.
+- Crear pruebas.
+- Revisar cambios.
+- Preparar entregas.
+
+Las modificaciones de repositorios deben estar sujetas a permisos y políticas de publicación.
+
+## 5.5. QA Agent
+
+Evalúa la calidad de los resultados.
+
+Debe poder:
+
+- Ejecutar pruebas.
+- Revisar código.
+- Detectar regresiones.
+- Validar criterios de aceptación.
+- Comparar resultados esperados y reales.
+- Bloquear entregas defectuosas.
+
+Debe mantener independencia funcional respecto del agente que desarrolló el trabajo.
+
+## 5.6. Analyst Agent
+
+Analiza métricas, rendimiento, costes, operaciones y resultados.
+
+## 5.7. Documentation Agent
+
+Genera y mantiene documentación técnica y operativa.
+
+## 5.8. Security Agent
+
+Revisa permisos, riesgos, secretos, acciones sensibles y vulnerabilidades.
+
+## 5.9. Optimization Agent
+
+Detecta oportunidades para reducir costes, mejorar rendimiento y optimizar procesos.
+
+## 5.10. Reporting Agent
+
+Consolida resultados y genera informes ejecutivos.
+
+Los agentes anteriores constituyen especializaciones iniciales, no una estructura cerrada.
+
+Debe ser posible registrar agentes nuevos mediante una configuración común.
+
+Cada agente debe tener:
+
+- Identidad.
+- Rol.
+- Objetivo.
+- Instrucciones.
+- Capacidades.
+- Herramientas autorizadas.
+- Modelos preferidos.
+- Presupuesto.
+- Límites.
+- Memoria accesible.
+- Criterios de calidad.
+- Política de errores.
+- Estado operativo.
+
+---
+
+# 6. ORQUESTACIÓN MULTIAGENTE
+
+El sistema debe poder coordinar equipos de agentes.
+
+Ejemplo:
+
+Objetivo: desarrollar una nueva funcionalidad para Conductores Pro.
+
+1. Coordinator recibe el objetivo.
+2. Planner lo descompone.
+3. Research investiga documentación si es necesario.
+4. Development implementa.
+5. QA ejecuta pruebas.
+6. Security revisa los cambios relevantes.
+7. Documentation actualiza la documentación.
+8. Coordinator consolida el resultado.
+9. El sistema presenta el trabajo terminado y solicita autorización si corresponde.
+
+Debe permitir ejecución paralela cuando las tareas sean independientes.
+
+Debe controlar dependencias para impedir que dos agentes modifiquen simultáneamente los mismos recursos sin coordinación.
+
+Si un agente falla:
+
+- Registrar el error.
+- Analizar su causa.
+- Reintentar cuando sea seguro.
+- Cambiar de modelo o proveedor si corresponde.
+- Delegar a otro agente si es necesario.
+- Escalar al usuario si no puede resolverse.
+
+No permitir bucles infinitos de agentes ni reintentos ilimitados.
+
+---
+
+# 7. AUTONOMÍA REAL 24/7
+
+Esta es una de las capacidades más importantes del proyecto.
+
+FreeTok debe seguir trabajando aunque el usuario cierre el navegador o no haya una conversación abierta con ChatGPT.
+
+Para conseguirlo, debe contar con:
+
+- Scheduler persistente.
+- Cola de tareas.
+- Worker Runtime.
+- Recuperación de tareas interrumpidas.
+- Heartbeats.
+- Supervisión de procesos.
+- Reintentos controlados.
+- Registro de ejecuciones.
+- Límites de presupuesto.
+- Alertas y notificaciones.
+
+Debe soportar:
+
+1. Tareas programadas.
+2. Tareas recurrentes.
+3. Tareas iniciadas por eventos.
+4. Tareas iniciadas por objetivos.
+5. Tareas de supervisión.
+6. Tareas de investigación.
+7. Tareas de mantenimiento.
+8. Tareas de optimización.
+
+Ejemplo:
+
+El usuario establece que FreeTok debe trabajar durante la noche en una tarea autorizada.
+
+FreeTok debe:
+
+- Crear el plan.
+- Asignar agentes.
+- Ejecutar el trabajo.
+- Supervisar el avance.
+- Corregir errores permitidos.
+- Guardar resultados.
+- Registrar costes.
+- Preparar un informe para la mañana.
+
+La autonomía no significa permiso ilimitado.
+
+Debe respetar siempre las políticas de autorización y los presupuestos definidos.
+
+---
+
+# 8. SISTEMA DE PROYECTOS
+
+FreeTok necesita gestionar proyectos y productos de MarketAI.
+
+En esta fase se implementará el motor genérico de proyectos, no los departamentos completos de la empresa.
+
+Cada proyecto debe disponer de:
+
+- Nombre.
+- Descripción.
+- Objetivos.
+- Estado.
+- Prioridades.
+- Roadmap.
+- Tareas.
+- Agentes asignados.
+- Documentación.
+- Repositorios relacionados.
+- Incidencias.
+- Hitos.
+- Resultados.
+- Presupuesto.
+- Historial.
+
+Ejemplo inicial de proyectos:
+
+- Conductores Pro.
+- FreeTok.
+
+En el futuro podrán incorporarse nuevos productos sin cambiar la arquitectura central.
+
+---
+
+# 9. GESTIÓN DE PROVEEDORES Y MODELOS
+
+Reutilizar la infraestructura existente de los 24 proveedores y el catálogo de aproximadamente 2.433 modelos de la última referencia de Fase 1.
+
+No eliminar ni sustituir proveedores existentes por una reconstrucción del router.
+
+El sistema deberá gestionar:
+
+- Proveedores.
+- Modelos.
+- Disponibilidad.
+- Estado de conexión.
+- Capacidades.
+- Cuotas.
+- Límites.
+- Costes.
+- Rendimiento.
+- Errores.
+- Latencia.
+- Historial de uso.
+
+Debe existir selección inteligente de modelos según la tarea.
+
+Ejemplos:
+
+- Programación: modelos con buenas capacidades de código.
+- Investigación: modelos con razonamiento y contexto adecuados.
+- Clasificación: modelos rápidos y económicos.
+- Análisis: modelos con capacidad de razonamiento.
+- Visión: modelos multimodales compatibles.
+- Tareas simples: modelos económicos.
+
+La elección debe basarse en capacidades reales, no únicamente en nombres de modelos.
+
+Debe permitir fallback entre proveedores cuando sea seguro y compatible.
+
+---
+
+# 10. CONTROL DE COSTES Y PRESUPUESTOS
+
+FreeTok debe conocer el coste de su propia operación.
+
+Registrar:
+
+- Coste por proveedor.
+- Coste por modelo.
+- Coste por agente.
+- Coste por tarea.
+- Coste por proyecto.
+- Coste diario.
+- Coste mensual.
+- Tokens de entrada.
+- Tokens de salida.
+- Tiempo de ejecución.
+- Reintentos.
+
+Debe permitir establecer:
+
+- Presupuesto global.
+- Presupuesto por proyecto.
+- Presupuesto por agente.
+- Presupuesto por tarea.
+- Límites diarios y mensuales.
+
+Cuando se alcance un límite:
+
+- Advertir.
+- Detener nuevas tareas no esenciales.
+- Utilizar alternativas más económicas si están autorizadas.
+- Solicitar autorización para ampliar presupuesto.
+
+Nunca ocultar costes estimados ni reales.
+
+---
+
+# 11. SEGURIDAD Y AUTORIZACIONES
+
+La seguridad debe formar parte de la arquitectura desde el principio.
+
+## Acciones que pueden ejecutarse automáticamente
+
+Cuando estén dentro de los permisos y presupuestos autorizados:
+
+- Investigación.
+- Análisis.
+- Planificación.
+- Lectura de documentación.
+- Pruebas en entornos permitidos.
+- Generación de informes.
+- Desarrollo en espacios autorizados.
+- Correcciones reversibles.
+- Tareas recurrentes aprobadas.
+
+## Acciones que requieren aprobación humana
+
+- Gastos o pagos.
+- Contratación de servicios.
+- Compra de planes.
+- Uso de recursos que excedan presupuestos.
+- Publicación de aplicaciones.
+- Publicación de versiones.
+- Cambios críticos de infraestructura.
+- Modificaciones sensibles de credenciales.
+- Eliminación irreversible de datos.
+- Acciones externas que puedan comprometer a MarketAI.
+- Cambios de permisos de seguridad.
+
+El sistema debe disponer de:
+
+- Roles y permisos.
+- Separación de responsabilidades.
+- Gestión segura de secretos.
+- Registro de aprobaciones.
+- Caducidad de autorizaciones.
+- Revocación de permisos.
+- Límites de ejecución.
+- Protección frente a instrucciones maliciosas procedentes de documentos o páginas externas.
+
+Los agentes nunca deben poder elevar sus propios permisos.
+
+Las autorizaciones deben identificar exactamente qué acción se aprueba, sobre qué recurso y bajo qué condiciones.
+
+---
+
+# 12. INTEGRACIÓN CON OPENCODE Y ECC
+
+FreeTok debe poder aprovechar OpenCode y su ecosistema ECC como herramientas de desarrollo y ejecución especializada.
+
+No se debe reemplazar OpenCode ni reconstruir ECC.
+
+Debe diseñarse una capa de integración mediante adaptadores.
+
+Objetivos:
+
+- Delegar trabajos de programación.
+- Ejecutar revisiones independientes.
+- Invocar agentes y capacidades disponibles.
+- Recuperar resultados.
+- Supervisar ejecuciones.
+- Registrar costes y tiempos cuando la integración lo permita.
+- Mantener trazabilidad.
+
+Debe verificarse qué capacidades están realmente disponibles antes de declararlas operativas.
+
+La integración no debe depender de asumir que OpenCode está siempre activo.
+
+Debe contemplar disponibilidad, errores y recuperación.
+
+---
+
+# 13. INTEGRACIONES FUTURAS
+
+Diseñar FreeTok para poder integrar progresivamente:
+
+- GitHub.
+- OpenCode.
+- Herramientas de desarrollo.
+- Servicios de comunicación.
+- Correo electrónico.
+- Calendario.
+- Almacenamiento documental.
+- Servicios de analítica.
+- Sistemas de pago.
+- Servicios administrativos.
+- APIs de terceros.
+
+No es necesario implementar todas las integraciones ahora.
+
+Primero se debe construir una arquitectura de conectores reutilizable, segura y extensible.
+
+---
+
+# 14. BASE DE DATOS Y PERSISTENCIA
+
+Durante el desarrollo en Google AI Studio:
+
+- Utilizar datos de prueba.
+- Mantener persistencia local mediante SQLite cuando corresponda.
+- No depender de memoria temporal del navegador.
+- Diseñar migraciones y esquemas versionados.
+- Probar recuperación y continuidad.
+
+En el despliegue definitivo en VPS:
+
+- Utilizar PostgreSQL como base central recomendada.
+- Mantener persistencia real.
+- Configurar backups automáticos.
+- Configurar HTTPS y dominio.
+- Crear una clave maestra propia.
+- Proteger secretos y credenciales.
+- Implementar migraciones controladas.
+- Verificar restauración de backups.
+
+La arquitectura debe permitir evolucionar de SQLite en desarrollo a PostgreSQL en producción sin reescribir los módulos centrales.
+
+---
+
+# 15. API Y COMPATIBILIDAD
+
+Preservar los contratos existentes:
+
+- `/v1/models`
+- `/v1/chat/completions`
+
+No romper la compatibilidad OpenAI existente.
+
+Las nuevas funciones deben incorporarse mediante módulos y endpoints nuevos, sin alterar innecesariamente las interfaces ya utilizadas.
+
+La plataforma debe mantener separación entre:
+
+- API de modelos.
+- API de agentes.
+- API de proyectos.
+- API de tareas.
+- API de herramientas.
+- API de memoria.
+- API de auditoría.
+- API de administración.
+
+Documentar los contratos y probar compatibilidad después de cada fase.
+
+---
+
+# 16. INTERFAZ DE USUARIO
+
+FreeTok necesita una interfaz que permita controlar el sistema sin tener que interactuar manualmente con cada agente.
+
+La interfaz debe evolucionar alrededor de estos espacios:
+
+## Centro de mando
+
+Vista general del estado de FreeTok.
+
+Mostrar:
+
+- Estado general.
+- Agentes activos.
+- Tareas en ejecución.
+- Trabajos pendientes.
+- Incidencias.
+- Consumo.
+- Presupuesto.
+- Últimos resultados.
+- Autorizaciones pendientes.
+
+## Chat central
+
+Permite comunicarse con FreeTok mediante lenguaje natural.
+
+El usuario debe poder:
+
+- Dar objetivos.
+- Consultar el estado.
+- Solicitar trabajos.
+- Revisar resultados.
+- Aprobar o rechazar acciones.
+- Consultar memoria.
+
+## Agentes
+
+Permite consultar:
+
+- Agentes registrados.
+- Especialidades.
+- Modelos utilizados.
+- Estado.
+- Capacidades.
+- Herramientas.
+- Historial.
+- Costes.
+
+## Proyectos
+
+Permite visualizar proyectos, tareas, hitos, dependencias y resultados.
+
+## Tareas
+
+Permite consultar la cola, ejecución, errores y trabajos completados.
+
+## Modelos y proveedores
+
+Permite supervisar conexiones, disponibilidad, cuotas y costes.
+
+## Memoria
+
+Permite consultar y administrar el conocimiento empresarial.
+
+## Auditoría
+
+Permite reconstruir las acciones realizadas.
+
+## Autorizaciones
+
+Permite aprobar, rechazar o revocar acciones pendientes.
+
+La interfaz debe ser clara, moderna, rápida y fácil de utilizar. No debe convertirse en un panel saturado de información técnica.
+
+---
+
+# 17. INFORME EJECUTIVO DIARIO
+
+Cada mañana FreeTok debe entregar un informe de las actividades realizadas mientras el usuario no estaba conectado.
+
+El informe deberá incluir:
+
+1. Resumen ejecutivo.
+2. Trabajos realizados.
+3. Agentes que participaron.
+4. Proyectos que avanzaron.
+5. Tareas completadas.
+6. Tareas pendientes.
+7. Errores encontrados.
+8. Problemas resueltos.
+9. Problemas que requieren intervención.
+10. Consumo de modelos y proveedores.
+11. Costes.
+12. Oportunidades detectadas.
+13. Acciones que requieren autorización.
+14. Recomendaciones para la dirección.
+
+No presentar como completado algo que solamente fue propuesto, planificado o simulado.
+
+El informe debe estar basado en registros reales de ejecución.
+
+---
+
+# 18. ROADMAP DE DESARROLLO
+
+## FASE 0 — Inspección y preservación
+
+Objetivo: conocer el estado real del proyecto y preparar su evolución.
+
+- Inspeccionar arquitectura existente.
+- Identificar módulos.
+- Confirmar contratos API.
+- Identificar funcionalidades terminadas e incompletas.
+- Identificar simulaciones.
+- Verificar persistencia.
+- Verificar pruebas existentes.
+- Identificar deuda técnica relevante.
+
+Entregable: mapa técnico breve y plan de continuidad.
+
+No rehacer la Fase 1.
+
+## FASE 1 — Router y chat
+
+Estado: implementada y aceptada como base.
+
+- Proveedores.
+- Catálogo de modelos.
+- Router.
+- API compatible con OpenAI.
+- `/v1/models`.
+- `/v1/chat/completions`.
+- Autenticación y cuotas existentes.
+
+Acción: conservar y proteger mediante pruebas de regresión.
+
+## FASE 2 — Cerebro multiagente
+
+Prioridad principal.
+
+Construir:
+
+- Agent Runtime.
+- Coordinator Engine.
+- Planner.
+- Agentes especialistas.
+- Task Engine.
+- Delegación.
+- Dependencias.
+- Ejecución paralela.
+- Consolidación.
+- Recuperación de errores.
+- Memoria compartida.
+- Gestión de proyectos.
+
+Criterio: FreeTok debe recibir un objetivo, crear un plan, asignar agentes, ejecutar tareas reales, evaluar resultados y presentar un resultado consolidado.
+
+## FASE 3 — Herramientas y autonomía
+
+Construir:
+
+- Tool Engine.
+- Conectores.
+- Permisos.
+- Sandbox de ejecución.
+- Colas persistentes.
+- Workers.
+- Scheduler.
+- Ejecución programada.
+- Heartbeats.
+- Reintentos.
+- Auditoría.
+- Control de costes.
+- Sistema de aprobaciones.
+
+Criterio: FreeTok debe poder trabajar sin una conversación abierta y recuperar sus tareas tras reinicios, respetando las autorizaciones.
+
+## FASE 4 — Integraciones e inteligencia avanzada
+
+Construir progresivamente:
+
+- Adaptador OpenCode.
+- Integración ECC.
+- Herramientas avanzadas de desarrollo.
+- Capacidades multimodales.
+- Investigación avanzada.
+- Gestión documental.
+- Conectores externos.
+- Centro de mando completo.
+- Informes ejecutivos automáticos.
+
+Criterio: FreeTok debe poder coordinar trabajo entre distintas herramientas y sistemas, manteniendo trazabilidad.
+
+## FASE 5 — Preparación de producción
+
+Esta fase se ejecutará cuando el cerebro haya sido validado.
+
+- VPS.
+- Dominio.
+- HTTPS.
+- PostgreSQL.
+- Clave maestra propia.
+- Carga segura de credenciales.
+- Backups.
+- Restauración.
+- Supervisión.
+- Alertas.
+- Seguridad.
+- Migración de datos.
+- Pruebas de carga y continuidad.
+
+Criterio: operación persistente y segura en infraestructura propia.
+
+---
+
+# 19. CREDENCIALES Y API KEYS
+
+IMPORTANTE:
+
+Actualmente las credenciales reales de los proveedores no están cargadas en la nueva base de Google AI Studio.
+
+Durante el desarrollo:
+
+- Utilizar mocks y simulaciones identificadas como tales.
+- Probar lógica de routing sin consumir APIs pagas.
+- No inventar respuestas de proveedores.
+- No afirmar que una conexión está operativa si no fue comprobada.
+- No migrar la bóveda local anterior.
+- No compartir la clave maestra existente.
+
+Las credenciales reales se configurarán en el VPS definitivo, con una bóveda propia y una clave maestra exclusiva.
+
+Debe prepararse desde ahora la arquitectura de secretos, pero no cargar claves reales en el entorno de desarrollo.
+
+---
+
+# 20. CRITERIOS GLOBALES DE CALIDAD
+
+Ninguna fase se considera terminada únicamente porque compile o porque la interfaz muestre pantallas.
+
+Cada fase deberá demostrar:
+
+- Funcionalidad real.
+- Persistencia.
+- Pruebas automatizadas.
+- Manejo de errores.
+- Seguridad.
+- Trazabilidad.
+- Control de costes.
+- Compatibilidad con módulos anteriores.
+- Ausencia de regresiones críticas.
+
+Las funcionalidades simuladas deben estar identificadas y separadas de las reales.
+
+No utilizar datos ficticios como prueba de funcionamiento real.
+
+---
+
+# 21. PRUEBAS DE ACEPTACIÓN DEL CEREBRO
+
+Antes de considerar terminado el núcleo de FreeTok, deberá demostrar estos escenarios:
+
+### Prueba A — Delegación
+
+Recibir un objetivo, dividirlo en tareas y asignar agentes especialistas.
+
+### Prueba B — Trabajo multiagente
+
+Ejecutar subtareas independientes y consolidar los resultados.
+
+### Prueba C — Memoria
+
+Guardar una decisión, reiniciar el sistema y recuperar correctamente esa decisión.
+
+### Prueba D — Recuperación
+
+Provocar un fallo controlado en una tarea y demostrar que el sistema registra el error y aplica la política de recuperación.
+
+### Prueba E — Autonomía
+
+Programar una tarea, cerrar la interfaz y verificar que se ejecuta desde el backend.
+
+### Prueba F — Presupuesto
+
+Establecer un límite de gasto y demostrar que el sistema impide superarlo sin autorización.
+
+### Prueba G — Seguridad
+
+Intentar ejecutar una acción no autorizada y comprobar que se bloquea.
+
+### Prueba H — Auditoría
+
+Reconstruir una ejecución completa: objetivo, plan, agentes, modelos, herramientas, resultados y costes.
+
+### Prueba I — Continuidad
+
+Reiniciar el servicio y comprobar que las tareas persistentes se recuperan correctamente.
+
+### Prueba J — Informe diario
+
+Generar un informe basado en las ejecuciones reales registradas.
+
+---
+
+# 22. INSTRUCCIONES DE TRABAJO PARA GEMINI
+
+Este documento constituye la especificación funcional y técnica del proyecto.
+
+Antes de modificar código:
+
+1. Inspeccioná el repositorio existente.
+2. Identificá la arquitectura actual.
+3. Conservá todo lo que ya funciona.
+4. Compará el estado actual con este documento.
+5. Proponé la secuencia concreta de implementación.
+
+Después, trabajá por fases y entregá resultados verificables.
+
+No intentes implementar todo simultáneamente.
+
+Para cada fase informá:
+
+- Archivos creados.
+- Archivos modificados.
+- Funcionalidades implementadas.
+- Funcionalidades reutilizadas.
+- Pruebas ejecutadas.
+- Resultados reales.
+- Limitaciones.
+- Riesgos.
+- Funcionalidades pendientes.
+
+No modifiques contratos existentes sin justificación y pruebas.
+
+No elimines datos ni módulos para simplificar artificialmente el desarrollo.
+
+No cargues API Keys reales.
+
+No despliegues servicios externos ni generes gastos sin autorización.
+
+No implementes todavía los departamentos completos de MarketAI. Primero debemos terminar y validar el cerebro central de FreeTok.
+
+No consideres terminado un módulo por tener únicamente una pantalla, una clase vacía o una simulación.
+
+Cuando una capacidad dependa de infraestructura todavía no disponible, implementá la arquitectura necesaria y marcá claramente qué queda pendiente de activación.
+
+---
+
+# 23. RESULTADO FINAL ESPERADO
+
+Al completar el proyecto, FreeTok debe ser capaz de funcionar como el cerebro operativo de MarketAI.
+
+El usuario podrá comunicar un objetivo y FreeTok deberá:
+
+1. Comprenderlo.
+2. Consultar su memoria.
+3. Elaborar un plan.
+4. Descomponer el trabajo.
+5. Seleccionar agentes.
+6. Elegir modelos y proveedores.
+7. Asignar tareas.
+8. Ejecutar trabajo real.
+9. Utilizar herramientas autorizadas.
+10. Supervisar los resultados.
+11. Corregir errores permitidos.
+12. Registrar costes.
+13. Guardar aprendizajes.
+14. Solicitar autorizaciones cuando corresponda.
+15. Presentar resultados verificables.
+
+También deberá poder mantener trabajos programados y recurrentes durante las 24 horas, generar informes diarios y conservar continuidad aunque el usuario no esté conectado.
+
+**La meta no es tener muchos agentes conversando entre sí. La meta es tener una organización de inteligencia artificial capaz de producir resultados reales, coordinados, verificables y económicamente controlados.**
+
+FreeTok será la infraestructura operativa sobre la que MarketAI podrá construir, gestionar y escalar sus productos.
+
+**FIN DEL DOCUMENTO MAESTRO.**

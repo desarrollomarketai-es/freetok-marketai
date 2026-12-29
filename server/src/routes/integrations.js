@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { requireAuth } from '../lib/auth.js'
+import { requireAuth, requireRole } from '../lib/auth.js'
 import { db } from '../lib/db.js'
 import {
   buildOpenCodeConfigSnippet,
@@ -10,7 +10,7 @@ import {
 } from '../integrations/opencodeEcc.js'
 
 export const integrationsRouter = Router()
-integrationsRouter.use(requireAuth)
+integrationsRouter.use(requireAuth, requireRole('owner', 'operator'))
 
 integrationsRouter.get('/opencode-ecc', (req, res) => {
   const host = discoverHostOpenCodeAndEcc()

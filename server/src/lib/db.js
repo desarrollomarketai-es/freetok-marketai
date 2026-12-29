@@ -1,5 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { config } from '../config.js'
+import { createSqliteAdapterFromDb } from '../persistence/adapter.js'
+import { C1_MIGRATIONS, runMigrations } from '../persistence/migrations.js'
 
 export const db = new DatabaseSync(config.dbFile)
 
@@ -402,3 +404,6 @@ if (execTaskCol && execTaskCol.notnull === 1) {
     db.exec('PRAGMA foreign_keys = ON')
   }
 }
+
+export const dbAdapter = createSqliteAdapterFromDb(db)
+runMigrations(dbAdapter, C1_MIGRATIONS)

@@ -11,6 +11,7 @@ import {
   serializeToolExecution,
 } from '../tools/registry.js'
 import { resolveProjectWorkspace } from '../tools/workspace.js'
+import { memoryEngine, normalizeAgentMemoryScope } from '../memory/engine.js'
 import { getAgentForUser, listAgentsForUser } from './registry.js'
 import { AgentStepError, runAgentTurn } from './runner.js'
 
@@ -20,6 +21,7 @@ const pauseRequests = new Set()
 
 const ARTIFACT_KIND_BY_AGENT = {
   coordinator: 'consolidation',
+  planner: 'plan',
   architect: 'architecture',
   coder: 'code',
   researcher: 'research',
@@ -27,6 +29,9 @@ const ARTIFACT_KIND_BY_AGENT = {
   reviewer: 'review',
   tester: 'test_plan',
   security: 'security_audit',
+  documentation: 'documentation',
+  optimization: 'optimization',
+  reporting: 'report',
 }
 
 function safeJson(raw, fallback = null) {
@@ -215,11 +220,46 @@ function formatToolAndWorkspaceContext({ userId, project, agent }) {
   return lines.join('\n')
 }
 
-function buildPlanMessages({ project, task, coordinator, enabledAgents }) {
+function formatRelevantMemoryContext({ userId, project = null, task = null, agent = null, query = '' }) {
+  if (!userId || agent?.max_memory_items === 0) return ''
+  try {
+    const topK = Math.max(1, Math.min(12, Number(agent?.max_memory_items ?? 6)))
+    const agentScope = agent ? normalizeAgentMemoryScope(agent.memory_scope, agent.id) : null
+    const memories = memoryEngine.searchMemories({
+      userId,
+      query,
+      projectId: project?.id ?? null,
+      taskId: task?.id && !String(task.id).startsWith('proj:') ? task.id : null,
+      agentId: agent?.id ?? null,
+      agentScope,
+      topK,
+      trackAccess: true,
+    })
+    if (!memories.length) return ''
+    const lines = memories.map((m) => (
+      `- [${m.lifecycle} | ${m.scope} | conf=${m.confidence} | origen=${m.source_type}] ${m.title}: ${String(m.content || '').slice(0, 320)}`
+    ))
+    return [
+      'MEMORIA CONTEXTUAL RELEVANTE (top-K filtrada por alcance y vigencia):',
+      ...lines,
+    ].join('\n')
+  } catch {
+    return ''
+  }
+}
+
+function buildPlanMessages({ userId, project, task, coordinator, enabledAgents }) {
   const specialistCatalog = enabledAgents
     .filter((a) => a.id !== 'coordinator')
     .map((a) => `- ${a.id} (${a.name}): ${a.role}. Capacidades: ${a.capabilities.join(', ')}`)
     .join('\n')
+  const memCtx = formatRelevantMemoryContext({
+    userId,
+    project,
+    task,
+    agent: coordinator,
+    query: `${project.name} ${project.objective} ${task.title} ${task.description}`,
+  })
 
   const system = [
     coordinator.system_prompt,
@@ -236,7 +276,7 @@ function buildPlanMessages({ project, task, coordinator, enabledAgents }) {
     '      "agent_id": "uno de los ids válidos",',
     '      "depends_on": [],',
     '      "priority": "high",',
-    '      "deliverable_kind": "architecture|code|research|analysis|review|test_plan|security_audit|report"',
+    '      "deliverable_kind": "plan|architecture|code|research|analysis|review|test_plan|security_audit|documentation|optimization|report"',
     '    }',
     '  ]',
     '}',
@@ -251,6 +291,7 @@ function buildPlanMessages({ project, task, coordinator, enabledAgents }) {
     `PROYECTO: ${project.name}`,
     `OBJETIVO DEL PROYECTO: ${project.objective}`,
     project.context_text ? `CONTEXTO ADICIONAL:\n${project.context_text}` : null,
+    memCtx || null,
     '',
     `TAREA A PLANIFICAR: ${task.title}`,
     `DESCRIPCIÓN:\n${task.description}`,
@@ -270,11 +311,19 @@ function buildSpecialistMessages({ userId, project, rootTask, subtask, agent, pr
     `### Resultado previo [${p.key}] (${p.agent_id} — ${p.title})\n${p.output}`
   )).join('\n\n')
   const toolCtx = formatToolAndWorkspaceContext({ userId, project, agent })
+  const memCtx = formatRelevantMemoryContext({
+    userId,
+    project,
+    task: subtask,
+    agent,
+    query: `${project.name} ${subtask.title} ${subtask.description}`,
+  })
 
   const user = [
     `PROYECTO: ${project.name}`,
     `OBJETIVO GLOBAL: ${project.objective}`,
     project.context_text ? `CONTEXTO DEL PROYECTO:\n${project.context_text}` : null,
+    memCtx || null,
     toolCtx || null,
     rootTask.id !== subtask.id ? `TAREA PRINCIPAL: ${rootTask.title}\n${rootTask.description}` : null,
     '',
@@ -586,7 +635,7 @@ export async function planTaskOnly({ userId, project, task, model, profile }) {
     VALUES (?, ?, ?, ?, 'coordinator', 'plan_only', 'planning', ?, ?, ?)
   `).run(executionId, project.id, task.id, userId, now, now, now)
 
-  const planMessages = buildPlanMessages({ project, task, coordinator, enabledAgents })
+  const planMessages = buildPlanMessages({ userId, project, task, coordinator, enabledAgents })
   const planStepId = insertStep({
     executionId,
     taskId: task.id,
@@ -927,7 +976,7 @@ async function runOrchestratedExecution({ executionId, userId, project, task, mo
   } else {
     // PHASE 1: PLAN
     db.prepare(`UPDATE executions SET status = 'planning', updated_at = ? WHERE id = ?`).run(Date.now(), executionId)
-    const planMessages = buildPlanMessages({ project, task, coordinator, enabledAgents })
+    const planMessages = buildPlanMessages({ userId, project, task, coordinator, enabledAgents })
     const planStepId = insertStep({
       executionId,
       taskId: task.id,
@@ -1364,7 +1413,7 @@ export function resolveTaskRoutingDecision({
   }
 }
 
-function buildProjectPlanMessages({ project, coordinator, enabledAgents, agentReadiness }) {
+function buildProjectPlanMessages({ userId, project, coordinator, enabledAgents, agentReadiness }) {
   const specialistCatalog = enabledAgents
     .filter((a) => a.id !== 'coordinator')
     .map((a) => {
@@ -1375,6 +1424,12 @@ function buildProjectPlanMessages({ project, coordinator, enabledAgents, agentRe
       return `- ${a.id} (${a.name}): ${a.role}. Capacidades: ${a.capabilities.join(', ')}. [${routeInfo}]`
     })
     .join('\n')
+  const memCtx = formatRelevantMemoryContext({
+    userId,
+    project,
+    agent: coordinator,
+    query: `${project.name} ${project.objective} ${project.context_text ?? ''}`,
+  })
 
   const system = [
     coordinator.system_prompt,
@@ -1392,7 +1447,7 @@ function buildProjectPlanMessages({ project, coordinator, enabledAgents, agentRe
     '      "agent_id": "uno de los ids válidos",',
     '      "depends_on": [],',
     '      "priority": "high",',
-    '      "deliverable_kind": "architecture|code|research|analysis|review|test_plan|security_audit|report",',
+    '      "deliverable_kind": "plan|architecture|code|research|analysis|review|test_plan|security_audit|documentation|optimization|report",',
     '      "rationale": "Breve justificación de por qué este agente y prioridad"',
     '    }',
     '  ]',
@@ -1409,6 +1464,7 @@ function buildProjectPlanMessages({ project, coordinator, enabledAgents, agentRe
     `PROYECTO: ${project.name}`,
     `OBJETIVO GENERAL:\n${project.objective}`,
     project.context_text ? `CONTEXTO Y RESTRICCIONES:\n${project.context_text}` : null,
+    memCtx || null,
     '',
     'ESPECIALISTAS DISPONIBLES:',
     specialistCatalog || '- analyst (Analyst): Análisis general',
@@ -1480,7 +1536,7 @@ export async function planProject({ userId, project, model = null, profile = nul
     VALUES (?, ?, NULL, ?, 'coordinator', 'project_plan', 'planning', ?, ?, ?)
   `).run(executionId, project.id, userId, now, now, now)
 
-  const planMessages = buildProjectPlanMessages({ project, coordinator, enabledAgents, agentReadiness })
+  const planMessages = buildProjectPlanMessages({ userId, project, coordinator, enabledAgents, agentReadiness })
   const planStepId = insertStep({
     executionId,
     taskId: null,

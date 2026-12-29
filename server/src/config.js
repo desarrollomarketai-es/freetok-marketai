@@ -34,6 +34,9 @@ const registrationMode = VALID_REG_MODES.has(rawRegMode)
   ? rawRegMode
   : (process.env.NODE_ENV === 'production' ? 'first_user' : 'open')
 
+const rawDefaultRole = (process.env.FREETOK_DEFAULT_ROLE || 'operator').trim().toLowerCase()
+const defaultRegistrationRole = rawDefaultRole === 'viewer' ? 'viewer' : 'operator'
+
 const webOrigin = (process.env.WEB_ORIGIN || 'http://localhost:3000').trim().replace(/\/+$/, '')
 const extraCors = (process.env.FREETOK_CORS_ORIGINS || '')
   .split(',')
@@ -45,6 +48,8 @@ export const config = {
   webOrigin,
   corsOrigins: [...new Set([webOrigin, ...extraCors])],
   registrationMode,
+  defaultRegistrationRole,
+  defaultOrganizationId: (process.env.FREETOK_DEFAULT_ORGANIZATION_ID || 'marketai').trim().toLowerCase() || 'marketai',
   inviteCode: (process.env.FREETOK_INVITE_CODE || '').trim(),
   masterKey: loadMasterKey(),
   dbFile: join(DATA_DIR, 'freetok.db'),

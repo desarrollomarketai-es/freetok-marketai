@@ -35,6 +35,15 @@ v1Router.get('/models', (req, res) => {
 })
 
 v1Router.post('/chat/completions', chatCompletionsLimiter, async (req, res) => {
+  if (req.user?.role === 'viewer' || req.user?.token_scope === 'read_only') {
+    return res.status(403).json({
+      error: {
+        message: 'Permisos insuficientes para generar completions con rol viewer o token de sólo lectura',
+        type: 'forbidden',
+      },
+    })
+  }
+
   const { model, messages, stream } = req.body ?? {}
   if (!model || !Array.isArray(messages) || !messages.length) {
     return res.status(400).json({ error: { message: 'Se requiere "model" y "messages"', type: 'invalid_request_error' } })

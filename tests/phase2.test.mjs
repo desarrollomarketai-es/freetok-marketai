@@ -7,8 +7,8 @@ import { join } from 'node:path'
 import test from 'node:test'
 
 const EXPECTED_AGENT_IDS = [
-  'analyst', 'architect', 'coder', 'coordinator',
-  'researcher', 'reviewer', 'security', 'tester',
+  'analyst', 'architect', 'coder', 'coordinator', 'documentation',
+  'optimization', 'planner', 'reporting', 'researcher', 'reviewer', 'security', 'tester',
 ]
 
 function startMockAgentUpstream() {
@@ -231,7 +231,7 @@ test('Fase 2: Sistema multiagente real (agentes, proyectos, planificación, dele
   const health = await waitForHealth(baseUrl)
   assert.equal(health.ok, true)
   assert.equal(health.providers, 24)
-  assert.equal(health.agents, 8)
+  assert.equal(health.agents, 12)
 
   // 1. Register user + second user (for ownership isolation check)
   const regRes = await fetch(`${baseUrl}/api/auth/register`, {

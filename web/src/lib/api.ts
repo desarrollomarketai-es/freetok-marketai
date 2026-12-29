@@ -1,4 +1,6 @@
-export type User = { id: number; email: string }
+export type UserRole = 'owner' | 'operator' | 'viewer'
+
+export type User = { id: number; email: string; role?: UserRole }
 
 export type Provider = {
   id: string
@@ -150,6 +152,64 @@ export type RoutePreview = {
   ranked: RoutePreviewCandidate[]
 }
 
+export type MemoryScope = 'global' | 'project' | 'agent' | 'task'
+export type MemoryLifecycle = 'ephemeral' | 'working' | 'operational' | 'permanent' | 'approved_decision' | 'obsolete'
+export type MemoryRetentionPolicy = 'session' | 'days_7' | 'days_30' | 'days_90' | 'indefinite'
+
+export type AgentMemoryScope = {
+  read_scopes: MemoryScope[]
+  write_scopes: MemoryScope[]
+  read_other_agents: boolean
+}
+
+export type MemoryEntry = {
+  id: string
+  user_id: number
+  project_id: string | null
+  task_id: string | null
+  agent_id: string | null
+  execution_id: string | null
+  scope: MemoryScope
+  lifecycle: MemoryLifecycle
+  title: string
+  content: string
+  tags: string[]
+  source_type: 'user' | 'agent' | 'coordinator' | 'system' | 'tool' | 'import'
+  source_ref: string | null
+  confidence: number
+  retention_policy: MemoryRetentionPolicy
+  expires_at: number | null
+  superseded_by: string | null
+  metadata: Record<string, unknown> | null
+  created_by_user_id: number | null
+  created_by_agent_id: string | null
+  updated_by_user_id: number | null
+  updated_by_agent_id: string | null
+  access_count: number
+  last_accessed_at: number | null
+  created_at: number
+  updated_at: number
+  score?: number
+}
+
+export type MemoryHistoryEntry = {
+  id: string
+  memory_id: string
+  user_id: number
+  action: string
+  actor_type: string
+  actor_id: string | null
+  reason: string | null
+  previous: Record<string, unknown> | null
+  next: Record<string, unknown> | null
+  created_at: number
+}
+
+export type MemoryStats = {
+  rows: { lifecycle: MemoryLifecycle; scope: MemoryScope; count: number }[]
+  expired_pending_sweep: number
+}
+
 export type Agent = {
   id: string
   user_id: number | null
@@ -165,6 +225,8 @@ export type Agent = {
   capabilities: string[]
   tools_enabled?: boolean
   allowed_tools?: string[]
+  memory_scope?: AgentMemoryScope
+  max_memory_items?: number
   enabled: boolean
   source: 'builtin' | 'custom'
   customized: boolean

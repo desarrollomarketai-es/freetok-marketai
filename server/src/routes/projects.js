@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { Router } from 'express'
 import { db } from '../lib/db.js'
-import { requireAuth } from '../lib/auth.js'
+import { requireAuth, requireRole } from '../lib/auth.js'
 import { getAgentForUser } from '../agents/registry.js'
 import { validateWorkspaceRoot } from '../tools/workspace.js'
 import {
@@ -19,14 +19,16 @@ import {
   startProjectExecution,
 } from '../agents/coordinator.js'
 
+const requireMutateRole = (req, res, next) => (req.method === 'GET' ? next() : requireRole('owner', 'operator')(req, res, next))
+
 export const projectsRouter = Router()
-projectsRouter.use(requireAuth)
+projectsRouter.use(requireAuth, requireMutateRole)
 
 export const tasksRouter = Router()
-tasksRouter.use(requireAuth)
+tasksRouter.use(requireAuth, requireMutateRole)
 
 export const executionsRouter = Router()
-executionsRouter.use(requireAuth)
+executionsRouter.use(requireAuth, requireMutateRole)
 
 function ownedProject(projectId, userId) {
   return db.prepare('SELECT * FROM projects WHERE id = ? AND user_id = ?').get(projectId, userId) ?? null

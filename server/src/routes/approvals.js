@@ -1,5 +1,5 @@
 import { Router } from 'express'
-import { requireAuth } from '../lib/auth.js'
+import { requireAuth, requireRole } from '../lib/auth.js'
 import { db } from '../lib/db.js'
 import { sensitiveActionLimiter } from '../lib/rateLimit.js'
 import { handleApprovalDecision } from '../agents/coordinator.js'
@@ -7,6 +7,7 @@ import { serializeApproval, serializeToolExecution } from '../tools/registry.js'
 
 export const approvalsRouter = Router()
 approvalsRouter.use(requireAuth)
+approvalsRouter.use((req, res, next) => (req.method === 'GET' ? next() : requireRole('owner', 'operator')(req, res, next)))
 
 approvalsRouter.get('/', (req, res) => {
   const status = typeof req.query.status === 'string' && req.query.status.trim() ? req.query.status.trim() : null
@@ -48,6 +49,27 @@ approvalsRouter.post('/:id/decide', sensitiveActionLimiter, async (req, res) => 
     return res.status(400).json({
       error: { message: 'Se requiere "decision" con valor "approved" o "rejected"', type: 'invalid_request_error' },
     })
+  }
+
+  const existingApproval = db.prepare('SELECT * FROM approvals WHERE id = ? AND user_id = ?').get(req.params.id, req.user.id)
+  if (!existingApproval) {
+    return res.status(404).json({ error: { message: 'Aprobación no encontrada', type: 'invalid_request_error' } })
+  }
+
+  if (existingApproval.tool_name === 'memory_save') {
+    let payload = {}
+    try {
+      payload = JSON.parse(existingApproval.payload_json || '{}')
+    } catch {
+      payload = {}
+    }
+    const params = payload?.args && typeof payload.args === 'object' ? payload.args : payload
+    const scope = String(params?.scope || 'global').trim().toLowerCase()
+    if (scope === 'global' && req.user.role !== 'owner') {
+      return res.status(403).json({
+        error: { message: 'Solo el propietario (owner) puede decidir sobre el guardado de memorias globales', type: 'forbidden' },
+      })
+    }
   }
 
   try {

@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto'
 import { Router } from 'express'
 import { db } from '../lib/db.js'
-import { requireAuth } from '../lib/auth.js'
+import { requireAuth, requireRole } from '../lib/auth.js'
 
 export const chatRouter = Router()
 chatRouter.use(requireAuth)
+chatRouter.use((req, res, next) => (req.method === 'GET' ? next() : requireRole('owner', 'operator')(req, res, next)))
 
 function parseMetadata(raw) {
   if (!raw) return null

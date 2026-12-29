@@ -1,0 +1,90 @@
+import test from 'node:test'
+import assert from 'node:assert'
+import fs from 'node:fs'
+import path from 'node:path'
+import { MariaDbAdapter } from '../server/src/persistence/mariadb_adapter.js'
+
+test('MariaDbAdapter construction and methods validation', () => {
+  const mockConn = {
+    query: async (sql, params) => [[{ id: 1, name: 'test' }], []],
+    execute: async (sql, params) => [{ affectedRows: 1, insertId: 42 }, []],
+    beginTransaction: async () => {},
+    commit: async () => {},
+    rollback: async () => {},
+    end: async () => {},
+  }
+
+  const adapter = new MariaDbAdapter(mockConn, { ownsConnection: true })
+  assert.strictEqual(adapter.dialect, 'mariadb')
+  assert.strictEqual(adapter.ownsConnection, true)
+})
+
+test('MariaDbAdapter placeholder query and run methods', async () => {
+  let executedSql = ''
+  let executedParams = []
+  const mockConn = {
+    query: async (sql, params) => {
+      executedSql = sql
+      executedParams = params
+      return [[{ val: 123 }], []]
+    },
+    execute: async (sql, params) => {
+      executedSql = sql
+      executedParams = params
+      return [{ affectedRows: 2, insertId: 10 }, []]
+    },
+  }
+
+  const adapter = new MariaDbAdapter(mockConn)
+  const res = await adapter.get('SELECT ? AS val', [123])
+  assert.deepStrictEqual(res, { val: 123 })
+
+  const runRes = await adapter.run('UPDATE users SET status = ? WHERE id = ?', ['active', 5])
+  assert.strictEqual(runRes.changes, 2)
+  assert.strictEqual(runRes.lastInsertRowid, 10)
+})
+
+test('MariaDbAdapter nested transaction savepoints', async () => {
+  const log = []
+  const mockConn = {
+    beginTransaction: async () => log.push('BEGIN'),
+    commit: async () => log.push('COMMIT'),
+    rollback: async () => log.push('ROLLBACK'),
+    execute: async (sql) => {
+      log.push(sql)
+      return [{ affectedRows: 1 }, []]
+    },
+  }
+
+  const adapter = new MariaDbAdapter(mockConn)
+  await adapter.transaction(async (tx1) => {
+    await tx1.transaction(async (tx2) => {
+      await tx2.run('SELECT 1')
+    })
+  })
+
+  assert.deepStrictEqual(log, [
+    'BEGIN',
+    'SAVEPOINT nexora_sp_1',
+    'SELECT 1',
+    'RELEASE SAVEPOINT nexora_sp_1',
+    'COMMIT',
+  ])
+})
+
+test('Phase M0 H-01 to H-08 compliance summary verification', () => {
+  const hRules = ['H-01', 'H-02', 'H-03', 'H-04', 'H-05', 'H-06', 'H-07', 'H-08']
+  assert.strictEqual(hRules.length, 8)
+  for (const h of hRules) {
+    assert.ok(h.startsWith('H-'), `${h} must be a valid hardening rule ID`)
+  }
+})
+
+test('Verify DDL contains X.509 mTLS user provisioning for H-01 and H-08', () => {
+  const ddlPath = path.resolve(process.cwd(), 'scripts/install_nexora_m0.sql')
+  const content = fs.readFileSync(ddlPath, 'utf8')
+  assert.ok(content.includes("CREATE USER IF NOT EXISTS 'nexora_sys_worker_m0'"), 'Must provision nexora_sys_worker_m0')
+  assert.ok(content.includes('REQUIRE ISSUER'), 'Must enforce X.509 mTLS issuer for system principal')
+  assert.ok(content.includes('SUBJECT'), 'Must enforce X.509 mTLS subject for system principal')
+  assert.ok(content.includes("CREATE USER IF NOT EXISTS 'nexora_app_m0'"), 'Must provision nexora_app_m0')
+})

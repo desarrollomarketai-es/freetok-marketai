@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto'
 import { Router } from 'express'
 import { db } from '../lib/db.js'
-import { requireAuth } from '../lib/auth.js'
-import { BUILTIN_AGENTS, getAgentForUser, getDefaultAllowedTools, listAgentsForUser, serializeAgent } from '../agents/registry.js'
+import { requireAuth, requireRole } from '../lib/auth.js'
+import { BUILTIN_AGENTS, getAgentForUser, getDefaultAllowedTools, getDefaultMemoryScope, listAgentsForUser, serializeAgent } from '../agents/registry.js'
+import { normalizeAgentMemoryScope } from '../memory/engine.js'
 import { ROUTING_PROFILES } from '../router/profiles.js'
 import { TOOL_CATALOG } from '../tools/registry.js'
 
@@ -15,6 +16,7 @@ function sanitizeAllowedTools(raw) {
 
 export const agentsRouter = Router()
 agentsRouter.use(requireAuth)
+agentsRouter.use((req, res, next) => (req.method === 'GET' ? next() : requireRole('owner', 'operator')(req, res, next)))
 
 function validProfile(raw, fallback = 'balanced') {
   if (typeof raw !== 'string') return fallback
@@ -55,14 +57,19 @@ agentsRouter.post('/', (req, res) => {
     : []
   const toolsEnabled = body.tools_enabled === undefined ? 1 : (body.tools_enabled ? 1 : 0)
   const allowedTools = sanitizeAllowedTools(body.allowed_tools)
+  const memoryScope = normalizeAgentMemoryScope(body.memory_scope, id)
+  const maxMemoryItems = Number.isFinite(Number(body.max_memory_items))
+    ? Math.max(0, Math.min(20, Math.round(Number(body.max_memory_items))))
+    : 6
 
   db.prepare(`
     INSERT INTO agents (
       id, user_id, name, role, description, system_prompt,
       route_profile, preferred_model, max_tokens, temperature, max_retries,
-      capabilities_json, tools_enabled, allowed_tools_json, enabled, source, customized, created_at, updated_at
+      capabilities_json, tools_enabled, allowed_tools_json, memory_scope_json, max_memory_items,
+      enabled, source, customized, created_at, updated_at
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'custom', 1, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'custom', 1, ?, ?)
   `).run(
     id,
     req.user.id,
@@ -78,6 +85,8 @@ agentsRouter.post('/', (req, res) => {
     JSON.stringify(capabilities),
     toolsEnabled,
     JSON.stringify(allowedTools),
+    JSON.stringify(memoryScope),
+    maxMemoryItems,
     now,
     now,
   )
@@ -89,6 +98,11 @@ agentsRouter.patch('/:id', (req, res) => {
   const existing = db.prepare('SELECT * FROM agents WHERE id = ? AND (user_id IS NULL OR user_id = ?)').get(req.params.id, req.user.id)
   if (!existing) {
     return res.status(404).json({ error: { message: 'Agente no encontrado', type: 'invalid_request_error' } })
+  }
+  if (existing.source === 'builtin' && req.user.role !== 'owner') {
+    return res.status(403).json({
+      error: { message: 'Solo el propietario (owner) puede modificar agentes integrados', type: 'forbidden' },
+    })
   }
 
   const body = req.body ?? {}
@@ -121,6 +135,12 @@ agentsRouter.patch('/:id', (req, res) => {
   const allowedToolsJson = Array.isArray(body.allowed_tools)
     ? JSON.stringify(sanitizeAllowedTools(body.allowed_tools))
     : existing.allowed_tools_json
+  const memoryScopeJson = body.memory_scope !== undefined
+    ? JSON.stringify(normalizeAgentMemoryScope(body.memory_scope, existing.id))
+    : existing.memory_scope_json
+  const maxMemoryItems = body.max_memory_items !== undefined && Number.isFinite(Number(body.max_memory_items))
+    ? Math.max(0, Math.min(20, Math.round(Number(body.max_memory_items))))
+    : (existing.max_memory_items ?? 6)
 
   if (existing.id === 'coordinator' && enabled === 0) {
     return res.status(400).json({ error: { message: 'El agente Coordinator no puede deshabilitarse', type: 'invalid_request_error' } })
@@ -130,7 +150,8 @@ agentsRouter.patch('/:id', (req, res) => {
     UPDATE agents
     SET name = ?, role = ?, description = ?, system_prompt = ?,
         route_profile = ?, preferred_model = ?, max_tokens = ?, temperature = ?, max_retries = ?,
-        capabilities_json = ?, tools_enabled = ?, allowed_tools_json = ?, enabled = ?, customized = 1, updated_at = ?
+        capabilities_json = ?, tools_enabled = ?, allowed_tools_json = ?, memory_scope_json = ?, max_memory_items = ?,
+        enabled = ?, customized = 1, updated_at = ?
     WHERE id = ?
   `).run(
     name,
@@ -145,6 +166,8 @@ agentsRouter.patch('/:id', (req, res) => {
     capabilitiesJson,
     toolsEnabled,
     allowedToolsJson,
+    memoryScopeJson,
+    maxMemoryItems,
     enabled,
     Date.now(),
     existing.id,
@@ -154,17 +177,24 @@ agentsRouter.patch('/:id', (req, res) => {
 })
 
 agentsRouter.post('/:id/reset', (req, res) => {
+  if (req.user.role !== 'owner') {
+    return res.status(403).json({
+      error: { message: 'Solo el propietario (owner) puede restablecer agentes integrados', type: 'forbidden' },
+    })
+  }
   const builtin = BUILTIN_AGENTS.find((a) => a.id === req.params.id)
   if (!builtin) {
     return res.status(404).json({ error: { message: 'Solo se pueden restaurar agentes integrados', type: 'invalid_request_error' } })
   }
   const now = Date.now()
   const defaultAllowedTools = getDefaultAllowedTools(builtin.id)
+  const defaultMemoryScope = getDefaultMemoryScope(builtin.id)
   db.prepare(`
     UPDATE agents
     SET name = ?, role = ?, description = ?, system_prompt = ?,
         route_profile = ?, preferred_model = ?, max_tokens = ?, temperature = ?, max_retries = ?,
-        capabilities_json = ?, tools_enabled = 1, allowed_tools_json = ?, enabled = 1, customized = 0, updated_at = ?
+        capabilities_json = ?, tools_enabled = 1, allowed_tools_json = ?, memory_scope_json = ?, max_memory_items = 6,
+        enabled = 1, customized = 0, updated_at = ?
     WHERE id = ?
   `).run(
     builtin.name,
@@ -178,6 +208,7 @@ agentsRouter.post('/:id/reset', (req, res) => {
     builtin.max_retries,
     JSON.stringify(builtin.capabilities),
     JSON.stringify(defaultAllowedTools),
+    JSON.stringify(defaultMemoryScope),
     now,
     builtin.id,
   )

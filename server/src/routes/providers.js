@@ -1,13 +1,15 @@
 import { Router } from 'express'
 import { db } from '../lib/db.js'
 import { encryptSecret, randomToken, sha256, tokenPrefix } from '../lib/crypto.js'
-import { requireAuth } from '../lib/auth.js'
+import { requireAuth, requireRole, resolveTokenScope, VALID_TOKEN_SCOPES } from '../lib/auth.js'
 import { sensitiveActionLimiter } from '../lib/rateLimit.js'
 import { resume } from '../lib/providerState.js'
 import { applyImport, parseKeyBackup } from '../lib/keyImport.js'
 
+const requireMutateRole = (req, res, next) => (req.method === 'GET' ? next() : requireRole('owner', 'operator')(req, res, next))
+
 export const providerRouter = Router()
-providerRouter.use(requireAuth)
+providerRouter.use(requireAuth, requireMutateRole)
 
 providerRouter.get('/', (req, res) => {
   const rows = db.prepare(`
@@ -99,20 +101,60 @@ providerRouter.get('/models', (req, res) => {
 })
 
 export const tokenRouter = Router()
-tokenRouter.use(requireAuth)
+tokenRouter.use(requireAuth, requireMutateRole)
 
 tokenRouter.get('/', (req, res) => {
-  const rows = db.prepare('SELECT id, prefix, name, created_at, last_used_at FROM api_tokens WHERE user_id = ? ORDER BY created_at DESC')
+  const rows = db.prepare('SELECT id, prefix, name, scopes_json, created_at, last_used_at FROM api_tokens WHERE user_id = ? ORDER BY created_at DESC')
     .all(req.user.id)
-  res.json({ tokens: rows })
+  res.json({
+    tokens: rows.map((r) => {
+      const info = resolveTokenScope(r.scopes_json)
+      return {
+        id: r.id,
+        prefix: r.prefix,
+        name: r.name,
+        scope: info.valid ? info.scope : 'invalid',
+        scopes: info.scopes,
+        valid: info.valid,
+        created_at: r.created_at,
+        last_used_at: r.last_used_at,
+      }
+    }),
+  })
 })
 
 tokenRouter.post('/', sensitiveActionLimiter, (req, res) => {
+  let scope = 'full'
+  if (req.body?.scopes !== undefined) {
+    const info = resolveTokenScope(JSON.stringify(req.body.scopes))
+    if (!info.valid) {
+      return res.status(400).json({
+        error: { message: 'Scopes de token inválidos. Valores permitidos: ["full"] o ["read_only"]', type: 'invalid_request_error' },
+      })
+    }
+    scope = info.scope
+  } else if (req.body?.scope !== undefined) {
+    if (typeof req.body.scope !== 'string' || !VALID_TOKEN_SCOPES.has(req.body.scope.trim().toLowerCase())) {
+      return res.status(400).json({
+        error: { message: 'Scope de token inválido. Valores permitidos: full, read_only', type: 'invalid_request_error' },
+      })
+    }
+    scope = req.body.scope.trim().toLowerCase()
+  }
+
   const raw = `ftk_${randomToken(24)}`
-  const info = db.prepare('INSERT INTO api_tokens (user_id, token_hash, prefix, name, created_at) VALUES (?, ?, ?, ?, ?)')
-    .run(req.user.id, sha256(raw), tokenPrefix(raw), req.body?.name ?? 'default', Date.now())
+  const scopes = [scope]
+  const scopesJson = JSON.stringify(scopes)
+  const info = db.prepare('INSERT INTO api_tokens (user_id, token_hash, prefix, name, scopes_json, created_at) VALUES (?, ?, ?, ?, ?, ?)')
+    .run(req.user.id, sha256(raw), tokenPrefix(raw), req.body?.name ?? 'default', scopesJson, Date.now())
   // Returned once; only the hash survives in the database after this response.
-  res.status(201).json({ id: Number(info.lastInsertRowid), token: raw, prefix: tokenPrefix(raw) })
+  res.status(201).json({
+    id: Number(info.lastInsertRowid),
+    token: raw,
+    prefix: tokenPrefix(raw),
+    scope,
+    scopes,
+  })
 })
 
 tokenRouter.delete('/:id', (req, res) => {
