@@ -634,7 +634,6 @@ export const C1_MIGRATIONS = [
       `)
     },
   },
-,
 
   {
     version: '014_c1_interdepartmental_projects',
