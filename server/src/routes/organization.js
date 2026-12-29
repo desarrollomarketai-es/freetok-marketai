@@ -5,7 +5,7 @@ import { requireAuth, requireRole } from '../lib/auth.js'
 import { getAgentForUser } from '../agents/registry.js'
 import { runAgentTurn } from '../agents/runner.js'
 import { approveProjectPlan, planProject, startProjectExecution } from '../agents/coordinator.js'
-import { archiveDirectorMemory, createDepartmentReport, createDirectorMemory, createDirectorMemoryProposal, listDepartmentReports, listDirectorMemories, listDirectorMemoryProposals, publishDepartmentReport, reviewDirectorMemoryProposal } from '../memory/director.js'
+import { archiveDirectorMemory, createDepartmentCollaborationRequest, createDepartmentReport, createDirectorMemory, createDirectorMemoryProposal, listDepartmentCollaborationRequests, listDepartmentReports, listDirectorMemories, listDirectorMemoryProposals, publishDepartmentReport, reviewDirectorMemoryProposal } from '../memory/director.js'
 
 export const organizationRouter = Router()
 organizationRouter.use(requireAuth)
@@ -499,10 +499,39 @@ organizationRouter.get('/departments/:id/office', (req, res) => {
     departmentId: office.department.id,
     assignmentId: office.director.assignment_id,
   })
+  office.collaboration_requests = listDepartmentCollaborationRequests({
+    organizationId: orgId(req),
+    departmentId: office.department.id,
+    assignmentId: office.director.assignment_id,
+  })
+  office.collaboration_targets = db.prepare("SELECT id, name FROM departments WHERE organization_id = ? AND status = 'active' AND id <> ? ORDER BY name")
+    .all(orgId(req), office.department.id)
   const publicDirector = { ...office.director }
   delete publicDirector.instructions
   delete publicDirector.delegation_policy
   return res.json({ ...office, director: publicDirector })
+})
+
+
+organizationRouter.post('/departments/:id/collaboration-requests', mutate, (req, res) => {
+  const organizationId = orgId(req)
+  const office = getDepartmentOffice(organizationId, req.params.id, req.user.id)
+  if (!office) return res.status(404).json({ error: { message: 'No existe un director departamental activo para esta oficina', type: 'department_director_not_found' } })
+  try {
+    const request = createDepartmentCollaborationRequest({
+      organizationId,
+      sourceDepartmentId: office.department.id,
+      sourceAssignmentId: office.director.assignment_id,
+      targetDepartmentId: cleanText(req.body?.target_department_id, 64),
+      userId: req.user.id,
+      title: req.body?.title,
+      justification: req.body?.justification,
+      requestedScope: req.body?.requested_scope,
+    })
+    return res.status(201).json({ request, approval_required: true })
+  } catch (error) {
+    return res.status(400).json({ error: { message: error.message || 'No se pudo crear la solicitud de colaboración', type: 'invalid_collaboration_request' } })
+  }
 })
 
 organizationRouter.post('/departments/:id/chat', mutate, async (req, res) => {
