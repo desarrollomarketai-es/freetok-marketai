@@ -24,6 +24,7 @@ export function DepartmentOffice() {
   const [memoryTitle, setMemoryTitle] = useState('')
   const [memoryContent, setMemoryContent] = useState('')
   const [memoryVisibility, setMemoryVisibility] = useState<'private' | 'shared_dgo'>('private')
+  const [memoryCategory, setMemoryCategory] = useState<'decision' | 'strategy' | 'project' | 'lesson' | 'context' | 'pending'>('context')
   const [savingMemory, setSavingMemory] = useState(false)
 
   useEffect(() => {
@@ -85,7 +86,7 @@ export function DepartmentOffice() {
     try {
       const result = await api.post<{ memory: DepartmentOfficeData['memories'][number] }>(
         `/api/organization/departments/${departmentId}/memories`,
-        { title: memoryTitle, content: memoryContent, category: 'context', visibility: memoryVisibility, confidence: 0.9 },
+        { title: memoryTitle, content: memoryContent, category: memoryCategory, visibility: memoryVisibility, confidence: 0.9 },
       )
       setOffice((current) => current ? { ...current, memories: [result.memory, ...current.memories] } : current)
       setMemoryTitle('')
@@ -305,6 +306,14 @@ export function DepartmentOffice() {
               <form onSubmit={saveMemory} className="space-y-2">
                 <input value={memoryTitle} onChange={(event) => setMemoryTitle(event.target.value)} placeholder="Título / decisión / aprendizaje" maxLength={180} className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink" />
                 <textarea value={memoryContent} onChange={(event) => setMemoryContent(event.target.value)} placeholder="Información que el director debe conservar…" rows={3} maxLength={8000} className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink" />
+                <select value={memoryCategory} onChange={(event) => setMemoryCategory(event.target.value as typeof memoryCategory)} className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink">
+                  <option value="decision">Decisión</option>
+                  <option value="strategy">Estrategia</option>
+                  <option value="project">Proyecto</option>
+                  <option value="lesson">Aprendizaje</option>
+                  <option value="context">Contexto</option>
+                  <option value="pending">Pendiente</option>
+                </select>
                 <select value={memoryVisibility} onChange={(event) => setMemoryVisibility(event.target.value as 'private' | 'shared_dgo')} className="w-full rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink">
                   <option value="private">Privada del departamento</option>
                   <option value="shared_dgo">Compartir con Dirección General</option>
