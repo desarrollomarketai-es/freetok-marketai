@@ -186,7 +186,7 @@ function createArtifact({ projectId, taskId, executionId, stepId, agentId, kind,
   return id
 }
 
-function formatToolAndWorkspaceContext({ userId, project, agent }) {
+function formatToolAndWorkspaceContext({ project, agent }) {
   const lines = []
   try {
     const workspace = resolveProjectWorkspace(project)
@@ -298,7 +298,7 @@ function buildSpecialistMessages({ userId, project, rootTask, subtask, agent, pr
   const contextBlocks = priorOutputs.map((p) => (
     `### Resultado previo [${p.key}] (${p.agent_id} — ${p.title})\n${p.output}`
   )).join('\n\n')
-  const toolCtx = formatToolAndWorkspaceContext({ userId, project, agent })
+  const toolCtx = formatToolAndWorkspaceContext({ project, agent })
   const memCtx = formatRelevantMemoryContext({
     userId,
     project,
