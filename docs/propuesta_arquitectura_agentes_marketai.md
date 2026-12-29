@@ -23,7 +23,7 @@ Para evitar ambigüedades entre lo ya operativo y la hoja de ruta de las siguien
 | **RBAC (`owner`, `operator`, `viewer`), scoping de tokens y baja de usuarios** | **Implementado** | Operativo en `server/src/lib/auth.js` y rutas protegidas (Etapa 2). |
 | **Memoria persistente (`global`, `project`, `agent`, `task`)** | **Implementado** | `MEMORY_SCOPES` admite `global`, `project`, `agent` y `task` con `organization_id` e historial inmutable `memory_history`. |
 | **Alcance de memoria `private`** | **Previsto (Etapa futura)** | **No implementado aún** en `MEMORY_SCOPES` ni en el motor de memoria. Hoy el aislamiento por usuario en scopes no globales se resuelve vía `user_id` + `organization_id`. |
-| **Base de datos de organizaciones, departamentos y asignaciones** | **Implementación inicial** | Migración `004_c1_organizational_structure`: tablas `organizations`, `departments` y `department_agent_assignments`, con claves compuestas e integridad entre organizaciones. API de gestión, organigrama inicial y UI todavía pendientes. |
+| **Base de datos de organizaciones, departamentos y asignaciones** | **Implementación inicial** | Migración `004_c1_organizational_structure`: tablas `organizations`, `departments` y `department_agent_assignments`, con claves compuestas e integridad entre organizaciones. API de gestión, organigrama inicial y pantalla `/organization` implementados; integración ejecutiva completa con el chat y el motor de delegación todavía pendiente. |
 | **Aprobaciones organizacionales compartidas entre múltiples `owner`** | **Previsto (Etapa futura)** | Hoy `approvals` filtra por `user_id`; en etapas futuras incorporará visibilidad por `organization_id`. |
 | **Controles UI de administración de estado de usuarios y scope de tokens** | **Previsto (Etapa futura)** | Los endpoints API ya están implementados; su interfaz web se incorporará en etapas posteriores. |
 
@@ -149,4 +149,4 @@ Las herramientas actuales se agrupan por nivel de riesgo:
 
 ## 6. Declaración de Alcance de la Etapa 2
 
-*Estado actualizado: el agente base `general_director_operativo` y el esquema persistente inicial de organizaciones, departamentos y asignaciones ya están incorporados en la rama de trabajo. La API, validaciones de negocio, organigrama inicial por organización, integración con el coordinador y UI administrativa continúan en desarrollo. El scope `private` sigue siendo una capacidad futura independiente.*
+*Estado actualizado: el agente base `general_director_operativo` y el esquema persistente inicial de organizaciones, departamentos y asignaciones ya están incorporados en la rama de trabajo. La API, validaciones de negocio, organigrama inicial por organización y UI `/organization` ya están implementados. Continúa pendiente integrar el chat operativo con Dirección General para que use el organigrama y delegue formalmente mediante Coordinator. El scope `private` sigue siendo una capacidad futura independiente.*
