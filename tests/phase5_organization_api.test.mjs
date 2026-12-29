@@ -230,7 +230,7 @@ test('organization API initializes and protects the executive reporting hierarch
     const sharedMemory = (await sharedMemoryResponse.json()).memory
     assert.equal(sharedMemory.visibility, 'shared_dgo')
 
-    const collaborationResearchOffice = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/office`, { headers })
+    const refreshedResearchOffice = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/office`, { headers })
     const researchMemories = (await refreshedResearchOffice.json()).memories
     assert.equal(researchMemories.length, 2)
     assert.equal(researchMemories.some((item) => item.id === privateMemory.id), true)
@@ -358,7 +358,7 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(approvedCollaboration.status, 'approved')
     assert.match(approvedCollaboration.decision_note, /no iniciar desarrollo/)
 
-    const refreshedResearchOffice = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/office`, { headers })
+    const collaborationResearchOffice = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/office`, { headers })
     const refreshedCollaborationRequests = (await collaborationResearchOffice.json()).collaboration_requests
     assert.equal(refreshedCollaborationRequests.find((item) => item.id === collaboration.id).status, 'approved')
 
