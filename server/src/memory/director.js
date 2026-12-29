@@ -294,6 +294,11 @@ export function listDepartmentReceivedCollaborationRequests({ organizationId, de
       ON current_head.id = ? AND current_head.organization_id = r.organization_id
       AND current_head.department_id = target.id
       AND current_head.enabled = 1 AND current_head.is_department_head = 1
+    JOIN department_agent_assignments source_head
+      ON source_head.id = r.source_director_assignment_id
+      AND source_head.organization_id = r.organization_id
+      AND source_head.department_id = source.id
+      AND source_head.enabled = 1 AND source_head.is_department_head = 1
     LEFT JOIN department_collaboration_responses response
       ON response.organization_id = r.organization_id AND response.request_id = r.id
     WHERE r.organization_id = ? AND r.target_department_id = ? AND r.status = 'approved'
