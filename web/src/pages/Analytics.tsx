@@ -70,12 +70,16 @@ export function Analytics() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-ink">Analítica de uso</h1>
-          <p className="text-sm text-muted">Pedidos enrutados, tasa de éxito por proveedor y tráfico reciente.</p>
-        </div>
-        <div className="flex flex-wrap gap-2">
+      <section className="relative overflow-hidden rounded-2xl border border-line bg-gradient-to-br from-[#102344] via-[#101b31] to-[#17152f] p-5 shadow-[0_24px_70px_rgba(3,10,25,0.38)] sm:p-7">
+        <div className="pointer-events-none absolute -right-16 -top-24 size-72 rounded-full bg-[#315CF5]/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 right-1/3 size-64 rounded-full bg-[#18B6A4]/10 blur-3xl" />
+        <div className="relative flex flex-wrap items-end justify-between gap-5">
+          <div className="max-w-2xl">
+            <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#78a9ff]">Inteligencia operativa · Observabilidad</p>
+            <h1 className="text-2xl font-semibold tracking-tight text-white sm:text-3xl">Centro de analítica <span className="bg-gradient-to-r from-[#7eb4ff] via-[#65d8d0] to-[#b39aff] bg-clip-text text-transparent">NEXORA</span></h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-slate-300">Rendimiento real del enrutamiento, consumo de tokens y actividad de los proveedores de IA.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
           {WINDOWS.map((w) => (
             <Button
               key={w.key}
@@ -89,8 +93,14 @@ export function Analytics() {
           <Button variant="ghost" size="sm" onClick={() => void loadSummary(WINDOWS.find((w) => w.key === winKey)!.ms)}>
             Recargar
           </Button>
+          </div>
         </div>
-      </div>
+        <div className="relative mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-white/10 pt-4 text-xs text-slate-300">
+          <span className="inline-flex items-center gap-2"><span className="size-2 rounded-full bg-[#18B6A4] shadow-[0_0_12px_#18B6A4]" /> Datos del sistema</span>
+          <span>Ventana activa: <strong className="font-semibold text-white">{WINDOWS.find((w) => w.key === winKey)?.label}</strong></span>
+          <span>Actualización bajo demanda</span>
+        </div>
+      </section>
 
       {error && <p className="rounded-lg bg-bad/12 px-3 py-2 text-sm text-bad">{error}</p>}
 
@@ -98,11 +108,11 @@ export function Analytics() {
         <EmptyState title="No se pudo cargar el resumen" body="Probá de nuevo con Recargar." />
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <Stat label="Pedidos" value={summary.requests} hint={WINDOWS.find((w) => w.key === winKey)?.label} />
-            <Stat label="Tokens" value={summary.tokens} hint="prompt + respuesta" />
-            <Stat label="Éxito" value={pct(summary.ok_rate)} />
-            <Stat label="Latencia" value={`${summary.avg_latency_ms} ms`} hint="promedio" />
+          <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+            <div className="glass-panel rounded-xl p-4"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">Pedidos enrutados</p><div className="mt-2"><Stat label="" value={summary.requests} hint={WINDOWS.find((w) => w.key === winKey)?.label} /></div><div className="mt-3 h-1 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-gradient-to-r from-[#315CF5] to-[#18B6A4]" style={{ width: summary.requests > 0 ? '100%' : '0%' }} /></div></div>
+            <div className="glass-panel rounded-xl p-4"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">Tokens procesados</p><div className="mt-2"><Stat label="" value={summary.tokens} hint="prompt + respuesta" /></div><div className="mt-3 h-1 overflow-hidden rounded-full bg-raised"><div className="h-full w-full rounded-full bg-gradient-to-r from-[#18B6A4] to-[#8B5CF6]" /></div></div>
+            <div className="glass-panel rounded-xl p-4"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">Tasa de éxito</p><div className="mt-2"><Stat label="" value={pct(summary.ok_rate)} /></div><div className="mt-3 h-1 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-gradient-to-r from-[#18B6A4] to-[#315CF5]" style={{ width: `${summary.ok_rate == null ? 0 : Math.max(0, Math.min(100, summary.ok_rate * 100))}%` }} /></div></div>
+            <div className="glass-panel rounded-xl p-4"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">Latencia promedio</p><div className="mt-2"><Stat label="" value={`${summary.avg_latency_ms} ms`} hint="respuesta del sistema" /></div><div className="mt-3 h-1 overflow-hidden rounded-full bg-raised"><div className="h-full w-2/3 rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#315CF5]" /></div></div>
           </div>
 
           {summary.requests === 0 ? (
@@ -119,8 +129,8 @@ export function Analytics() {
             />
           ) : (
             <>
-              <Card>
-                <p className="text-sm font-semibold text-ink">Por proveedor</p>
+              <Card className="glass-panel overflow-hidden">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3"><div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#69b8ff]">Distribución del tráfico</p><p className="mt-1 text-base font-semibold text-ink">Rendimiento por proveedor</p></div><span className="rounded-full border border-line bg-raised px-3 py-1 text-xs text-muted">{summary.by_provider.length} proveedores</span></div>
                 <div className="mt-3 overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
@@ -164,9 +174,8 @@ export function Analytics() {
                 </div>
               </Card>
 
-              <Card>
-                <p className="text-sm font-semibold text-ink">Pedidos recientes</p>
-                <p className="mt-1 text-xs text-muted">Últimos 50, más nuevos primero.</p>
+              <Card className="glass-panel overflow-hidden">
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-3"><div><p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[#69b8ff]">Telemetría en vivo</p><p className="mt-1 text-base font-semibold text-ink">Actividad reciente</p><p className="mt-1 text-xs text-muted">Últimos 50 pedidos, más nuevos primero.</p></div><span className="rounded-full border border-line bg-raised px-3 py-1 text-xs text-muted">{summary.recent.length} registros</span></div>
                 <div className="mt-3 overflow-x-auto">
                   <table className="w-full text-sm">
                     <thead>
