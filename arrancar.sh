@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Levanta el router FreeTok y el agente dsh. Idempotente: lo que ya está arriba, lo deja.
+# Levanta el router NEXORA y el agente dsh. Idempotente: lo que ya está arriba, lo deja.
 set -euo pipefail
 
 # El proyecto se busca a sí mismo: se puede mudar de carpeta sin tocar este archivo.
@@ -31,11 +31,11 @@ else
 fi
 
 # Sin clave válida el agente muere en el primer pedido; conviene saberlo acá.
-FREETOK_KEY=$(sed -n 's/^FREETOK_API_KEY=//p' "$CLAVE_DSH" 2>/dev/null | tail -1)
-if [ -z "$FREETOK_KEY" ]; then
-  echo "  ! falta FREETOK_API_KEY en $CLAVE_DSH — dsh no podrá llamar al router"
+NEXORA_KEY=$(sed -n 's/^NEXORA_API_KEY=//p' "$CLAVE_DSH" 2>/dev/null | tail -1)\n[ -n "$NEXORA_KEY" ] || NEXORA_KEY=$(sed -n 's/^NEXORA_API_KEY=//p' "$CLAVE_DSH" 2>/dev/null | tail -1)
+if [ -z "$NEXORA_KEY" ]; then
+  echo "  ! falta NEXORA_API_KEY en $CLAVE_DSH — dsh no podrá llamar al router"
 else
-  CODIGO=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $FREETOK_KEY" \
+  CODIGO=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $NEXORA_KEY" \
     "http://localhost:$PUERTO_API/v1/models")
   [ "$CODIGO" = 200 ] && echo "  ✓ token del router aceptado" || echo "  ! el router respondió $CODIGO al token de dsh"
 fi
