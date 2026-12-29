@@ -601,6 +601,7 @@ export { organizationContext }
 executiveRouter.post('/collaboration-projects/:projectId/approve', (req, res) => {
   const organizationId = String(req.user.organization_id || 'marketai')
   try {
+    organizationContext(organizationId)
     const updated = approveInterdepartmentalProject({
       organizationId,
       collaborationProjectId: req.params.projectId,
