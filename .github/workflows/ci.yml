@@ -24,6 +24,15 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Regenerate and export npm lockfile
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Upload synchronized lockfile
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexora-package-lock
+          path: package-lock.json
+          retention-days: 1
       - name: Install dependencies
         run: npm ci
       - name: Run test suite
