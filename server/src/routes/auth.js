@@ -34,7 +34,7 @@ authRouter.get('/config', (req, res) => {
   if (mode === 'open') canRegister = true
   else if (mode === 'invite') canRegister = Boolean(config.inviteCode)
   else if (mode === 'first_user') {
-    const count = db.prepare('SELECT COUNT(*) AS c FROM users').get(req.user.organization_id || 'marketai')?.c ?? 0
+    const count = db.prepare('SELECT COUNT(*) AS c FROM users').get()?.c ?? 0
     canRegister = count === 0
   }
   res.json({
