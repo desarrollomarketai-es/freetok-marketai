@@ -413,6 +413,33 @@ CREATE TABLE IF NOT EXISTS tasks (
   CONSTRAINT fk_tasks_agent FOREIGN KEY (assigned_agent_id) REFERENCES agents(id) ON DELETE SET NULL ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS task_recovery_proposals (
+  id                    CHAR(36) NOT NULL,
+  organization_id       VARCHAR(64) NOT NULL,
+  project_id            CHAR(36) NOT NULL,
+  task_id               CHAR(36) NOT NULL,
+  user_id                BIGINT UNSIGNED NOT NULL,
+  status                 ENUM('pending_approval','applied','rejected') NOT NULL DEFAULT 'pending_approval',
+  diagnosis              MEDIUMTEXT NOT NULL,
+  acceptance_criteria    MEDIUMTEXT NOT NULL,
+  original_json          JSON NOT NULL,
+  proposed_json          JSON NOT NULL,
+  decision_reason        TEXT NULL,
+  reviewed_by_user_id    BIGINT UNSIGNED NULL,
+  created_at             BIGINT UNSIGNED NOT NULL,
+  reviewed_at            BIGINT UNSIGNED NULL,
+  applied_at             BIGINT UNSIGNED NULL,
+  PRIMARY KEY (id),
+  KEY idx_recovery_proposals_project (organization_id, project_id, status, created_at),
+  KEY idx_recovery_proposals_task (organization_id, task_id, status),
+  CONSTRAINT fk_recovery_proposals_project FOREIGN KEY (organization_id, project_id)
+    REFERENCES projects(organization_id, id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT fk_recovery_proposals_task FOREIGN KEY (organization_id, project_id, task_id)
+    REFERENCES tasks(organization_id, project_id, id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT fk_recovery_proposals_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_recovery_proposals_reviewer FOREIGN KEY (reviewed_by_user_id) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS executions (
   id                    CHAR(36) NOT NULL,
   organization_id       VARCHAR(64) NOT NULL,
