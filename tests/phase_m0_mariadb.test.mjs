@@ -230,3 +230,32 @@ test('M0 installer and ETL preserve assignment-scoped department director memory
   assert.ok(etl.includes("'department_director_memories'"), 'ETL must migrate director memory')
   assert.ok(etl.indexOf("'department_agent_assignments'") < etl.indexOf("'department_director_memories'"))
 })
+
+
+test('Interdepartmental project schema is versioned and migrated with organization-scoped approval/task ownership', () => {
+  const migrations = fs.readFileSync(path.resolve(process.cwd(), 'server/src/persistence/migrations.js'), 'utf8')
+  const ddl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/install_nexora_m0.sql'), 'utf8')
+  const etl = fs.readFileSync(path.resolve(process.cwd(), 'scripts/etl_sqlite_to_mariadb.mjs'), 'utf8')
+  assert.match(migrations, /014_c1_interdepartmental_projects/)
+  for (const tableName of [
+    'department_collaboration_projects',
+    'department_collaboration_project_approvals',
+    'department_collaboration_project_tasks',
+  ]) {
+    assert.ok(ddl.includes(`CREATE TABLE IF NOT EXISTS ${tableName}`), `MariaDB installer must create ${tableName}`)
+    assert.ok(etl.includes(`'${tableName}'`), `ETL must migrate ${tableName}`)
+    assert.ok(migrations.includes(`CREATE TABLE IF NOT EXISTS ${tableName}`), `SQLite migration must create ${tableName}`)
+  }
+  const projectTable = ddl.match(/CREATE TABLE IF NOT EXISTS department_collaboration_projects \\(([\\s\\S]*?)\\) ENGINE=InnoDB/)
+  const approvals = ddl.match(/CREATE TABLE IF NOT EXISTS department_collaboration_project_approvals \\(([\\s\\S]*?)\\) ENGINE=InnoDB/)
+  const taskLinks = ddl.match(/CREATE TABLE IF NOT EXISTS department_collaboration_project_tasks \\(([\\s\\S]*?)\\) ENGINE=InnoDB/)
+  assert.ok(projectTable && approvals && taskLinks)
+  assert.match(projectTable[1], /FOREIGN KEY \\(organization_id, request_id\\)/)
+  assert.match(projectTable[1], /FOREIGN KEY \\(organization_id, source_department_id, source_director_assignment_id\\)/)
+  assert.match(projectTable[1], /FOREIGN KEY \\(organization_id, target_department_id, target_director_assignment_id\\)/)
+  assert.match(approvals[1], /UNIQUE KEY uq_collab_project_approval/)
+  assert.match(taskLinks[1], /FOREIGN KEY \\(organization_id, department_id, director_assignment_id\\)/)
+  assert.ok(etl.indexOf("'department_collaboration_projects'") < etl.indexOf("'tasks'"))
+  assert.ok(etl.indexOf("'tasks'") < etl.indexOf("'department_collaboration_project_approvals'"))
+  assert.ok(etl.indexOf("'tasks'") < etl.indexOf("'department_collaboration_project_tasks'"))
+})
