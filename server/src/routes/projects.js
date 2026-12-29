@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto'
+import { relative, resolve, sep } from 'node:path'
 import { Router } from 'express'
 import { db } from '../lib/db.js'
+import { WORKSPACES_DIR } from '../config.js'
 import { requireAuth, requireRole } from '../lib/auth.js'
 import { getAgentForUser } from '../agents/registry.js'
 import { validateWorkspaceRoot } from '../tools/workspace.js'
@@ -29,6 +31,38 @@ tasksRouter.use(requireAuth, requireMutateRole)
 
 export const executionsRouter = Router()
 executionsRouter.use(requireAuth, requireMutateRole)
+
+function workspacePathsOverlap(left, right) {
+  const a = resolve(left)
+  const b = resolve(right)
+  const aToB = relative(a, b)
+  const bToA = relative(b, a)
+  return a === b || (!aToB.startsWith('..' + sep) && aToB !== '..' && !relative(a, b).startsWith(sep)) ||
+    (!bToA.startsWith('..' + sep) && bToA !== '..' && !relative(b, a).startsWith(sep))
+}
+
+function validateProjectWorkspaceIsolation(workspacePath, projectId = null) {
+  const candidate = resolve(workspacePath)
+  const sharedRoot = resolve(WORKSPACES_DIR)
+  if (workspacePathsOverlap(candidate, sharedRoot)) {
+    throw Object.assign(new Error('El workspace personalizado no puede ser la raíz compartida de proyectos.'), {
+      code: 'workspace_project_isolation_required', status: 409,
+    })
+  }
+  const rows = db.prepare('SELECT id, workspace_path FROM projects WHERE (? IS NULL OR id <> ?)').all(projectId, projectId)
+  for (const row of rows) {
+    const fallbackId = String(row.id).replace(/[^a-zA-Z0-9_-]/g, '_')
+    const otherPath = row.workspace_path && String(row.workspace_path).trim()
+      ? resolve(row.workspace_path)
+      : resolve(sharedRoot, fallbackId)
+    if (workspacePathsOverlap(candidate, otherPath)) {
+      throw Object.assign(new Error('El workspace se superpone con el directorio asignado a otro proyecto.'), {
+        code: 'workspace_project_isolation_required', status: 409,
+      })
+    }
+  }
+  return candidate
+}
 
 function ownedProject(projectId, userId) {
   return db.prepare('SELECT * FROM projects WHERE id = ? AND user_id = ?').get(projectId, userId) ?? null
@@ -135,7 +169,7 @@ projectsRouter.post('/', async (req, res) => {
   let workspacePath = null
   if (typeof body.workspace_path === 'string' && body.workspace_path.trim()) {
     try {
-      workspacePath = validateWorkspaceRoot(body.workspace_path)
+      workspacePath = validateProjectWorkspaceIsolation(validateWorkspaceRoot(body.workspace_path))
     } catch (err) {
       return res.status(err.status || 403).json({ error: { message: err.message, type: err.code ?? 'invalid_workspace_path' } })
     }
@@ -219,7 +253,7 @@ projectsRouter.patch('/:id', (req, res) => {
       workspacePath = null
     } else {
       try {
-        workspacePath = validateWorkspaceRoot(body.workspace_path)
+        workspacePath = validateProjectWorkspaceIsolation(validateWorkspaceRoot(body.workspace_path), project.id)
       } catch (err) {
         return res.status(err.status || 403).json({ error: { message: err.message, type: err.code ?? 'invalid_workspace_path' } })
       }
