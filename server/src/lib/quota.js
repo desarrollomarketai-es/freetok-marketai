@@ -277,11 +277,17 @@ export function budgetStatus(userId) {
   const now = Date.now()
   const usage = db.prepare(`
     SELECT provider_id,
-           SUM(CASE WHEN created_at > ? THEN 1 ELSE 0 END) AS req_last_minute,
-           SUM(CASE WHEN created_at > ? THEN 1 ELSE 0 END) AS req_last_day,
-           SUM(CASE WHEN created_at > ? THEN COALESCE(prompt_tokens + completion_tokens, 0) ELSE 0 END) AS tok_last_day
-    FROM request_log WHERE user_id = ? OR user_id IS NULL GROUP BY provider_id
-  `).all(now - 60_000, now - DAY_MS, now - DAY_MS, userId)
+           SUM(CASE WHEN created_at > ? THEN 1 ELSE 0 END) AS shared_req_last_minute,
+           SUM(CASE WHEN created_at > ? THEN 1 ELSE 0 END) AS shared_req_last_day,
+           SUM(CASE WHEN created_at > ? THEN COALESCE(prompt_tokens + completion_tokens, 0) ELSE 0 END) AS shared_tok_last_day,
+           SUM(CASE WHEN user_id = ? AND created_at > ? THEN 1 ELSE 0 END) AS user_req_last_minute,
+           SUM(CASE WHEN user_id = ? AND created_at > ? THEN 1 ELSE 0 END) AS user_req_last_day,
+           SUM(CASE WHEN user_id = ? AND created_at > ? THEN COALESCE(prompt_tokens + completion_tokens, 0) ELSE 0 END) AS user_tok_last_day
+    FROM request_log GROUP BY provider_id
+  `).all(
+    now - 60_000, now - DAY_MS, now - DAY_MS,
+    userId, now - 60_000, userId, now - DAY_MS, userId, now - DAY_MS,
+  )
   const byProvider = new Map(usage.map((u) => [u.provider_id, u]))
 
   const limits = db.prepare(`
@@ -296,7 +302,20 @@ export function budgetStatus(userId) {
   `).all()
 
   return limits.map((row) => {
-    const used = byProvider.get(row.id) ?? { req_last_minute: 0, req_last_day: 0, tok_last_day: 0 }
+    const userKey = db.prepare('SELECT 1 FROM provider_keys WHERE user_id = ? AND provider_id = ?').get(userId, row.id)
+    const usageRow = byProvider.get(row.id)
+    const sharedTier = row.needs_key === 0 && !userKey
+    const used = sharedTier
+      ? {
+          req_last_minute: usageRow?.shared_req_last_minute ?? 0,
+          req_last_day: usageRow?.shared_req_last_day ?? 0,
+          tok_last_day: usageRow?.shared_tok_last_day ?? 0,
+        }
+      : {
+          req_last_minute: usageRow?.user_req_last_minute ?? 0,
+          req_last_day: usageRow?.user_req_last_day ?? 0,
+          tok_last_day: usageRow?.user_tok_last_day ?? 0,
+        }
     const dimensions = []
     if (row.rpm) {
       dimensions.push({
@@ -322,7 +341,6 @@ export function budgetStatus(userId) {
         resets_at: nextUtcMidnight(now),
       })
     }
-    const userKey = db.prepare('SELECT 1 FROM provider_keys WHERE user_id = ? AND provider_id = ?').get(userId, row.id)
     const reported = getQuota(row.id, { userId, keyed: Boolean(userKey) })
     const state = getState(row.id, { userId, keyed: Boolean(userKey) })
     const parkedUntil = state?.parked_until ?? null
