@@ -373,9 +373,10 @@ export function Chat() {
   const activeProfile = profiles.find((p) => p.id === profile)
 
   return (
-    <div className="flex h-[calc(100vh-8.5rem)] gap-5">
-      <aside className="flex w-64 shrink-0 flex-col gap-3">
-        <Button size="sm" onClick={startConversation} variant="outline">Nueva conversación</Button>
+    <div className="flex h-[calc(100vh-8.5rem)] min-h-[560px] gap-4">
+      <aside className="flex w-64 shrink-0 flex-col gap-3 rounded-2xl border border-white/[0.08] bg-gradient-to-b from-surface/95 to-raised/70 p-3 shadow-[0_18px_50px_-35px_rgba(49,92,245,0.4)] backdrop-blur-xl">
+        <div className="px-1 pb-1"><p className="text-[10px] font-bold uppercase tracking-[0.22em] text-turquoise">NEXORA / IA</p><h1 className="mt-1 text-lg font-bold tracking-tight text-ink">Chat inteligente</h1><p className="mt-1 text-xs text-muted">{conversations.length} conversaciones guardadas</p></div>
+        <Button size="sm" onClick={startConversation} variant="outline" className="w-full border-blue/30 bg-blue/10 text-blue-100 hover:bg-blue/20">＋ Nueva conversación</Button>
         <div className="scrollbar-thin min-h-0 flex-1 space-y-1 overflow-y-auto pr-1">
           {conversations.length === 0 && <p className="px-1 text-xs text-muted">Sin conversaciones todavía.</p>}
           {conversations.map((c) => {
@@ -469,8 +470,8 @@ export function Chat() {
         </div>
       </aside>
 
-      <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-line bg-surface">
-        <div className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-2.5">
+      <section className="flex min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-gradient-to-b from-surface/95 via-surface/90 to-raised/60 shadow-[0_22px_60px_-38px_rgba(49,92,245,0.4)] backdrop-blur-xl">
+        <div className="flex flex-wrap items-center gap-2 border-b border-white/[0.08] bg-gradient-to-r from-blue/10 via-transparent to-violet/10 px-4 py-3">
           <select
             aria-label="Modelo"
             value={model}
@@ -742,7 +743,7 @@ export function Chat() {
           )}
         </div>
 
-        <div className="border-t border-line p-3">
+        <div className="border-t border-white/[0.08] bg-surface/70 p-3">
           <form
             onSubmit={(e) => { e.preventDefault(); void send() }}
             className="flex items-end gap-2"
