@@ -371,6 +371,20 @@ organizationRouter.patch('/assignments/:id', mutate, (req, res) => {
   if (createsReportingCycle(organizationId, existing.id, reportsToId)) {
     return res.status(400).json({ error: { message: 'La relación crearía un ciclo de dependencia entre agentes', type: 'reporting_cycle' } })
   }
+  if (existing.is_department_head && !isHead && db.prepare(`
+    SELECT 1 FROM department_agent_assignments
+    WHERE organization_id = ? AND department_id = ? AND id <> ? AND enabled = 1
+    LIMIT 1
+  `).get(organizationId, existing.department_id, existing.id)) {
+    return res.status(409).json({ error: { message: 'Reasigná primero los especialistas del departamento antes de quitar su responsable.', type: 'assignment_has_reports' } })
+  }
+  if (existing.enabled && !enabled && db.prepare(`
+    SELECT 1 FROM department_agent_assignments
+    WHERE organization_id = ? AND reports_to_assignment_id = ? AND enabled = 1
+    LIMIT 1
+  `).get(organizationId, existing.id)) {
+    return res.status(409).json({ error: { message: 'Hay asignaciones activas que reportan a este responsable; reasignalas antes de deshabilitarlo.', type: 'assignment_has_reports' } })
+  }
   try {
     db.prepare(`
       UPDATE department_agent_assignments
