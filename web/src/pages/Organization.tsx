@@ -155,7 +155,7 @@ export function Organization() {
                     <h2 className="text-sm font-semibold text-ink">{department.name}</h2>
                     <p className="mt-1 text-xs text-muted">{department.description || 'Sin descripción'}</p>
                   </div>
-                  <Badge color={department.status === 'active' ? 'success' : 'secondary'}>{department.status === 'active' ? 'Activo' : 'Inactivo'}</Badge>
+                  <Badge tone={department.status === 'active' ? 'ok' : 'neutral'}>{department.status === 'active' ? 'Activo' : 'Inactivo'}</Badge>
                 </div>
                 <p className="text-[11px] text-muted">
                   {department.parent_name ? `Reporta a: ${department.parent_name}` : 'Área raíz'}
