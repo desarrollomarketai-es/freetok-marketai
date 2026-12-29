@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawnSync } from 'node:child_process'
@@ -11,6 +11,7 @@ test('organizational migration creates scoped departments and agent assignments 
     const script = `
       import assert from 'node:assert/strict'
       import { db, dbAdapter } from './server/src/lib/db.js'
+      import { readFileSync } from 'node:fs'
       import { seedAgents } from './server/src/agents/registry.js'
       import { C1_MIGRATIONS, runMigrations } from './server/src/persistence/migrations.js'
 
