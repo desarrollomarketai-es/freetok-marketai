@@ -11,7 +11,8 @@ import mysql from 'mysql2/promise'
  */
 
 async function runEtl() {
-  const sqliteDbPath = process.env.SQLITE_DB_PATH || path.resolve(process.cwd(), 'data/nexora.db')
+  const sqliteDataDir = process.env.FREETOK_DATA || path.resolve(process.cwd(), 'data')
+  const sqliteDbPath = process.env.SQLITE_DB_PATH || path.resolve(sqliteDataDir, 'freetok.db')
   const mariadbConfig = {
     host: process.env.MARIADB_HOST || 'localhost',
     port: Number(process.env.MARIADB_PORT || 3306),
@@ -25,8 +26,7 @@ async function runEtl() {
   console.log(`[ETL] Starting migration from SQLite (${sqliteDbPath}) to MariaDB (${mariadbConfig.database}@${mariadbConfig.host})...`)
 
   if (!fs.existsSync(sqliteDbPath)) {
-    console.log(`[ETL] SQLite database not found at ${sqliteDbPath}. Initializing empty migration dry-run or skipping...`)
-    return
+    throw new Error(`ETL_SOURCE_NOT_FOUND: no existe la base SQLite de NEXORA en "${sqliteDbPath}". Definí SQLITE_DB_PATH si la ubicación es distinta. No se conectó a MariaDB ni se modificaron datos.`)
   }
 
   const sqlite = new DatabaseSync(sqliteDbPath)
