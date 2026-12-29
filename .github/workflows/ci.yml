@@ -10,7 +10,7 @@ on:
       - refactor/nexora-identity
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   verify:
@@ -27,6 +27,15 @@ jobs:
       - name: Regenerate and export npm lockfile
         run: |
           npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Commit synchronized npm lockfile
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(nexora): synchronize npm lockfile"
+            git push
+          fi
       - name: Upload synchronized lockfile
         uses: actions/upload-artifact@v4
         with:
