@@ -184,7 +184,7 @@ async function waitForHealth(baseUrl) {
     } catch { /* wait */ }
     await new Promise((r) => setTimeout(r, 100))
   }
-  throw new Error('FreeTok server did not start in time')
+  throw new Error('NEXORA server did not start in time')
 }
 
 function cookieFrom(res) {
@@ -206,7 +206,7 @@ async function pollExecution(baseUrl, cookie, executionId, timeoutMs = 10_000) {
 }
 
 test('Fase 2: Sistema multiagente real (agentes, proyectos, planificación, delegación, reintentos, fallos y consolidación)', async (t) => {
-  const dataDir = mkdtempSync(join(tmpdir(), 'freetok-phase2-'))
+  const dataDir = mkdtempSync(join(tmpdir(), 'nexora-phase2-'))
   const mock = await startMockAgentUpstream()
   const serverPort = 4100 + Math.floor(Math.random() * 400)
   const baseUrl = `http://127.0.0.1:${serverPort}`
@@ -215,8 +215,8 @@ test('Fase 2: Sistema multiagente real (agentes, proyectos, planificación, dele
     env: {
       ...process.env,
       PORT: String(serverPort),
-      FREETOK_DATA: dataDir,
-      FREETOK_AGENT_RETRY_DELAY_MS: '20',
+      NEXORA_DATA: dataDir,
+      NEXORA_AGENT_RETRY_DELAY_MS: '20',
       WEB_ORIGIN: baseUrl,
     },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -287,7 +287,7 @@ test('Fase 2: Sistema multiagente real (agentes, proyectos, planificación, dele
   // 3. Register a controlled mock provider WITH API key in the real AES-256-GCM vault
   // to verify agents seamlessly route through existing router + vault without real external keys.
   const { DatabaseSync } = await import('node:sqlite')
-  const testDb = new DatabaseSync(join(dataDir, 'freetok.db'))
+  const testDb = new DatabaseSync(join(dataDir, 'nexora.db'))
   testDb.exec(`
     UPDATE providers SET enabled = 0 WHERE source = 'builtin';
     INSERT INTO providers (id, name, base_url, needs_key, keyless_chat, enabled, source, cost_tier, rpm)
