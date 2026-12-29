@@ -9,7 +9,7 @@ NEXORA actúa como el **Sistema Operativo Central de Inteligencia Artificial de 
 - Catálogo de herramientas seguras con aprobación humana y ejecución controlada.
 - Orquestación de proyectos complejos mediante grafos acíclicos (DAG) de subtareas delegadas.
 
-MarketAI **no depende de ningún framework o runner externo** (como ECC u OpenCode). El núcleo propio sobre Node.js y SQLite/WAL es autosuficiente; OpenCode permanece exclusivamente como integración opcional y aislada.
+NEXORA **no depende de frameworks ni runners externos de agentes**. El motor nativo sobre Node.js es responsable del registro, la ejecución, la memoria, las herramientas, los permisos y la supervisión de sus agentes.
 
 ### Diferenciación entre Capacidades Actuales y Futuras
 
@@ -60,7 +60,7 @@ La estructura organizacional de MarketAI se ordena ejecutivamente en **cinco gra
 1. **Dirección y Estrategia (Gobernanza):**
    - **Funciones:** Planificación estratégica, alineación de OKRs, auditoría de calidad y cumplimiento, y consolidación ejecutiva.
    - **Base actual reutilizable:** `coordinator`, `planner`, `reporting`, `reviewer`.
-   - **Crecimiento futuro:** Agentes de Dirección General y Auditoría Organizacional con acceso de lectura sobre memoria `global`, `project` y `agent` (escritura `global` siempre sujeta a rol/aprobación `owner`).
+   - **Pendiente de implementación:** Dirección General Operativa y Auditoría Organizacional con acceso de lectura sobre memoria `global`, `project` y `agent` (escritura `global` siempre sujeta a rol/aprobación `owner`).
 
 2. **Producto, Desarrollo e Investigación (Capacidad técnica y conocimiento):**
    - **Producto:** Definición de roadmap, especificaciones funcionales, priorización de backlog y métricas de adopción.
@@ -137,7 +137,7 @@ El sistema de coordinación ya operativo funciona bajo un patrón **Leader-Follo
 ## 5. Catálogo de Herramientas y Seguridad (Implementado)
 
 Las herramientas actuales se agrupan por nivel de riesgo:
-- **Lectura e Inspección (Seguras):** `list_files`, `read_file`, `search_files`, `git_status`, `git_diff`, `git_log`, `git_branches`, `memory_search`, `ecc_catalog`.
+- **Lectura e Inspección (Seguras):** `list_files`, `read_file`, `search_files`, `git_status`, `git_diff`, `git_log`, `git_branches`, `memory_search`.
 - **Modificación / Operación Controlada (Sensibles):** `write_file`, `patch_file`, `git_stage`, `test_runner`, `web_search`, `web_fetch`, `memory_save` (en alcances no globales).
 - **Acciones Críticas (Aprobación Obligatoria):**
   - `delete_file` y `git_commit`: Siempre requieren aprobación humana.
@@ -149,4 +149,4 @@ Las herramientas actuales se agrupan por nivel de riesgo:
 
 ## 6. Declaración de Alcance de la Etapa 2
 
-*Este documento define la arquitectura objetivo y su correspondencia exacta con la base técnica actual al cierre de la Etapa 2. La implementación de los nuevos departamentos (Marketing, Ventas, Investigación, Atención al Cliente, Producto, Administración/Finanzas) y del futuro scope `private` NO ha comenzado ni ha sido alterada en el código, quedando reservada para etapas posteriores previa aprobación.*
+*Este documento define la arquitectura objetivo y su correspondencia exacta con la base técnica actual al cierre de la Etapa 2. La implementación de la jerarquía formal (Dirección General Operativa, direcciones departamentales y equipos de Marketing, Ventas, Investigación, Atención al Cliente, Producto, Administración/Finanzas) y del futuro scope `private` NO ha comenzado ni ha sido alterada en el código, quedando reservada para etapas posteriores previa aprobación.*
