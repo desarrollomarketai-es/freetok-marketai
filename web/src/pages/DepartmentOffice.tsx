@@ -309,7 +309,7 @@ export function DepartmentOffice() {
                   <option value="private">Privada del departamento</option>
                   <option value="shared_dgo">Compartir con Dirección General</option>
                 </select>
-                <Button type="submit" size="sm" loading={savingMemory} disabled={!memoryTitle.trim() || !memoryContent.trim()} block>Guardar memoria</Button>
+                <Button type="submit" size="sm" loading={savingMemory} disabled={!memoryTitle.trim() || !memoryContent.trim()}>Guardar memoria</Button>
               </form>
             )}
             <div className="space-y-2">
