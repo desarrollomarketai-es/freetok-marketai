@@ -12,7 +12,13 @@ import mysql from 'mysql2/promise'
 
 async function runEtl() {
   const sqliteDataDir = process.env.NEXORA_DATA || process.env.FREETOK_DATA || path.resolve(process.cwd(), 'data')
-  const sqliteDbPath = process.env.SQLITE_DB_PATH || path.resolve(sqliteDataDir, fs.existsSync(path.resolve(sqliteDataDir, 'nexora.db')) ? 'nexora.db' : 'freetok.db')
+  const nexoraDbPath = path.resolve(sqliteDataDir, 'nexora.db')
+  const legacyDbPath = path.resolve(sqliteDataDir, 'freetok.db')
+  const legacyDataEnv = !process.env.NEXORA_DATA && Boolean(process.env.FREETOK_DATA)
+  const defaultSqliteDbPath = fs.existsSync(nexoraDbPath)
+    ? nexoraDbPath
+    : (fs.existsSync(legacyDbPath) || legacyDataEnv ? legacyDbPath : nexoraDbPath)
+  const sqliteDbPath = process.env.SQLITE_DB_PATH || process.env.NEXORA_DB_FILE || defaultSqliteDbPath
   const mariadbConfig = {
     host: process.env.MARIADB_HOST || 'localhost',
     port: Number(process.env.MARIADB_PORT || 3306),
