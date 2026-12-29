@@ -121,7 +121,7 @@ export function userFromApiToken(token) {
 }
 
 export function requireAuth(req, res, next) {
-  const user = userFromSession(req.cookies?.ftk_session)
+  const user = userFromSession((req.cookies?.[SESSION_COOKIE] || req.cookies?.ftk_session))
   if (!user) return res.status(401).json({ error: { message: 'Authentication required', type: 'authentication_error' } })
   if (user.status === 'disabled') {
     return res.status(403).json({ error: { message: 'Tu cuenta ha sido desactivada', type: 'account_disabled' } })
@@ -159,7 +159,7 @@ export function requireRole(...allowedRoles) {
 export function requireApiAuth(req, res, next) {
   const header = req.get('authorization') || ''
   const bearer = header.startsWith('Bearer ') ? header.slice(7).trim() : null
-  const user = userFromSession(req.cookies?.ftk_session) || userFromApiToken(bearer)
+  const user = userFromSession((req.cookies?.[SESSION_COOKIE] || req.cookies?.ftk_session)) || userFromApiToken(bearer)
   if (!user) return res.status(401).json({ error: { message: 'Authentication required', type: 'authentication_error' } })
   if (user.status === 'disabled') {
     return res.status(403).json({ error: { message: 'Tu cuenta ha sido desactivada', type: 'account_disabled' } })
@@ -168,7 +168,7 @@ export function requireApiAuth(req, res, next) {
   next()
 }
 
-export const SESSION_COOKIE = 'ftk_session'
+export const SESSION_COOKIE = 'nexora_session'
 
 export function isHttpsRequest(req) {
   return Boolean(req?.secure || req?.get?.('x-forwarded-proto') === 'https')
@@ -186,5 +186,5 @@ export function sessionCookie(token, expires_at, secure = false) {
 }
 
 export function clearCookie(secure = false) {
-  return `${SESSION_COOKIE}=; HttpOnly; ${secure ? 'SameSite=None; Secure; ' : 'SameSite=Lax; '}Path=/; Max-Age=0`
+  const attributes = `; HttpOnly; ${secure ? 'SameSite=None; Secure; ' : 'SameSite=Lax; '}Path=/; Max-Age=0`\n  return [`${SESSION_COOKIE}=${attributes}`, `ftk_session=${attributes}`]
 }
