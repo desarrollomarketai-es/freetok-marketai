@@ -194,7 +194,8 @@ export function Providers() {
     <div className="space-y-7 pb-8">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-turquoise/25 bg-turquoise/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[.2em] text-turquoise">Infraestructura inteligente · IA</div>\n          <h1 className="text-3xl font-black tracking-tight text-ink md:text-4xl">Proveedores <span className="brand-text">de IA</span></h1>
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-turquoise/25 bg-turquoise/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[.2em] text-turquoise">Infraestructura inteligente · IA</div>
+          <h1 className="text-3xl font-black tracking-tight text-ink md:text-4xl">Proveedores <span className="brand-text">de IA</span></h1>
           <p className="text-sm text-muted">
             Configurá las claves para habilitar el enrutado. Sin clave, un proveedor sólo funciona si es 100% gratuito.
           </p>
