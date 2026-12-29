@@ -4,11 +4,11 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>FreeTok · Router de LLMs gratuitos</title>
+    <title>NEXORA · Inteligencia operativa</title>
     <script>
       // Runs before first paint so the theme never flashes the wrong background.
       try {
-        const theme = localStorage.getItem('freetok.theme')
+        const theme = localStorage.getItem('nexora.theme') ?? localStorage.getItem('freetok.theme')
         const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches
         const dark = theme === 'dark' || (theme !== 'light' && prefersDark)
         if (dark) document.documentElement.classList.add('dark')
