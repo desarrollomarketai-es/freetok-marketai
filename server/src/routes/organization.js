@@ -5,6 +5,7 @@ import { requireAuth, requireRole } from '../lib/auth.js'
 import { getAgentForUser } from '../agents/registry.js'
 import { runAgentTurn } from '../agents/runner.js'
 import { approveProjectPlan, planProject, startProjectExecution } from '../agents/coordinator.js'
+import { createInterdepartmentalProject, getInterdepartmentalProject, saveInterdepartmentalProjectPlan, approveInterdepartmentalProject } from '../memory/collaboration-projects.js'
 import { archiveDirectorMemory, createDepartmentCollaborationRequest, createDepartmentReport, createDirectorMemory, createDirectorMemoryProposal, listDepartmentCollaborationRequests, listDepartmentReceivedCollaborationRequests, listDepartmentReports, listDirectorMemories, listDirectorMemoryProposals, publishDepartmentReport, respondToDepartmentCollaborationRequest, reviewDirectorMemoryProposal } from '../memory/director.js'
 
 export const organizationRouter = Router()
@@ -560,6 +561,83 @@ organizationRouter.post('/departments/:id/received-collaboration-requests/:reque
     return res.json({ response })
   } catch (error) {
     return res.status(409).json({ error: { message: error.message || 'No se pudo registrar la respuesta del departamento receptor', type: 'collaboration_response_conflict' } })
+  }
+})
+
+
+organizationRouter.post('/departments/:id/collaboration-requests/:requestId/project', mutate, (req, res) => {
+  const organizationId = orgId(req)
+  const office = getDepartmentOffice(organizationId, req.params.id, req.user.id)
+  if (!office) return res.status(404).json({ error: { message: 'Oficina departamental no encontrada', type: 'department_director_not_found' } })
+  const request = db.prepare('SELECT * FROM department_collaboration_requests WHERE id = ? AND organization_id = ? AND source_department_id = ?')
+    .get(req.params.requestId, organizationId, office.department.id)
+  if (!request) return res.status(404).json({ error: { message: 'Solicitud de colaboración no encontrada en esta oficina', type: 'collaboration_request_not_found' } })
+  const name = cleanText(req.body?.name, 120)
+  const objective = cleanText(req.body?.objective, 4000)
+  if (!name || !objective) return res.status(400).json({ error: { message: 'Nombre y objetivo son obligatorios', type: 'invalid_project' } })
+  const projectId = randomUUID()
+  const now = Date.now()
+  try {
+    db.prepare(`
+      INSERT INTO projects (id, organization_id, user_id, name, objective, context_text, mode, plan_status, status,
+        default_model, default_profile, workspace_path, workspace_policy_json, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, 'auto', 'draft', 'active', NULL, NULL, NULL, '{}', ?, ?)
+    `).run(projectId, organizationId, req.user.id, name, objective, request.requested_scope, now, now)
+    const collaborationProject = createInterdepartmentalProject({
+      organizationId, requestId: request.id, projectId, userId: req.user.id,
+    })
+    return res.status(201).json({ collaboration_project: getInterdepartmentalProject(organizationId, collaborationProject.id) })
+  } catch (error) {
+    db.prepare('DELETE FROM projects WHERE id = ? AND organization_id = ? AND user_id = ?').run(projectId, organizationId, req.user.id)
+    return res.status(409).json({ error: { message: error.message || 'No se pudo crear el proyecto conjunto', type: 'collaboration_project_not_ready' } })
+  }
+})
+
+organizationRouter.get('/departments/:id/collaboration-projects/:projectId', (req, res) => {
+  const office = getDepartmentOffice(orgId(req), req.params.id, req.user.id)
+  if (!office) return res.status(404).json({ error: { message: 'Oficina departamental no encontrada', type: 'department_director_not_found' } })
+  const project = getInterdepartmentalProject(orgId(req), req.params.projectId)
+  if (!project || ![project.source_department_id, project.target_department_id].includes(office.department.id)) {
+    return res.status(404).json({ error: { message: 'Proyecto conjunto no encontrado en esta oficina', type: 'collaboration_project_not_found' } })
+  }
+  return res.json({ collaboration_project: project })
+})
+
+organizationRouter.patch('/departments/:id/collaboration-projects/:projectId/plan', mutate, (req, res) => {
+  const organizationId = orgId(req)
+  const office = getDepartmentOffice(organizationId, req.params.id, req.user.id)
+  if (!office) return res.status(404).json({ error: { message: 'Oficina departamental no encontrada', type: 'department_director_not_found' } })
+  const current = getInterdepartmentalProject(organizationId, req.params.projectId)
+  if (!current || current.source_department_id !== office.department.id) {
+    return res.status(404).json({ error: { message: 'Solo la oficina de origen puede preparar el plan', type: 'collaboration_project_not_found' } })
+  }
+  try {
+    const updated = saveInterdepartmentalProjectPlan({
+      organizationId, collaborationProjectId: req.params.projectId, plan: req.body?.plan, userId: req.user.id,
+    })
+    return res.json({ collaboration_project: getInterdepartmentalProject(organizationId, updated.id) })
+  } catch (error) {
+    return res.status(409).json({ error: { message: error.message || 'No se pudo guardar el plan', type: 'collaboration_plan_invalid' } })
+  }
+})
+
+organizationRouter.post('/departments/:id/collaboration-projects/:projectId/approve', mutate, (req, res) => {
+  const organizationId = orgId(req)
+  const office = getDepartmentOffice(organizationId, req.params.id, req.user.id)
+  if (!office) return res.status(404).json({ error: { message: 'Oficina departamental no encontrada', type: 'department_director_not_found' } })
+  const project = getInterdepartmentalProject(organizationId, req.params.projectId)
+  if (!project) return res.status(404).json({ error: { message: 'Proyecto conjunto no encontrado', type: 'collaboration_project_not_found' } })
+  const stage = project.source_department_id === office.department.id ? 'source'
+    : project.target_department_id === office.department.id ? 'target' : null
+  if (!stage) return res.status(403).json({ error: { message: 'Esta oficina no participa en el proyecto', type: 'collaboration_project_forbidden' } })
+  try {
+    const updated = approveInterdepartmentalProject({
+      organizationId, collaborationProjectId: req.params.projectId, stage,
+      decision: req.body?.decision, note: req.body?.note, userId: req.user.id,
+    })
+    return res.json({ collaboration_project: getInterdepartmentalProject(organizationId, updated.id) })
+  } catch (error) {
+    return res.status(409).json({ error: { message: error.message || 'No se pudo registrar la aprobación', type: 'collaboration_approval_conflict' } })
   }
 })
 
