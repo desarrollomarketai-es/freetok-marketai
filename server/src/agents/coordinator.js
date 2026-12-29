@@ -1492,7 +1492,7 @@ function parseProjectPlanStructure(parsed, enabledAgents) {
  * resolves models/profiles via the existing router, and saves a DRAFT plan awaiting explicit user approval.
  * NEVER auto-executes tasks.
  */
-export async function planProject({ userId, project, model = null, profile = null }) {
+export async function planProject({ userId, project, model = null, profile = null, allowedAgentIds = null }) {
   const coordinator = getAgentForUser('coordinator', userId)
   if (!coordinator || !coordinator.enabled) {
     throw new AgentStepError('El agente Coordinator no está habilitado', { code: 'coordinator_disabled', status: 400 })
@@ -1504,7 +1504,17 @@ export async function planProject({ userId, project, model = null, profile = nul
     throw new AgentStepError('Ya hay una ejecución o planificación en curso en este proyecto', { code: 'conflict', status: 409 })
   }
 
-  const enabledAgents = listAgentsForUser(userId, { onlyEnabled: true })
+  const allEnabledAgents = listAgentsForUser(userId, { onlyEnabled: true })
+  const allowedSet = Array.isArray(allowedAgentIds) ? new Set(allowedAgentIds.map(String)) : null
+  const enabledAgents = allowedSet
+    ? allEnabledAgents.filter((agent) => agent.id === 'coordinator' || (agent.id !== 'general_director_operativo' && allowedSet.has(agent.id)))
+    : allEnabledAgents
+  if (allowedSet && !enabledAgents.some((agent) => agent.id !== 'coordinator')) {
+    throw new AgentStepError('No hay especialistas habilitados y asignados en el organigrama para preparar este plan', {
+      code: 'no_assigned_specialists',
+      status: 409,
+    })
+  }
   const agentMap = new Map(enabledAgents.map((a) => [a.id, a]))
   const agentReadiness = new Map()
   for (const ag of enabledAgents) {
