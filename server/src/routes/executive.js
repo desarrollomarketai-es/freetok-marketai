@@ -337,7 +337,7 @@ executiveRouter.post('/projects/:projectId/recovery-proposals', (req, res) => {
   }
 
   const agentId = proposedAgentId || task.assigned_agent_id
-  if (agentId) {
+  if (proposedAgentId) {
     const eligible = db.prepare(`
       SELECT a.id
       FROM agents a
@@ -421,9 +421,10 @@ executiveRouter.post('/recovery-proposals/:proposalId/decision', requireRole('ow
   }
 
   const agentId = proposed.assigned_agent_id
+  const agentChanged = agentId !== original.assigned_agent_id
   const agent = agentId ? getAgentForUser(agentId, req.user.id) : null
   if (agentId && !agent) return res.status(409).json({ error: { message: 'El agente propuesto ya no está disponible', type: 'recovery_agent_unavailable' } })
-  if (agentId) {
+  if (agentChanged && agentId) {
     const eligible = db.prepare(`
       SELECT 1
       FROM department_agent_assignments da
