@@ -949,6 +949,14 @@ test('C1 Etapa 1 cierre: HTTP baja lógica, rollback 003, cascadas completas, re
   const adapter = openSqliteAdapter(join(extRoot, 'full.db'))
   adapter.exec(`
     CREATE TABLE users (id INTEGER PRIMARY KEY AUTOINCREMENT, email TEXT NOT NULL UNIQUE, password_hash TEXT NOT NULL, created_at INTEGER NOT NULL);
+    CREATE TABLE conversations (
+      id TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT,
+      model TEXT,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
     CREATE TABLE api_tokens (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, token_hash TEXT NOT NULL UNIQUE, prefix TEXT NOT NULL, name TEXT, created_at INTEGER NOT NULL, last_used_at INTEGER);
     CREATE TABLE agents (id TEXT PRIMARY KEY);
     CREATE TABLE projects (id TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, name TEXT NOT NULL, objective TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
