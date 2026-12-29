@@ -287,10 +287,10 @@ export function ExecutiveChat() {
   }
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-7rem)] max-w-5xl flex-col">
+    <div className="mx-auto flex h-[calc(100vh-7rem)] max-w-6xl flex-col">
       <div className="mb-5 flex items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-accent">NEXORA · Centro de mando</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue">NEXORA · Centro de mando</p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">Dirección General Operativa</h1>
           <p className="mt-1 text-sm text-muted">Conversación ejecutiva conectada al organigrama vigente de la organización.</p>
         </div>
@@ -298,7 +298,7 @@ export function ExecutiveChat() {
       </div>
 
       {departmentReports.length > 0 && (
-        <section className="mb-3 rounded-2xl border border-line bg-surface p-4">
+        <section className="mb-3 rounded-2xl border border-line/90 bg-surface/85 p-4 shadow-[0_14px_40px_-30px_rgba(0,0,0,0.55)] backdrop-blur-sm">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-ink">Informes de los departamentos</h2>
@@ -308,7 +308,7 @@ export function ExecutiveChat() {
           </div>
           <div className="mt-3 max-h-48 space-y-2 overflow-y-auto">
             {departmentReports.slice(0, 12).map((report) => (
-              <details key={report.id} className="rounded-lg border border-line bg-raised p-3">
+              <details key={report.id} className="rounded-xl border border-line bg-raised/65 p-3">
                 <summary className="cursor-pointer text-xs font-medium text-ink">
                   {report.department_name} · {report.title}
                   <span className="ml-2 text-[10px] text-muted">{report.priority}</span>
@@ -324,7 +324,7 @@ export function ExecutiveChat() {
 
 
       {collaborationRequests.length > 0 && (
-        <section className="mb-3 rounded-2xl border border-line bg-surface p-4">
+        <section className="mb-3 rounded-2xl border border-line/90 bg-surface/85 p-4 shadow-[0_14px_40px_-30px_rgba(0,0,0,0.55)] backdrop-blur-sm">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-ink">Solicitudes de colaboración interdepartamental</h2>
@@ -334,7 +334,7 @@ export function ExecutiveChat() {
           </div>
           <div className="mt-3 max-h-72 space-y-2 overflow-y-auto">
             {collaborationRequests.map((request) => (
-              <div key={request.id} className="rounded-lg border border-line bg-raised p-3">
+              <div key={request.id} className="rounded-xl border border-line bg-raised/65 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-semibold text-ink">{request.source_department_name} → {request.target_department_name}</p>
                   <span className="rounded-full border border-line px-2 py-1 text-[10px] text-muted">{request.status === 'pending' ? 'Pendiente' : request.status === 'approved' ? 'Autorizada' : request.status === 'rejected' ? 'Rechazada' : 'Cancelada'}</span>
@@ -362,7 +362,7 @@ export function ExecutiveChat() {
       )}
 
       {jointProjects.length > 0 && (
-        <section className="mb-3 rounded-2xl border border-line bg-surface p-4">
+        <section className="mb-3 rounded-2xl border border-line/90 bg-surface/85 p-4 shadow-[0_14px_40px_-30px_rgba(0,0,0,0.55)] backdrop-blur-sm">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-ink">Proyectos conjuntos interdepartamentales</h2>
@@ -377,7 +377,7 @@ export function ExecutiveChat() {
               const canPause = Boolean(project.execution?.id && ['queued', 'planning', 'running', 'consolidating'].includes(executionStatus || ''))
               const canResume = Boolean(project.execution?.id && ['paused', 'waiting_approval', 'failed', 'cancelled'].includes(executionStatus || ''))
               return (
-                <div key={project.id} className="rounded-lg border border-line bg-raised p-3">
+                <div key={project.id} className="rounded-xl border border-line bg-raised/65 p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-semibold text-ink">{project.project_name}</p>
                     <span className="rounded-full border border-line px-2 py-1 text-[10px] text-muted">{project.status === 'ready' ? 'Aprobado para ejecución' : project.status}</span>
@@ -397,7 +397,7 @@ export function ExecutiveChat() {
           </div>
         </section>
       )}
-      <div className="flex-1 space-y-4 overflow-y-auto rounded-2xl border border-line bg-surface p-5">
+      <div className="flex-1 space-y-4 overflow-y-auto rounded-2xl border border-line/90 bg-surface/85 p-5 shadow-[0_14px_40px_-30px_rgba(0,0,0,0.55)] backdrop-blur-sm">
         {messages.length === 0 && (
           <div className="mx-auto mt-16 max-w-xl text-center">
             <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-raised text-xl">✦</div>
@@ -407,8 +407,8 @@ export function ExecutiveChat() {
         )}
         {messages.map((message, index) => (
           <div key={`${index}-${message.role}`} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[85%] rounded-2xl px-4 py-3 ${message.role === 'user' ? 'bg-accent text-white' : 'border border-line bg-raised text-ink'}`}>
-              {message.role === 'assistant' && <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-accent">Directora General Operativa</p>}
+            <div className={`max-w-[85%] rounded-2xl px-4 py-3 ${message.role === 'user' ? 'bg-gradient-to-br from-blue to-[#18b6a4] text-white shadow-lg shadow-blue/15' : 'border border-line bg-raised text-ink'}`}>
+              {message.role === 'assistant' && <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-blue">Directora General Operativa</p>}
               <p className="whitespace-pre-wrap text-sm leading-6">{message.content}</p>
             </div>
           </div>
@@ -417,34 +417,34 @@ export function ExecutiveChat() {
       </div>
 
       {plan && execution && typeof execution.failed_steps === 'number' && execution.failed_steps > 0 && ['failed', 'paused', 'cancelled', 'completed'].includes(execution.status) && (
-        <section className="mt-4 rounded-2xl border border-line bg-surface p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-accent">Recuperación supervisada</p>
+        <section className="mt-4 rounded-2xl border border-line/90 bg-surface/85 p-4 shadow-[0_14px_40px_-30px_rgba(0,0,0,0.55)] backdrop-blur-sm">
+          <p className="text-xs font-semibold uppercase tracking-wide text-blue">Recuperación supervisada</p>
           <p className="mt-1 text-sm text-muted">Convertí el diagnóstico de Dirección en una propuesta registrada. La aprobación aplica los cambios, pero nunca inicia la ejecución.</p>
           <form className="mt-3 grid gap-3" onSubmit={(event) => { event.preventDefault(); void submitRecoveryProposal() }}>
             <label className="grid gap-1 text-xs font-medium text-muted">Tarea afectada
-              <select value={recoveryTaskId} onChange={(event) => setRecoveryTaskId(event.target.value)} required className="rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink">
+              <select value={recoveryTaskId} onChange={(event) => setRecoveryTaskId(event.target.value)} required className="rounded-xl border border-line bg-raised/65 px-3 py-2 text-sm text-ink">
                 <option value="">Seleccionar tarea</option>
                 {(plan.tasks || []).filter((task) => ['failed', 'paused', 'cancelled', 'pending', 'planned', 'waiting_approval'].includes(task.status)).map((task) => <option key={task.id} value={task.id}>{task.title} · {task.status}</option>)}
               </select>
             </label>
             <label className="grid gap-1 text-xs font-medium text-muted">Diagnóstico y evidencia
-              <textarea value={recoveryDiagnosis} onChange={(event) => setRecoveryDiagnosis(event.target.value)} required rows={2} maxLength={10000} className="rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink" placeholder="Qué falló y qué evidencia lo demuestra…" />
+              <textarea value={recoveryDiagnosis} onChange={(event) => setRecoveryDiagnosis(event.target.value)} required rows={2} maxLength={10000} className="rounded-xl border border-line bg-raised/65 px-3 py-2 text-sm text-ink" placeholder="Qué falló y qué evidencia lo demuestra…" />
             </label>
             <label className="grid gap-1 text-xs font-medium text-muted">Nuevo título
-              <input value={recoveryTitle} onChange={(event) => setRecoveryTitle(event.target.value)} required maxLength={140} className="rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink" />
+              <input value={recoveryTitle} onChange={(event) => setRecoveryTitle(event.target.value)} required maxLength={140} className="rounded-xl border border-line bg-raised/65 px-3 py-2 text-sm text-ink" />
             </label>
             <label className="grid gap-1 text-xs font-medium text-muted">Instrucciones corregidas
-              <textarea value={recoveryDescription} onChange={(event) => setRecoveryDescription(event.target.value)} required rows={3} maxLength={20000} className="rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink" placeholder="Qué debe hacer el agente y qué debe entregar…" />
+              <textarea value={recoveryDescription} onChange={(event) => setRecoveryDescription(event.target.value)} required rows={3} maxLength={20000} className="rounded-xl border border-line bg-raised/65 px-3 py-2 text-sm text-ink" placeholder="Qué debe hacer el agente y qué debe entregar…" />
             </label>
             <label className="grid gap-1 text-xs font-medium text-muted">Agente recomendado (opcional)
-              <select value={recoveryAgentId} onChange={(event) => setRecoveryAgentId(event.target.value)} className="rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink">
+              <select value={recoveryAgentId} onChange={(event) => setRecoveryAgentId(event.target.value)} className="rounded-xl border border-line bg-raised/65 px-3 py-2 text-sm text-ink">
                 <option value="">Mantener el agente actual de la tarea</option>
                 {[...new Set((plan.tasks || []).map((task) => task.assigned_agent_id).filter((id): id is string => Boolean(id) && id !== 'coordinator' && id !== 'general_director_operativo'))].map((agentId) => <option key={agentId} value={agentId}>{agentId}</option>)}
               </select>
               <span className="text-[11px] font-normal">Solo aparecen agentes ya asignados a tareas del proyecto; el servidor vuelve a validar su asignación vigente.</span>
             </label>
             <label className="grid gap-1 text-xs font-medium text-muted">Criterios verificables de aceptación
-              <textarea value={recoveryCriteria} onChange={(event) => setRecoveryCriteria(event.target.value)} required rows={2} maxLength={5000} className="rounded-lg border border-line bg-raised px-3 py-2 text-sm text-ink" placeholder="Cómo vamos a comprobar que quedó resuelto…" />
+              <textarea value={recoveryCriteria} onChange={(event) => setRecoveryCriteria(event.target.value)} required rows={2} maxLength={5000} className="rounded-xl border border-line bg-raised/65 px-3 py-2 text-sm text-ink" placeholder="Cómo vamos a comprobar que quedó resuelto…" />
             </label>
             <div><Button type="submit" disabled={recoveryBusy || !recoveryTaskId || !recoveryDiagnosis.trim() || !recoveryTitle.trim() || !recoveryDescription.trim() || !recoveryCriteria.trim()}>{recoveryBusy ? 'Registrando…' : 'Registrar propuesta para aprobación'}</Button></div>
           </form>
@@ -452,25 +452,25 @@ export function ExecutiveChat() {
         </section>
       )}
       {plan && (
-        <section className="mt-4 rounded-2xl border border-line bg-surface p-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-accent">Plan de trabajo · {plan.project.name}</p>
+        <section className="mt-4 rounded-2xl border border-line/90 bg-surface/85 p-4 shadow-[0_14px_40px_-30px_rgba(0,0,0,0.55)] backdrop-blur-sm">
+          <p className="text-xs font-semibold uppercase tracking-wide text-blue">Plan de trabajo · {plan.project.name}</p>
           <h2 className="mt-1 font-semibold">{plan.plan?.summary || 'Plan preparado'}</h2>
           {plan.plan?.scope && <p className="mt-1 text-sm text-muted">{plan.plan.scope}</p>}
-          <ol className="mt-3 space-y-2">{(plan.tasks || []).map((task, index) => <li key={task.id} className="rounded-lg bg-raised p-3"><p className="text-sm font-medium">{index + 1}. {task.title}</p><p className="mt-1 text-xs text-muted">{task.assigned_agent_id || 'Sin asignación'} · {task.status}</p></li>)}</ol>
+          <ol className="mt-3 space-y-2">{(plan.tasks || []).map((task, index) => <li key={task.id} className="rounded-xl bg-raised/65 p-3"><p className="text-sm font-medium">{index + 1}. {task.title}</p><p className="mt-1 text-xs text-muted">{task.assigned_agent_id || 'Sin asignación'} · {task.status}</p></li>)}</ol>
           <div className="mt-3 flex gap-2">
             {!planApproved && !execution && <Button variant="outline" disabled={planBusy} onClick={() => void approvePlan()}>Aprobar plan</Button>}
             {planApproved && !execution && <Button disabled={planBusy} onClick={() => void startPlan()}>Iniciar ejecución</Button>}
             {execution && <div className="flex flex-wrap items-center gap-3 text-sm text-muted"><span>Ejecución {execution.id}: <strong className="text-ink">{execution.status}</strong>{typeof execution.total_steps === 'number' && <span> · {execution.completed_steps || 0}/{execution.total_steps} pasos completados</span>}{typeof execution.failed_steps === 'number' && execution.failed_steps > 0 && <span className="text-bad"> · {execution.failed_steps} con error</span>}</span>{typeof execution.failed_steps === 'number' && execution.failed_steps > 0 && ['failed', 'paused', 'cancelled', 'completed'].includes(execution.status) && <><Button variant="outline" disabled={busy || planBusy} onClick={() => void analyzeExecutionFailure()}>Preparar propuesta de recuperación</Button><Button variant="outline" disabled={planBusy} onClick={() => void retryFailedTasks()}>{planBusy ? 'Reintentando…' : 'Reintentar tareas pendientes/fallidas'}</Button></>}</div>}
           </div>
           {execution?.error && <p className="mt-2 text-sm text-bad">{execution.error}</p>}
-          {execution?.steps && execution.steps.length > 0 && <div className="mt-3 space-y-2"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Actividad de los agentes</p>{execution.steps.map((step) => <div key={step.id} className="rounded-lg bg-raised p-3"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium">{step.step_index + 1}. {step.agent_id} · {step.phase}</span><span className="text-xs text-muted">{step.status}</span></div>{step.error && <p className="mt-1 text-xs text-bad">{step.error}</p>}{step.output_text && <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-muted">{step.output_text.slice(0, 1200)}</p>}</div>)}</div>}
+          {execution?.steps && execution.steps.length > 0 && <div className="mt-3 space-y-2"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Actividad de los agentes</p>{execution.steps.map((step) => <div key={step.id} className="rounded-xl bg-raised/65 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-medium">{step.step_index + 1}. {step.agent_id} · {step.phase}</span><span className="text-xs text-muted">{step.status}</span></div>{step.error && <p className="mt-1 text-xs text-bad">{step.error}</p>}{step.output_text && <p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-muted">{step.output_text.slice(0, 1200)}</p>}</div>)}</div>}
           {execution?.artifacts && execution.artifacts.length > 0 && <div className="mt-3"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Entregables registrados</p><ul className="mt-1 list-inside list-disc text-sm">{execution.artifacts.map((artifact) => <li key={artifact.id}>{artifact.title} <span className="text-xs text-muted">({artifact.kind})</span></li>)}</ul></div>}
           {execution?.final_output && <div className="mt-3 rounded-lg border border-line p-3"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Resultado consolidado</p><p className="mt-1 whitespace-pre-wrap text-sm leading-6">{execution.final_output}</p></div>}
           <p className="mt-2 text-xs text-muted">La aprobación y el inicio son acciones separadas. Nada se ejecuta automáticamente al generar el plan.</p>
         </section>
       )}
       {error && <p role="alert" className="mt-3 text-sm text-bad">{error}</p>}
-      <form className="mt-3 flex items-end gap-3 rounded-2xl border border-line bg-surface p-3" onSubmit={(event) => { event.preventDefault(); void send() }}>
+      <form className="mt-3 flex items-end gap-3 rounded-2xl border border-line/90 bg-surface/85 p-3 shadow-[0_14px_40px_-30px_rgba(0,0,0,0.55)] backdrop-blur-sm" onSubmit={(event) => { event.preventDefault(); void send() }}>
         <textarea
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
