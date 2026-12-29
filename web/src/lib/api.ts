@@ -286,9 +286,7 @@ export type DepartmentOffice = {
     agent_name: string
     assignment_title: string
     mission: string
-    instructions: string
     responsibilities: string[]
-    delegation_policy: { approval_mode?: string; allow_cross_department?: false; max_specialists?: number }
   }
   team: Array<{ id: string; assignment_title: string; agent_id: string; agent_name: string; agent_role: string }>
   conversation_id: string | null
