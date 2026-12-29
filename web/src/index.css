@@ -40,12 +40,12 @@
 
 .dark {
   color-scheme: dark;
-  --canvas: #090d16;
-  --surface: #101827;
-  --raised: #172338;
-  --line: #26344b;
-  --ink: #f1f5ff;
-  --muted: #91a0b8;
+  --canvas: #070b14;
+  --surface: #0d1728;
+  --raised: #14233a;
+  --line: #263b58;
+  --ink: #edf4ff;
+  --muted: #91a8c5;
   --accent: #4772ff;
   --accent-ink: #ffffff;
   --ok: #35c6ad;
@@ -96,3 +96,17 @@ button { -webkit-tap-highlight-color: transparent; }
     color: transparent;
   }
 }
+
+
+/* NEXORA / MarketAI shared premium interface foundation */
+.dark body { background-color: #070b14; }
+.dark .glass-panel {
+  background: linear-gradient(145deg, rgb(17 30 50 / 88%), rgb(9 17 31 / 92%));
+  border-color: rgb(91 125 177 / 22%);
+  box-shadow: 0 22px 70px -38px rgb(0 0 0 / 90%), inset 0 1px 0 rgb(255 255 255 / 4%);
+}
+.dark .brand-gradient { box-shadow: 0 0 28px rgb(49 92 245 / 24%), 0 0 54px rgb(24 182 164 / 10%); }
+.dark input, .dark textarea, .dark select { color-scheme: dark; }
+::selection { color: white; }
+@keyframes ambient-pulse { 0%, 100% { opacity: .45; transform: scale(.98); } 50% { opacity: .8; transform: scale(1.02); } }
+.ambient-glow { animation: ambient-pulse 8s ease-in-out infinite; }
