@@ -5,7 +5,7 @@ import { useAuth } from '../lib/auth'
 import { Button, Card, Spinner } from '../components/ui'
 
 type DirectorTurn = { conversation_id: string; message: ChatMessage }
-type DepartmentPlan = { id: string; name: string; objective: string; plan_status: string; status: string; plan_summary?: string | null; created_at: number; tasks: Array<{ id: string; title: string; description: string; assigned_agent_id: string | null; status: string; priority: string; seq: number }> }
+type DepartmentPlan = { id: string; name: string; objective: string; plan_status: string; status: string; plan_summary?: string | null; created_at: number; tasks: Array<{ id: string; title: string; description: string; assigned_agent_id: string | null; status: string; priority: string; seq: number }>; latest_execution?: { id: string; status: string; started_at: number | null; finished_at: number | null; error: string | null } | null }
 
 export function DepartmentOffice() {
   const { departmentId = '' } = useParams()
@@ -19,6 +19,8 @@ export function DepartmentOffice() {
   const [plans, setPlans] = useState<DepartmentPlan[]>([])
   const [planObjective, setPlanObjective] = useState('')
   const [planning, setPlanning] = useState(false)
+  const [approvingPlanId, setApprovingPlanId] = useState<string | null>(null)
+  const [runningPlanId, setRunningPlanId] = useState<string | null>(null)
 
   useEffect(() => {
     let active = true
@@ -83,6 +85,35 @@ export function DepartmentOffice() {
       setError(err instanceof ApiError ? err.message : 'No se pudo preparar el plan departamental')
     } finally {
       setPlanning(false)
+    }
+  }
+
+  async function approvePlan(planId: string) {
+    if (approvingPlanId || runningPlanId) return
+    setApprovingPlanId(planId)
+    setError(null)
+    try {
+      await api.post(`/api/organization/departments/${departmentId}/plans/${planId}/approve`)
+      setPlans((current) => current.map((plan) => plan.id === planId ? { ...plan, plan_status: 'approved' } : plan))
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo aprobar el plan')
+    } finally {
+      setApprovingPlanId(null)
+    }
+  }
+
+  async function runPlan(planId: string) {
+    if (runningPlanId || approvingPlanId) return
+    setRunningPlanId(planId)
+    setError(null)
+    try {
+      await api.post(`/api/organization/departments/${departmentId}/plans/${planId}/run`, { retry_failed: true })
+      const refreshed = await api.get<{ plans: DepartmentPlan[] }>(`/api/organization/departments/${departmentId}/plans`)
+      setPlans(refreshed.plans)
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'No se pudo iniciar la ejecución')
+    } finally {
+      setRunningPlanId(null)
     }
   }
 
@@ -155,7 +186,24 @@ export function DepartmentOffice() {
               ) : plan.plan_status === 'failed' ? (
                 <p className="text-xs text-bad">No se pudo generar el plan. Revisá el chat del director y volvé a intentarlo con un objetivo más preciso.</p>
               ) : <p className="text-xs text-muted">Plan todavía sin tareas.</p>}
-              <p className="text-[10px] text-muted">La aprobación y ejecución permanecen bloqueadas hasta completar la validación de alcance departamental.</p>
+              {plan.latest_execution && (
+                <div className="rounded-lg border border-line px-3 py-2 text-[11px] text-muted">
+                  Ejecución: <span className="font-medium text-ink">{plan.latest_execution.status}</span>
+                  {plan.latest_execution.error && <p className="mt-1 text-bad">{plan.latest_execution.error}</p>}
+                </div>
+              )}
+              {!isViewer && (
+                <div className="flex flex-wrap gap-2">
+                  {plan.plan_status !== 'approved' && plan.tasks.length > 0 && (
+                    <Button size="sm" variant="secondary" loading={approvingPlanId === plan.id} disabled={Boolean(approvingPlanId || runningPlanId)} onClick={() => approvePlan(plan.id)}>Aprobar plan</Button>
+                  )}
+                  {plan.plan_status === 'approved' && (
+                    <Button size="sm" loading={runningPlanId === plan.id} disabled={Boolean(approvingPlanId || runningPlanId) || plan.latest_execution?.status === 'running' || plan.latest_execution?.status === 'queued' || plan.latest_execution?.status === 'planning'} onClick={() => runPlan(plan.id)}>
+                      {plan.latest_execution ? 'Reanudar tareas pendientes' : 'Iniciar ejecución'}
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
           ))}
         </Card>
