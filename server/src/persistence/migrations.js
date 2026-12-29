@@ -604,6 +604,37 @@ export const C1_MIGRATIONS = [
     },
   },
 
+  {
+    version: '013_c1_collaboration_receiver_response',
+    name: 'Receiving department acceptance for authorized collaboration',
+    up(adapter) {
+      adapter.exec(`
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_department_collaboration_org_id
+          ON department_collaboration_requests(organization_id, id);
+        CREATE TABLE IF NOT EXISTS department_collaboration_responses (
+          id TEXT PRIMARY KEY,
+          organization_id TEXT NOT NULL,
+          request_id TEXT NOT NULL,
+          target_department_id TEXT NOT NULL,
+          receiver_director_assignment_id TEXT NOT NULL,
+          decision TEXT NOT NULL CHECK (decision IN ('accepted','rejected')),
+          note TEXT NOT NULL DEFAULT '',
+          created_by_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          created_at INTEGER NOT NULL,
+          UNIQUE (organization_id, request_id),
+          FOREIGN KEY (organization_id, request_id)
+            REFERENCES department_collaboration_requests(organization_id, id) ON DELETE RESTRICT,
+          FOREIGN KEY (organization_id, target_department_id)
+            REFERENCES departments(organization_id, id) ON DELETE RESTRICT,
+          FOREIGN KEY (organization_id, target_department_id, receiver_director_assignment_id)
+            REFERENCES department_agent_assignments(organization_id, department_id, id) ON DELETE RESTRICT
+        );
+        CREATE INDEX IF NOT EXISTS idx_department_collaboration_responses_target
+          ON department_collaboration_responses(organization_id, target_department_id, created_at DESC);
+      `)
+    },
+  },
+
 ]
 
 export function runMigrations(adapter, migrations = C1_MIGRATIONS) {
