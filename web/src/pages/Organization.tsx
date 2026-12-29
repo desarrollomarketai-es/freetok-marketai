@@ -126,9 +126,6 @@ export function Organization() {
             {structure?.organization?.name ?? 'Organización'} · Organigrama, responsables y agentes asignados.
           </p>
         </div>
-        {!isViewer && departments.length === 0 && (
-          <Button onClick={initialize} loading={saving}>Crear estructura inicial</Button>
-        )}
       </div>
 
       {error && <div className="rounded-lg border border-bad/40 bg-bad/10 px-4 py-2.5 text-sm text-bad">{error}</div>}
