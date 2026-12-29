@@ -105,7 +105,7 @@ async function searxngProvider({ query, maxResults, timeoutMs, signal, requestFn
   const baseUrl = providerConfig?.baseUrl || config.webSearch.baseUrl
   if (!baseUrl) {
     throw new WorkspaceSecurityError(
-      'El proveedor "searxng" requiere configurar FREETOK_WEB_SEARCH_BASE_URL',
+      'El proveedor "searxng" requiere configurar NEXORA_WEB_SEARCH_BASE_URL',
       'search_provider_not_configured',
       400,
     )
@@ -143,7 +143,7 @@ async function tavilyProvider({ query, maxResults, timeoutMs, signal, requestFn,
   const apiKey = providerConfig?.apiKey || config.webSearch.apiKey
   if (!apiKey) {
     throw new WorkspaceSecurityError(
-      'El proveedor "tavily" requiere configurar FREETOK_WEB_SEARCH_API_KEY en el servidor',
+      'El proveedor "tavily" requiere configurar NEXORA_WEB_SEARCH_API_KEY en el servidor',
       'search_provider_not_configured',
       400,
     )
@@ -178,7 +178,7 @@ async function braveProvider({ query, maxResults, timeoutMs, signal, requestFn, 
   const apiKey = providerConfig?.apiKey || config.webSearch.apiKey
   if (!apiKey) {
     throw new WorkspaceSecurityError(
-      'El proveedor "brave" requiere configurar FREETOK_WEB_SEARCH_API_KEY en el servidor',
+      'El proveedor "brave" requiere configurar NEXORA_WEB_SEARCH_API_KEY en el servidor',
       'search_provider_not_configured',
       400,
     )
@@ -210,7 +210,7 @@ async function serperProvider({ query, maxResults, timeoutMs, signal, requestFn,
   const apiKey = providerConfig?.apiKey || config.webSearch.apiKey
   if (!apiKey) {
     throw new WorkspaceSecurityError(
-      'El proveedor "serper" requiere configurar FREETOK_WEB_SEARCH_API_KEY en el servidor',
+      'El proveedor "serper" requiere configurar NEXORA_WEB_SEARCH_API_KEY en el servidor',
       'search_provider_not_configured',
       400,
     )
