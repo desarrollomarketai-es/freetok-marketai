@@ -445,7 +445,10 @@ function getDepartmentOffice(organizationId, departmentId, userId) {
     ORDER BY a.name
   `).all(organizationId, departmentId)
   let responsibilities = []
-  try { responsibilities = JSON.parse(director.responsibilities_json || '[]') } catch { responsibilities = [] }
+  try {
+    const parsed = JSON.parse(director.responsibilities_json || '[]')
+    responsibilities = Array.isArray(parsed) ? parsed.filter((item) => typeof item === 'string') : []
+  } catch { responsibilities = [] }
   let delegationPolicy = {}
   try { delegationPolicy = JSON.parse(director.delegation_policy_json || '{}') } catch { delegationPolicy = {} }
   const office = db.prepare(`
