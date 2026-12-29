@@ -212,6 +212,40 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(researchOffice.conversation_id, null)
     assert.deepEqual(researchOffice.messages, [])
 
+    const departmentPlanResponse = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/plans`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        objective: 'Investigar una oportunidad de aplicación Android para conductores.',
+        allowedAgentIds: ['planner', 'coder', 'general_director_operativo', 'coordinator'],
+      }),
+    })
+    assert.equal(departmentPlanResponse.status, 201)
+    const departmentPlan = await departmentPlanResponse.json()
+    assert.equal(departmentPlan.approval_required, true)
+    assert.equal(departmentPlan.execution_started, false)
+    assert.ok(departmentPlan.project?.id)
+    const departmentPlansResponse = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/plans`, { headers })
+    assert.equal(departmentPlansResponse.status, 200)
+    const departmentPlans = await departmentPlansResponse.json()
+    const savedDepartmentPlan = departmentPlans.plans.find((plan) => plan.id === departmentPlan.project.id)
+    assert.ok(savedDepartmentPlan)
+    assert.equal(savedDepartmentPlan.director_assignment_id, researchLead.id)
+
+    const bypassApproval = await fetch(`${baseUrl}/api/projects/${departmentPlan.project.id}/approve`, { method: 'POST', headers })
+    assert.equal(bypassApproval.status, 409)
+    assert.equal((await bypassApproval.json()).error.type, 'department_project_workflow_pending')
+    const bypassPlanRegeneration = await fetch(`${baseUrl}/api/projects/${departmentPlan.project.id}/plan`, { method: 'POST', headers })
+    assert.equal(bypassPlanRegeneration.status, 409)
+    const bypassExecution = await fetch(`${baseUrl}/api/projects/${departmentPlan.project.id}/run`, { method: 'POST', headers })
+    assert.equal(bypassExecution.status, 409)
+    const bypassTaskCreation = await fetch(`${baseUrl}/api/projects/${departmentPlan.project.id}/tasks`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ title: 'Tarea fuera de circuito', description: 'No debe poder agregarse.' }),
+    })
+    assert.equal(bypassTaskCreation.status, 409)
+
     const invalidDepartmentMessage = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/chat`, {
       method: 'POST',
       headers,
