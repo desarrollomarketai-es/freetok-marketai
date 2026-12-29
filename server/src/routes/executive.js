@@ -253,11 +253,11 @@ ${extraContext}` : null,
 
   db.prepare(`
     INSERT INTO projects (
-      id, user_id, name, objective, context_text, mode, plan_status, status,
+      id, organization_id, user_id, name, objective, context_text, mode, plan_status, status,
       default_model, default_profile, workspace_path, workspace_policy_json, created_at, updated_at
     )
-    VALUES (?, ?, ?, ?, ?, 'auto', 'none', 'active', NULL, NULL, NULL, ?, ?, ?)
-  `).run(id, req.user.id, name, objective, contextText, JSON.stringify({ approval_mode: 'strict' }), now, now)
+    VALUES (?, ?, ?, ?, ?, ?, 'auto', 'none', 'active', NULL, NULL, NULL, ?, ?, ?)
+  `).run(id, req.user.organization_id || 'marketai', req.user.id, name, objective, contextText, JSON.stringify({ approval_mode: 'strict' }), now, now)
 
   const project = db.prepare('SELECT * FROM projects WHERE id = ? AND user_id = ?').get(id, req.user.id)
   try {
