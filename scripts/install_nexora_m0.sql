@@ -1008,6 +1008,7 @@ CREATE TABLE IF NOT EXISTS department_collaboration_requests (
   updated_at                    BIGINT UNSIGNED NOT NULL,
   reviewed_at                   BIGINT UNSIGNED NULL,
   PRIMARY KEY (id),
+  UNIQUE KEY uq_department_collaboration_org_id (organization_id, id),
   KEY idx_department_collaboration_dgo (organization_id, status, created_at),
   KEY idx_department_collaboration_source (organization_id, source_department_id, source_director_assignment_id, status, created_at),
   KEY idx_department_collaboration_target (organization_id, target_department_id, status, created_at),
@@ -1022,6 +1023,29 @@ CREATE TABLE IF NOT EXISTS department_collaboration_requests (
   CONSTRAINT fk_collaboration_reviewer FOREIGN KEY (reviewed_by_user_id)
     REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT,
   CONSTRAINT chk_collaboration_distinct_departments CHECK (source_department_id <> target_department_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS department_collaboration_responses (
+  id                            CHAR(36) NOT NULL,
+  organization_id               VARCHAR(64) NOT NULL,
+  request_id                    CHAR(36) NOT NULL,
+  target_department_id          CHAR(36) NOT NULL,
+  receiver_director_assignment_id CHAR(36) NOT NULL,
+  decision                      ENUM('accepted','rejected') NOT NULL,
+  note                          VARCHAR(3000) NOT NULL DEFAULT '',
+  created_by_user_id            BIGINT UNSIGNED NOT NULL,
+  created_at                    BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_department_collaboration_response_request (organization_id, request_id),
+  KEY idx_department_collaboration_responses_target (organization_id, target_department_id, created_at),
+  CONSTRAINT fk_collaboration_response_request FOREIGN KEY (organization_id, request_id)
+    REFERENCES department_collaboration_requests(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collaboration_response_target FOREIGN KEY (organization_id, target_department_id)
+    REFERENCES departments(organization_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collaboration_response_director FOREIGN KEY (organization_id, target_department_id, receiver_director_assignment_id)
+    REFERENCES department_agent_assignments(organization_id, department_id, id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT fk_collaboration_response_creator FOREIGN KEY (created_by_user_id)
+    REFERENCES users(id) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS schema_migrations (
