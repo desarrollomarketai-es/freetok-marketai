@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../lib/api'
 import type { Provider, UsageSummary } from '../lib/api'
-import { Badge, Button, Card, EmptyState, Spinner, Stat, timeAgo } from '../components/ui'
+import { Badge, Button, Card, EmptyState, Spinner, timeAgo } from '../components/ui'
 
 type WindowKey = '24h' | '7d' | '30d'
 type RecentRow = UsageSummary['recent'][number]
@@ -109,10 +109,10 @@ export function Analytics() {
       ) : (
         <>
           <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <div className="glass-panel rounded-xl p-4"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">Pedidos enrutados</p><div className="mt-2"><Stat label="" value={summary.requests} hint={WINDOWS.find((w) => w.key === winKey)?.label} /></div><div className="mt-3 h-1 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-gradient-to-r from-[#315CF5] to-[#18B6A4]" style={{ width: summary.requests > 0 ? '100%' : '0%' }} /></div></div>
-            <div className="glass-panel rounded-xl p-4"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">Tokens procesados</p><div className="mt-2"><Stat label="" value={summary.tokens} hint="prompt + respuesta" /></div><div className="mt-3 h-1 overflow-hidden rounded-full bg-raised"><div className="h-full w-full rounded-full bg-gradient-to-r from-[#18B6A4] to-[#8B5CF6]" /></div></div>
-            <div className="glass-panel rounded-xl p-4"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">Tasa de éxito</p><div className="mt-2"><Stat label="" value={pct(summary.ok_rate)} /></div><div className="mt-3 h-1 overflow-hidden rounded-full bg-raised"><div className="h-full rounded-full bg-gradient-to-r from-[#18B6A4] to-[#315CF5]" style={{ width: `${summary.ok_rate == null ? 0 : Math.max(0, Math.min(100, summary.ok_rate * 100))}%` }} /></div></div>
-            <div className="glass-panel rounded-xl p-4"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">Latencia promedio</p><div className="mt-2"><Stat label="" value={`${summary.avg_latency_ms} ms`} hint="respuesta del sistema" /></div><div className="mt-3 h-1 overflow-hidden rounded-full bg-raised"><div className="h-full w-2/3 rounded-full bg-gradient-to-r from-[#8B5CF6] to-[#315CF5]" /></div></div>
+            <div className="glass-panel rounded-xl p-4"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">Pedidos enrutados</p><p className="mt-2 text-3xl font-semibold tracking-tight text-ink tabular-nums">{summary.requests.toLocaleString('es-AR')}</p><p className="mt-1 text-xs text-muted">{WINDOWS.find((w) => w.key === winKey)?.label}</p><div className="mt-3 h-px w-12 bg-gradient-to-r from-[#315CF5] to-[#18B6A4]" /></div>
+            <div className="glass-panel rounded-xl p-4"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">Tokens procesados</p><p className="mt-2 text-3xl font-semibold tracking-tight text-ink tabular-nums">{summary.tokens.toLocaleString('es-AR')}</p><p className="mt-1 text-xs text-muted">prompt + respuesta</p><div className="mt-3 h-px w-12 bg-gradient-to-r from-[#18B6A4] to-[#8B5CF6]" /></div>
+            <div className="glass-panel rounded-xl p-4"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">Tasa de éxito</p><p className="mt-2 text-3xl font-semibold tracking-tight text-ink tabular-nums">{pct(summary.ok_rate)}</p><p className="mt-1 text-xs text-muted">respuestas exitosas</p><div className="mt-3 h-px w-12 bg-gradient-to-r from-[#18B6A4] to-[#315CF5]" /></div>
+            <div className="glass-panel rounded-xl p-4"><p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-muted">Latencia promedio</p><p className="mt-2 text-3xl font-semibold tracking-tight text-ink tabular-nums">{summary.avg_latency_ms.toLocaleString('es-AR')} <span className="text-base font-medium text-muted">ms</span></p><p className="mt-1 text-xs text-muted">respuesta promedio</p><div className="mt-3 h-px w-12 bg-gradient-to-r from-[#8B5CF6] to-[#315CF5]" /></div>
           </div>
 
           {summary.requests === 0 ? (
