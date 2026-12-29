@@ -1,4 +1,4 @@
-# FreeTok
+# NEXORA
 
 Router de LLMs gratuitos con un único endpoint compatible con OpenAI.
 Inspirado en [freellmapi](https://github.com/tashfeenahmed/freellmapi).
@@ -49,7 +49,7 @@ perdía y el cliente veía un `[DONE]` vacío. Ahora también reemite deltas de
 herramienta, el `role` inicial y el `finish_reason`. Se verifica con:
 
 ```bash
-node scripts/dsh-probe.mjs gpt-oss-120b deepseek-v4-flash   # FREETOK_API_KEY en el entorno
+node scripts/dsh-probe.mjs gpt-oss-120b deepseek-v4-flash   # NEXORA_API_KEY en el entorno
 ```
 
 ### DeepSeek Harness (`dsh`)
@@ -63,8 +63,8 @@ renombra a `.imported`). Un provider propio entra como cualquier otro:
   config:
     providers:
       freetok:
-        displayName: FreeTok
-        apiKeyEnv: FREETOK_API_KEY
+        displayName: NEXORA
+        apiKeyEnv: NEXORA_API_KEY
         api: openai-completions
         baseURL: http://localhost:8787/v1
         models:
@@ -132,7 +132,7 @@ clave nueva es una cuenta con saldo propio, no la que se quedó sin crédito.
      - **Una respuesta buena borra las strikes** (`noteSuccess`): sin eso el contador sólo subía y
        el proveedor quedaba para siempre en modo "ignoro avisos cortos".
 5. Un **429/5xx/error de red** sin señal de cuota, o un **upstream que no contesta las cabeceras
-   en 90 s** (`FREETOK_UPSTREAM_TIMEOUT_MS`, y sólo hasta la primera cabecera: un stream que ya
+   en 90 s** (`NEXORA_UPSTREAM_TIMEOUT_MS`, y sólo hasta la primera cabecera: un stream que ya
    empezó se deja correr), es un *fallo transitorio*: backoff corto y se prueba el candidato
    siguiente. Sin plazo, un proveedor colgado se quedaba con el pedido para siempre y la rotación
    automática no llegaba nunca al que sí respondía.
@@ -196,7 +196,7 @@ Inventarlos es peor que no tenerlos: el router los usa para ordenar candidatos p
 
 - Contraseñas: `scrypt` (N=16384) con salt aleatorio por usuario.
 - Claves de proveedor: AES-256-GCM, IV nuevo por secreto, tag de autenticación verificado.
-- La clave maestra vive en `data/.vault.key` (0600) o en `FREETOK_MASTER_KEY` (hex, 32 bytes).
+- La clave maestra vive en `data/.vault.key` (0600) o en `NEXORA_MASTER_KEY` (hex, 32 bytes).
 - Tokens de API: se guarda sólo el hash SHA-256; el valor completo se muestra una vez.
 - Sesión: cookie `HttpOnly` + `SameSite=Lax`.
 
