@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto'
 import { Router } from 'express'
 import { db } from '../lib/db.js'
 import { requireAuth, requireRole } from '../lib/auth.js'
+import { getAgentForUser } from '../agents/registry.js'
+import { runAgentTurn } from '../agents/runner.js'
 
 export const organizationRouter = Router()
 organizationRouter.use(requireAuth)
@@ -395,4 +397,214 @@ organizationRouter.patch('/assignments/:id/director-profile', mutate, (req, res)
     WHERE id = ? AND organization_id = ?
   `).run(mission, instructions, JSON.stringify(responsibilities.map((item) => item.trim())), JSON.stringify(policy), Date.now(), assignment.id, organizationId)
   return respondWithStructure(req, res)
+})
+
+
+function departmentOfficeContext({ organization, department, director, team }) {
+  const lines = [
+    'IDENTIDAD Y AUTORIDAD: Sos el/la director/a del departamento indicado. Tu ámbito de autoridad está limitado exclusivamente a este departamento.',
+    `Organización: ${organization.name}.`,
+    `Departamento: ${department.name} (${department.code}).`,
+    `Misión: ${director.mission}.`,
+    'INSTRUCCIONES DEL DIRECTOR:',
+    director.instructions,
+    'RESPONSABILIDADES:',
+    ...director.responsibilities.map((item) => `- ${item}`),
+    'EQUIPO ASIGNADO Y VIGENTE:',
+    ...team.map((member) => `- ${member.assignment_title}: ${member.agent_name} [${member.agent_id}] — ${member.agent_role}.`),
+    'REGLAS OBLIGATORIAS:',
+    '- No afirmes que delegaste, ejecutaste tareas o modificaste sistemas: este chat solo permite analizar, orientar y preparar propuestas.',
+    '- No asumas autoridad sobre otros departamentos ni solicites información privada de otras áreas.',
+    '- No inventes integrantes, herramientas, avances, métricas ni resultados.',
+    '- Elevá a Dirección General Operativa las necesidades que excedan tu ámbito, y señalá las decisiones que requieren autorización del propietario.',
+    '- Diferenciá hechos confirmados, hipótesis, recomendaciones, riesgos y bloqueos.',
+  ]
+  if (!team.length) lines.push('No hay especialistas habilitados asignados actualmente a este departamento.')
+  return lines.join('\\n')
+}
+
+function getDepartmentOffice(organizationId, departmentId, userId) {
+  const organization = db.prepare("SELECT id, name FROM organizations WHERE id = ? AND status = 'active'").get(organizationId)
+  const department = validDepartment(organizationId, departmentId)
+  if (!organization || !department || department.status !== 'active') return null
+  const director = db.prepare(`
+    SELECT da.*, a.name AS agent_name, a.role AS agent_role, a.enabled AS agent_enabled
+    FROM department_agent_assignments da
+    JOIN agents a ON a.id = da.agent_id AND a.user_id IS NULL AND a.source = 'builtin'
+    WHERE da.organization_id = ? AND da.department_id = ?
+      AND da.is_department_head = 1 AND da.enabled = 1 AND a.enabled = 1
+  `).get(organizationId, departmentId)
+  if (!director || director.agent_id === 'general_director_operativo') return null
+  const team = db.prepare(`
+    SELECT da.id, da.assignment_title, da.agent_id, a.name AS agent_name, a.role AS agent_role
+    FROM department_agent_assignments da
+    JOIN agents a ON a.id = da.agent_id AND a.user_id IS NULL AND a.source = 'builtin' AND a.enabled = 1
+    WHERE da.organization_id = ? AND da.department_id = ? AND da.enabled = 1
+      AND da.is_department_head = 0
+      AND da.agent_id NOT IN ('coordinator', 'general_director_operativo')
+    ORDER BY a.name
+  `).all(organizationId, departmentId)
+  let responsibilities = []
+  try { responsibilities = JSON.parse(director.responsibilities_json || '[]') } catch { responsibilities = [] }
+  let delegationPolicy = {}
+  try { delegationPolicy = JSON.parse(director.delegation_policy_json || '{}') } catch { delegationPolicy = {} }
+  const office = db.prepare(`
+    SELECT conversation_id FROM department_director_conversations
+    WHERE organization_id = ? AND department_id = ? AND user_id = ?
+  `).get(organizationId, departmentId, userId)
+  const messages = office ? db.prepare(`
+    SELECT id, role, content, created_at FROM messages
+    WHERE conversation_id = ? AND role IN ('user', 'assistant')
+    ORDER BY id ASC
+  `).all(office.conversation_id) : []
+  return {
+    organization,
+    department,
+    director: {
+      assignment_id: director.id,
+      agent_id: director.agent_id,
+      agent_name: director.agent_name,
+      assignment_title: director.assignment_title,
+      mission: director.mission || department.description || '',
+      instructions: director.instructions || '',
+      responsibilities,
+      delegation_policy: delegationPolicy,
+    },
+    team,
+    conversation_id: office?.conversation_id ?? null,
+    messages,
+  }
+}
+
+organizationRouter.get('/departments/:id/office', (req, res) => {
+  const office = getDepartmentOffice(orgId(req), req.params.id, req.user.id)
+  if (!office) return res.status(404).json({ error: { message: 'No existe un director departamental activo para esta oficina', type: 'department_director_not_found' } })
+  return res.json(office)
+})
+
+organizationRouter.post('/departments/:id/chat', mutate, async (req, res) => {
+  const message = typeof req.body?.message === 'string' ? req.body.message.trim() : ''
+  if (!message || message.length > 12000) {
+    return res.status(400).json({ error: { message: 'El mensaje es obligatorio y no puede superar 12.000 caracteres', type: 'invalid_message' } })
+  }
+  const organizationId = orgId(req)
+  const office = getDepartmentOffice(organizationId, req.params.id, req.user.id)
+  if (!office) return res.status(404).json({ error: { message: 'No existe un director departamental activo para esta oficina', type: 'department_director_not_found' } })
+  if (!office.director.mission.trim() || !office.director.instructions.trim()) {
+    return res.status(409).json({ error: { message: 'Configurá la misión y las instrucciones del director antes de abrir su oficina', type: 'department_director_profile_missing' } })
+  }
+
+  const agent = getAgentForUser(office.director.agent_id, req.user.id)
+  if (!agent?.enabled) return res.status(503).json({ error: { message: 'El agente director no está disponible', type: 'department_director_unavailable' } })
+  const systemPrompt = [
+    agent.system_prompt,
+    'PERFIL DE ESTA INSTANCIA DE DIRECCIÓN DEPARTAMENTAL:',
+    `Cargo: ${office.director.assignment_title}.`,
+    `Misión: ${office.director.mission}.`,
+    office.director.instructions,
+    'Responsabilidades:',
+    ...office.director.responsibilities.map((item) => `- ${item}`),
+  ].join('\\n')
+  const scopedAgent = { ...agent, system_prompt: systemPrompt }
+  const context = departmentOfficeContext({
+    organization: office.organization,
+    department: office.department,
+    director: office.director,
+    team: office.team,
+  })
+
+  let conversationId = office.conversation_id
+  if (conversationId) {
+    const valid = db.prepare(`
+      SELECT conversation_id FROM department_director_conversations
+      WHERE conversation_id = ? AND organization_id = ? AND department_id = ? AND user_id = ?
+    `).get(conversationId, organizationId, office.department.id, req.user.id)
+    if (!valid) return res.status(404).json({ error: { message: 'Conversación departamental no encontrada', type: 'department_conversation_not_found' } })
+  } else {
+    conversationId = randomUUID()
+    const officeId = randomUUID()
+    const now = Date.now()
+    db.exec('BEGIN IMMEDIATE')
+    try {
+      db.prepare(`
+        INSERT INTO conversations (id, user_id, title, model, system_prompt, route_profile, max_tokens, created_at, updated_at)
+        VALUES (?, ?, ?, ?, NULL, ?, ?, ?, ?)
+      `).run(conversationId, req.user.id, `Departamento: ${office.department.name}`, agent.preferred_model, agent.route_profile, agent.max_tokens, now, now)
+      db.prepare(`
+        INSERT INTO department_director_conversations (
+          id, organization_id, department_id, director_assignment_id, user_id, conversation_id, created_at, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(officeId, organizationId, office.department.id, office.director.assignment_id, req.user.id, conversationId, now, now)
+      db.exec('COMMIT')
+    } catch (error) {
+      db.exec('ROLLBACK')
+      if (String(error.message || '').includes('UNIQUE')) {
+        const existing = db.prepare(`
+          SELECT conversation_id FROM department_director_conversations
+          WHERE organization_id = ? AND department_id = ? AND user_id = ?
+        `).get(organizationId, office.department.id, req.user.id)
+        if (existing) conversationId = existing.conversation_id
+        else throw error
+      } else throw error
+    }
+  }
+
+  const history = db.prepare(`
+    SELECT role, content FROM messages
+    WHERE conversation_id = ? AND role IN ('user', 'assistant')
+    ORDER BY id DESC LIMIT 24
+  `).all(conversationId).reverse()
+  try {
+    const result = await runAgentTurn({
+      userId: req.user.id,
+      agent: scopedAgent,
+      messages: [
+        { role: 'system', content: scopedAgent.system_prompt },
+        { role: 'system', content: context },
+        ...history,
+        { role: 'user', content: message },
+      ],
+      model: agent.preferred_model,
+      profile: agent.route_profile,
+      maxTokens: agent.max_tokens,
+      temperature: agent.temperature,
+      maxRetries: agent.max_retries,
+    })
+    const now = Date.now()
+    db.exec('BEGIN')
+    try {
+      const insert = db.prepare(`
+        INSERT INTO messages (conversation_id, role, content, reasoning, provider_id, model_id, metadata_json, created_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `)
+      insert.run(conversationId, 'user', message, null, null, null, null, now)
+      insert.run(conversationId, 'assistant', result.content, result.reasoning, result.provider_id, result.model_id, JSON.stringify({
+        route_profile: result.route_profile,
+        route_reason: result.route_reason,
+        latency_ms: result.latency_ms,
+        usage: { prompt_tokens: result.prompt_tokens, completion_tokens: result.completion_tokens },
+        agent_id: office.director.agent_id,
+        department_id: office.department.id,
+        mode: 'department_director',
+      }), now + 1)
+      db.prepare('UPDATE conversations SET updated_at = ? WHERE id = ? AND user_id = ?')
+        .run(now + 1, conversationId, req.user.id)
+      db.prepare(`
+        UPDATE department_director_conversations SET updated_at = ?
+        WHERE conversation_id = ? AND organization_id = ? AND user_id = ?
+      `).run(now + 1, conversationId, organizationId, req.user.id)
+      db.exec('COMMIT')
+    } catch (error) {
+      db.exec('ROLLBACK')
+      throw error
+    }
+    return res.json({
+      conversation_id: conversationId,
+      message: { id: null, role: 'assistant', content: result.content, created_at: now + 1 },
+    })
+  } catch (error) {
+    return res.status(error.status && error.status >= 400 ? error.status : 502).json({
+      error: { message: error.message || 'No se pudo completar el turno del director departamental', type: error.code || 'department_director_turn_failed' },
+    })
+  }
 })
