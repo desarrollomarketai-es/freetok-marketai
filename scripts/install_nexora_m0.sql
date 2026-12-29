@@ -359,6 +359,31 @@ CREATE TABLE IF NOT EXISTS department_agent_assignments (
   CONSTRAINT chk_department_assignment_enabled CHECK (enabled IN (0,1))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS department_director_conversations (
+  id                       CHAR(36) NOT NULL,
+  organization_id          VARCHAR(64) NOT NULL,
+  department_id            CHAR(36) NOT NULL,
+  director_assignment_id   CHAR(36) NOT NULL,
+  user_id                  BIGINT UNSIGNED NOT NULL,
+  conversation_id          CHAR(36) NOT NULL,
+  created_at               BIGINT UNSIGNED NOT NULL,
+  updated_at               BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uq_department_director_office_scope (organization_id, department_id, user_id),
+  UNIQUE KEY uq_department_director_conversation (conversation_id),
+  KEY idx_department_director_office_updated (organization_id, department_id, updated_at),
+  CONSTRAINT fk_department_director_office_department
+    FOREIGN KEY (organization_id, department_id)
+    REFERENCES departments(organization_id, id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_director_office_assignment
+    FOREIGN KEY (organization_id, director_assignment_id)
+    REFERENCES department_agent_assignments(organization_id, id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_director_office_user
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE ON UPDATE RESTRICT,
+  CONSTRAINT fk_department_director_office_conversation
+    FOREIGN KEY (conversation_id) REFERENCES conversations(id) ON DELETE CASCADE ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS projects (
   id                     CHAR(36) NOT NULL,
   organization_id        VARCHAR(64) NOT NULL,
