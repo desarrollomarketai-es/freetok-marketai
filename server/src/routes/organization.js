@@ -4,7 +4,7 @@ import { db } from '../lib/db.js'
 import { requireAuth, requireRole } from '../lib/auth.js'
 import { getAgentForUser } from '../agents/registry.js'
 import { runAgentTurn } from '../agents/runner.js'
-import { planProject } from '../agents/coordinator.js'
+import { approveProjectPlan, planProject, startProjectExecution } from '../agents/coordinator.js'
 
 export const organizationRouter = Router()
 organizationRouter.use(requireAuth)
@@ -617,8 +617,96 @@ organizationRouter.post('/departments/:id/chat', mutate, async (req, res) => {
 })
 
 
+function departmentProjectScope({ organizationId, departmentId, projectId, userId }) {
+  const office = getDepartmentOffice(organizationId, departmentId, userId)
+  if (!office) return { error: 'department_director_not_found' }
+  const relation = db.prepare(`
+    SELECT dp.*, p.plan_status, p.mode, p.user_id, p.organization_id
+    FROM department_director_projects dp
+    JOIN projects p ON p.id = dp.project_id AND p.organization_id = dp.organization_id
+    JOIN departments d ON d.id = dp.department_id AND d.organization_id = dp.organization_id
+    JOIN department_agent_assignments head
+      ON head.id = dp.director_assignment_id
+     AND head.organization_id = dp.organization_id
+     AND head.department_id = dp.department_id
+     AND head.is_department_head = 1
+     AND head.enabled = 1
+    WHERE dp.organization_id = ? AND dp.department_id = ? AND dp.project_id = ?
+      AND dp.director_assignment_id = ?
+      AND d.status = 'active' AND p.user_id = ?
+  `).get(organizationId, departmentId, projectId, office.director.assignment_id, userId)
+  if (!relation) return { error: 'department_project_scope_invalid' }
+
+  const allowedAgentIds = db.prepare(`
+    SELECT da.agent_id
+    FROM department_agent_assignments da
+    JOIN agents a ON a.id = da.agent_id
+      AND a.user_id IS NULL AND a.source = 'builtin' AND a.enabled = 1
+    WHERE da.organization_id = ? AND da.department_id = ?
+      AND da.enabled = 1 AND da.is_department_head = 0
+      AND da.agent_id NOT IN ('coordinator', 'general_director_operativo', ?)
+  `).all(organizationId, departmentId, office.director.agent_id).map((row) => row.agent_id)
+  const allowed = new Set(allowedAgentIds)
+  const tasks = db.prepare('SELECT id, assigned_agent_id FROM tasks WHERE project_id = ?').all(projectId)
+  if (!tasks.length) return { error: 'department_project_empty' }
+  const outside = tasks.filter((task) => !task.assigned_agent_id || !allowed.has(task.assigned_agent_id))
+  if (outside.length) return { error: 'department_project_agent_out_of_scope', task_ids: outside.map((task) => task.id) }
+  return { office, relation, project: db.prepare('SELECT * FROM projects WHERE id = ? AND user_id = ?').get(projectId, userId), tasks, allowedAgentIds }
+}
+
+function departmentScopeError(res, scope) {
+  const messages = {
+    department_director_not_found: 'El departamento no tiene un director activo.',
+    department_project_scope_invalid: 'El proyecto ya no pertenece a la oficina y al director vigentes.',
+    department_project_empty: 'El plan no contiene tareas para autorizar.',
+    department_project_agent_out_of_scope: 'El plan contiene tareas sin especialista vigente en este departamento.',
+  }
+  return res.status(409).json({ error: { message: messages[scope.error] || 'No se pudo validar el alcance departamental.', type: scope.error, task_ids: scope.task_ids || [] } })
+}
+
 // Department projects are created from the current director identity and the
 // department's live specialist roster. The browser never supplies an agent pool.
+organizationRouter.post('/departments/:id/plans/:projectId/approve', mutate, (req, res) => {
+  const scope = departmentProjectScope({
+    organizationId: orgId(req), departmentId: req.params.id,
+    projectId: req.params.projectId, userId: req.user.id,
+  })
+  if (scope.error) return departmentScopeError(res, scope)
+  try {
+    const result = approveProjectPlan({ userId: req.user.id, projectId: req.params.projectId })
+    if (!result) return res.status(404).json({ error: { message: 'Plan no encontrado', type: 'project_not_found' } })
+    return res.json({ ...result, approval_required: false, execution_started: false })
+  } catch (error) {
+    return res.status(error.status && error.status >= 400 ? error.status : 400).json({
+      error: { message: error.message, type: error.code || 'department_plan_approval_failed' },
+    })
+  }
+})
+
+organizationRouter.post('/departments/:id/plans/:projectId/run', mutate, (req, res) => {
+  const scope = departmentProjectScope({
+    organizationId: orgId(req), departmentId: req.params.id,
+    projectId: req.params.projectId, userId: req.user.id,
+  })
+  if (scope.error) return departmentScopeError(res, scope)
+  if (scope.project.plan_status !== 'approved') {
+    return res.status(409).json({ error: { message: 'El plan debe contar con aprobación explícita antes de ejecutarse.', type: 'department_plan_not_approved' } })
+  }
+  try {
+    const { execution } = startProjectExecution({
+      userId: req.user.id,
+      project: scope.project,
+      taskIds: null,
+      retryFailed: Boolean(req.body?.retry_failed),
+    })
+    return res.status(201).json({ execution, execution_started: true })
+  } catch (error) {
+    return res.status(error.status && error.status >= 400 ? error.status : 400).json({
+      error: { message: error.message, type: error.code || 'department_execution_start_failed' },
+    })
+  }
+})
+
 organizationRouter.get('/departments/:id/plans', (req, res) => {
   const organizationId = orgId(req)
   const office = getDepartmentOffice(organizationId, req.params.id, req.user.id)
