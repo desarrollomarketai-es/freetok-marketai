@@ -5,6 +5,7 @@ import { requireAuth, requireRole } from '../lib/auth.js'
 import { getAgentForUser } from '../agents/registry.js'
 import { runAgentTurn } from '../agents/runner.js'
 import { getExecutionDetails, planProject, resolveTaskRoutingDecision, serializeProject, serializeTask } from '../agents/coordinator.js'
+import { approveInterdepartmentalProject, getInterdepartmentalProject } from '../memory/collaboration-projects.js'
 import { decideDepartmentCollaborationRequest, listDgoCollaborationRequests, listDgoDepartmentReports, listDgoSharedDirectorMemories } from '../memory/director.js'
 
 export const executiveRouter = Router()
@@ -595,3 +596,22 @@ executiveRouter.get('/projects/:projectId/status', (req, res) => {
 })
 
 export { organizationContext }
+
+
+executiveRouter.post('/collaboration-projects/:projectId/approve', (req, res) => {
+  const organizationId = String(req.user.organization_id || 'marketai')
+  try {
+    const updated = approveInterdepartmentalProject({
+      organizationId,
+      collaborationProjectId: req.params.projectId,
+      stage: 'dgo',
+      decision: req.body?.decision,
+      note: req.body?.note,
+      userId: req.user.id,
+    })
+    if (!updated) return res.status(404).json({ error: { message: 'Proyecto conjunto no encontrado', type: 'collaboration_project_not_found' } })
+    return res.json({ collaboration_project: getInterdepartmentalProject(organizationId, updated.id) })
+  } catch (error) {
+    return res.status(409).json({ error: { message: error.message || 'No se pudo registrar la decisión de Dirección General', type: 'collaboration_dgo_approval_conflict' } })
+  }
+})
