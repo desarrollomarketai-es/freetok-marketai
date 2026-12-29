@@ -4,10 +4,10 @@ type Choice = 'light' | 'dark' | 'system'
 type Theme = { choice: Choice; set: (c: Choice) => void; resolved: 'light' | 'dark' }
 
 const ThemeContext = createContext<Theme | null>(null)
-const KEY = 'freetok.theme'
+const KEY = 'nexora.theme'
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [choice, setChoice] = useState<Choice>(() => (localStorage.getItem(KEY) as Choice) ?? 'system')
+  const [choice, setChoice] = useState<Choice>(() => ((localStorage.getItem(KEY) ?? localStorage.getItem('freetok.theme')) as Choice) ?? 'system')
   const [systemDark, setSystemDark] = useState(() => window.matchMedia('(prefers-color-scheme: dark)').matches)
 
   useEffect(() => {
