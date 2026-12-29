@@ -107,12 +107,12 @@ projectsRouter.post('/', async (req, res) => {
 
   db.prepare(`
     INSERT INTO projects (
-      id, user_id, name, objective, context_text, mode, plan_status, status,
+      id, organization_id, user_id, name, objective, context_text, mode, plan_status, status,
       default_model, default_profile, workspace_path, workspace_policy_json, created_at, updated_at
     )
-    VALUES (?, ?, ?, ?, ?, ?, 'none', 'active', ?, ?, ?, ?, ?, ?)
+    VALUES (?, ?, ?, ?, ?, ?, ?, 'none', 'active', ?, ?, ?, ?, ?, ?)
   `).run(
-    id, req.user.id, name.slice(0, 120), objective, contextText, mode,
+    id, req.user.organization_id || 'marketai', req.user.id, name.slice(0, 120), objective, contextText, mode,
     defaultModel, defaultProfile, workspacePath, JSON.stringify(workspacePolicy), now, now,
   )
 
