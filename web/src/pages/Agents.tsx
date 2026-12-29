@@ -184,10 +184,11 @@ export function Agents() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7 pb-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-ink">Agentes especialistas</h1>
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-turquoise/25 bg-turquoise/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[.2em] text-turquoise">Fuerza laboral digital · IA</div>
+          <h1 className="text-3xl font-black tracking-tight text-ink md:text-4xl">Agentes <span className="brand-text">especialistas</span></h1>
           <p className="text-sm text-muted">
             Cada agente usa el router inteligente y las claves de tu bóveda. Al cargar claves reales en el VPS operarán sin cambios.
           </p>
@@ -252,8 +253,9 @@ export function Agents() {
         </Card>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-[320px_1fr]">
-        <div className="space-y-2">
+      <div className="grid gap-5 xl:grid-cols-[360px_minmax(0,1fr)]">
+        <div className="space-y-3 rounded-2xl border border-line/80 bg-surface/60 p-3 shadow-[0_22px_65px_-48px_rgba(49,92,245,.5)]">
+          <div className="flex items-center justify-between px-2 pb-1"><p className="text-[10px] font-bold uppercase tracking-[.18em] text-muted">Directorio de agentes</p><span className="rounded-full border border-turquoise/25 bg-turquoise/10 px-2 py-1 text-[10px] font-bold text-turquoise">{agents.length} registrados</span></div>
           {agents.map((a) => {
             const isSelected = active?.id === a.id
             return (
@@ -262,10 +264,10 @@ export function Agents() {
                 type="button"
                 onClick={() => { setSelectedId(a.id); setNotice(null) }}
                 className={cx(
-                  'w-full rounded-xl border p-3.5 text-left transition-colors',
+                  'w-full rounded-xl border p-3.5 text-left transition-all duration-200',
                   isSelected
-                    ? 'border-accent bg-surface shadow-xs'
-                    : 'border-line bg-surface/70 hover:bg-raised/60',
+                    ? 'border-blue/50 bg-gradient-to-r from-blue/15 to-turquoise/[0.06] shadow-[0_10px_30px_-18px_rgba(49,92,245,.65)]'
+                    : 'border-line/80 bg-surface/65 hover:border-blue/30 hover:bg-raised/60',
                 )}
               >
                 <div className="flex items-center justify-between gap-2">
