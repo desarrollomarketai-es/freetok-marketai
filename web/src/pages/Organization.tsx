@@ -24,6 +24,7 @@ export function Organization() {
   const [assignmentAgentId, setAssignmentAgentId] = useState('')
   const [assignmentTitle, setAssignmentTitle] = useState('')
   const [reportsToId, setReportsToId] = useState('')
+  const [assignmentIsHead, setAssignmentIsHead] = useState(false)
 
   const load = useCallback(async () => {
     setLoading(true)
@@ -96,11 +97,13 @@ export function Organization() {
         agent_id: assignmentAgentId,
         assignment_title: assignmentTitle.trim(),
         reports_to_assignment_id: reportsToId || null,
+        is_department_head: assignmentIsHead,
       })
       setStructure(result)
       setAssignmentTitle('')
       setAssignmentAgentId('')
       setReportsToId('')
+      setAssignmentIsHead(false)
       setNotice('Agente asignado al departamento.')
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'No se pudo asignar el agente')
@@ -214,6 +217,10 @@ export function Organization() {
                   <Field label="Responsabilidad">
                     <Input value={assignmentTitle} onChange={(event) => setAssignmentTitle(event.target.value)} placeholder="Ej.: Analista de campañas" required />
                   </Field>
+                  <label className="flex items-center gap-2 text-xs text-muted">
+                    <input type="checkbox" checked={assignmentIsHead} onChange={(event) => setAssignmentIsHead(event.target.checked)} className="size-4 rounded border-line" />
+                    Responsable del departamento
+                  </label>
                   <Field label="Reporta a">
                     <select value={reportsToId} onChange={(event) => setReportsToId(event.target.value)} className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink">
                       <option value="">Sin responsable asignado</option>
