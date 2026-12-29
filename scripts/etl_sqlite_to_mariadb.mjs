@@ -11,8 +11,8 @@ import mysql from 'mysql2/promise'
  */
 
 async function runEtl() {
-  const sqliteDataDir = process.env.FREETOK_DATA || path.resolve(process.cwd(), 'data')
-  const sqliteDbPath = process.env.SQLITE_DB_PATH || path.resolve(sqliteDataDir, 'freetok.db')
+  const sqliteDataDir = process.env.NEXORA_DATA || process.env.FREETOK_DATA || path.resolve(process.cwd(), 'data')
+  const sqliteDbPath = process.env.SQLITE_DB_PATH || path.resolve(sqliteDataDir, fs.existsSync(path.resolve(sqliteDataDir, 'nexora.db')) ? 'nexora.db' : 'freetok.db')
   const mariadbConfig = {
     host: process.env.MARIADB_HOST || 'localhost',
     port: Number(process.env.MARIADB_PORT || 3306),
@@ -26,7 +26,7 @@ async function runEtl() {
   console.log(`[ETL] Starting migration from SQLite (${sqliteDbPath}) to MariaDB (${mariadbConfig.database}@${mariadbConfig.host})...`)
 
   if (!fs.existsSync(sqliteDbPath)) {
-    throw new Error(`ETL_SOURCE_NOT_FOUND: no existe la base SQLite de NEXORA en "${sqliteDbPath}". Definí SQLITE_DB_PATH si la ubicación es distinta. No se conectó a MariaDB ni se modificaron datos.`)
+    throw new Error(`ETL_SOURCE_NOT_FOUND: no existe la base SQLite de NEXORA en "${sqliteDbPath}". Definí SQLITE_DB_PATH si la ubicación es distinta. Se acepta FREETOK_DATA como variable heredada. No se conectó a MariaDB ni se modificaron datos.`)
   }
 
   const sqlite = new DatabaseSync(sqliteDbPath)
