@@ -57,10 +57,10 @@ const registrationMode = VALID_REG_MODES.has(rawRegMode)
 const rawDefaultRole = env('NEXORA_DEFAULT_ROLE', 'FREETOK_DEFAULT_ROLE', 'operator').trim().toLowerCase()
 const defaultRegistrationRole = rawDefaultRole === 'viewer' ? 'viewer' : 'operator'
 
-const webOrigin = (process.env.WEB_ORIGIN || 'http://localhost:3000').trim().replace(/\\/+$/, '')
+const webOrigin = (process.env.WEB_ORIGIN || 'http://localhost:3000').trim().replace(/[/]+$/, '')
 const extraCors = env('NEXORA_CORS_ORIGINS', 'FREETOK_CORS_ORIGINS')
   .split(',')
-  .map((s) => s.trim().replace(/\\/+$/, ''))
+  .map((s) => s.trim().replace(/[/]+$/, ''))
   .filter(Boolean)
 
 export const config = {
@@ -80,7 +80,7 @@ export const config = {
   eccDir: process.env.ECC_DIR || '',
   webSearch: {
     provider: env('NEXORA_WEB_SEARCH_PROVIDER', 'FREETOK_WEB_SEARCH_PROVIDER', 'duckduckgo').trim().toLowerCase(),
-    baseUrl: env('NEXORA_WEB_SEARCH_BASE_URL', 'FREETOK_WEB_SEARCH_BASE_URL').trim().replace(/\\/+$/, ''),
+    baseUrl: env('NEXORA_WEB_SEARCH_BASE_URL', 'FREETOK_WEB_SEARCH_BASE_URL').trim().replace(/[/]+$/, ''),
     apiKey: env('NEXORA_WEB_SEARCH_API_KEY', 'FREETOK_WEB_SEARCH_API_KEY').trim(),
   },
   sessionDays: 30,
