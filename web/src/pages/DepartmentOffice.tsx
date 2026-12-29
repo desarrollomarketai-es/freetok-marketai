@@ -387,8 +387,8 @@ export function DepartmentOffice() {
                     <p className="mt-1 text-[9px] text-muted">Categoría: {proposal.category} · Confianza estimada: {Math.round(proposal.confidence * 100)}%</p>
                     {!isViewer && proposal.status === 'pending' && (
                       <div className="mt-2 flex gap-2">
-                        <Button type="button" size="xs" loading={reviewingProposalId === proposal.id} disabled={Boolean(reviewingProposalId)} onClick={() => reviewMemoryProposal(proposal.id, 'approve')}>Aprobar</Button>
-                        <Button type="button" size="xs" variant="outline" disabled={Boolean(reviewingProposalId)} onClick={() => reviewMemoryProposal(proposal.id, 'reject')}>Rechazar</Button>
+                        <Button type="button" size="sm" loading={reviewingProposalId === proposal.id} disabled={Boolean(reviewingProposalId)} onClick={() => reviewMemoryProposal(proposal.id, 'approve')}>Aprobar</Button>
+                        <Button type="button" size="sm" variant="outline" disabled={Boolean(reviewingProposalId)} onClick={() => reviewMemoryProposal(proposal.id, 'reject')}>Rechazar</Button>
                       </div>
                     )}
                   </div>
