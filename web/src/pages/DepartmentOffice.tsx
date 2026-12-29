@@ -525,13 +525,13 @@ export function DepartmentOffice() {
         </Card>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
-        <Card className="flex min-h-[600px] flex-col border-blue/20 bg-gradient-to-br from-surface via-surface to-blue/[0.06] shadow-[0_24px_70px_-42px_rgba(49,92,245,.35)]">
+      <div className="grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <Card className="flex min-h-[520px] min-w-0 flex-col border-blue/20 bg-gradient-to-br from-surface via-surface to-blue/[0.06] shadow-[0_24px_70px_-42px_rgba(49,92,245,.35)]">
           <div className="border-b border-line pb-3">
             <h2 className="text-sm font-semibold text-ink">Chat operativo departamental</h2>
             <p className="mt-1 text-xs text-muted">Conversación persistente con el director y limitada a las responsabilidades de esta área.</p>
           </div>
-          <div className="flex-1 space-y-3 overflow-y-auto py-4">
+          <div className="min-w-0 flex-1 space-y-3 overflow-y-auto py-4">
             {messages.length === 0 && (
               <div className="rounded-xl border border-dashed border-line bg-raised/30 p-5">
                 <p className="text-sm font-medium text-ink">Oficina lista para trabajar</p>
@@ -541,7 +541,7 @@ export function DepartmentOffice() {
             {messages.map((message, index) => (
               <div key={message.id ?? `${message.role}-${index}`} className={`max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-6 shadow-lg ${message.role === 'user' ? 'ml-auto border border-blue/20 bg-gradient-to-br from-blue/20 to-violet/10 text-ink' : 'mr-auto border border-line/80 bg-raised/60 text-ink'}`}>
                 <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-muted">{message.role === 'user' ? 'Dirección' : office.director.assignment_title}</p>
-                <p className="whitespace-pre-wrap">{message.content}</p>
+                <p className="break-words whitespace-pre-wrap">{message.content}</p>
               </div>
             ))}
             {busy && <div className="mr-auto rounded-xl border border-line bg-raised/50 px-4 py-3 text-xs text-muted">El director está analizando tu solicitud…</div>}
@@ -559,7 +559,7 @@ export function DepartmentOffice() {
                 maxLength={12000}
                 className="w-full resize-y rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink outline-none placeholder:text-muted focus:border-accent"
               />
-              <div className="mt-2 flex items-center justify-between gap-3">
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
                 <span className="text-[10px] text-muted">El chat no ejecuta ni aprueba acciones.</span>
                 <Button type="submit" loading={busy} disabled={!draft.trim()}>Enviar mensaje</Button>
               </div>
