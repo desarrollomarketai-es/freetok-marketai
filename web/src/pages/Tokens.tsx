@@ -203,7 +203,8 @@ export function Tokens() {
       ) : tokens.length === 0 ? (
         <EmptyState title="Todavía no hay tokens" body="Creá uno para apuntar cualquier cliente OpenAI compatible al router." />
       ) : (
-        <div className="glass-panel overflow-hidden rounded-xl">
+        <div className="glass-panel rounded-xl">
+          <div className="overflow-x-auto rounded-xl">
           <table className="w-full min-w-[640px] text-sm">
             <thead>
               <tr className="border-b border-line bg-raised/70 text-left text-xs uppercase tracking-wide text-muted">
@@ -238,6 +239,7 @@ export function Tokens() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       )}
 
