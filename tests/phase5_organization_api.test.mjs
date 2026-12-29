@@ -601,6 +601,20 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(directJointProjectToolCall.status, 409)
     assert.equal((await directJointProjectToolCall.json()).error.type, 'collaboration_scope_invalid')
 
+    // Explicit workspace paths without an owned project must not expose another
+    // user's project directory through the shared workspaces root.
+    const directForeignWorkspaceCall = await fetch(`${baseUrl}/api/tools/execute`, {
+      method: 'POST',
+      headers: secondaryHeaders,
+      body: JSON.stringify({
+        workspace_path: join(dataDir, 'workspaces', jointProject.project_id),
+        tool_name: 'list_files',
+        args: { path: '.' },
+      }),
+    })
+    assert.equal(directForeignWorkspaceCall.status, 400)
+    assert.equal((await directForeignWorkspaceCall.json()).error.type, 'workspace_project_required')
+
     // A director change after all approvals must invalidate the execution gate,
     // even when the changed department has no currently mapped task.
     const technologyDirectorAssignment = approvalDb.prepare(
