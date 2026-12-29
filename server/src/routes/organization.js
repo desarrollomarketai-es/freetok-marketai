@@ -4,6 +4,7 @@ import { db } from '../lib/db.js'
 import { requireAuth, requireRole } from '../lib/auth.js'
 import { getAgentForUser } from '../agents/registry.js'
 import { runAgentTurn } from '../agents/runner.js'
+import { planProject } from '../agents/coordinator.js'
 
 export const organizationRouter = Router()
 organizationRouter.use(requireAuth)
@@ -611,6 +612,119 @@ organizationRouter.post('/departments/:id/chat', mutate, async (req, res) => {
   } catch (error) {
     return res.status(error.status && error.status >= 400 ? error.status : 502).json({
       error: { message: error.message || 'No se pudo completar el turno del director departamental', type: error.code || 'department_director_turn_failed' },
+    })
+  }
+})
+
+
+// Department projects are created from the current director identity and the
+// department's live specialist roster. The browser never supplies an agent pool.
+organizationRouter.get('/departments/:id/plans', (req, res) => {
+  const organizationId = orgId(req)
+  const office = getDepartmentOffice(organizationId, req.params.id, req.user.id)
+  if (!office) return res.status(404).json({ error: { message: 'No existe un director departamental activo para esta oficina', type: 'department_director_not_found' } })
+  const projects = db.prepare(`
+    SELECT p.id, p.name, p.objective, p.plan_status, p.status, p.plan_summary,
+           p.created_at, p.updated_at, dp.director_assignment_id
+    FROM department_director_projects dp
+    JOIN projects p ON p.id = dp.project_id AND p.organization_id = dp.organization_id
+    WHERE dp.organization_id = ? AND dp.department_id = ?
+      AND dp.director_assignment_id = ?
+    ORDER BY p.created_at DESC
+  `).all(organizationId, office.department.id, office.director.assignment_id)
+  const plans = projects.map((project) => ({
+    ...project,
+    tasks: db.prepare(`
+      SELECT id, title, description, assigned_agent_id, status, priority, seq
+      FROM tasks WHERE project_id = ? ORDER BY seq, created_at
+    `).all(project.id),
+  }))
+  return res.json({ plans })
+})
+
+organizationRouter.post('/departments/:id/plans', mutate, async (req, res) => {
+  const organizationId = orgId(req)
+  const office = getDepartmentOffice(organizationId, req.params.id, req.user.id)
+  if (!office) return res.status(404).json({ error: { message: 'No existe un director departamental activo para esta oficina', type: 'department_director_not_found' } })
+
+  const objective = cleanText(req.body?.objective, 8000)
+  if (!objective) return res.status(400).json({ error: { message: 'El objetivo del plan es obligatorio', type: 'invalid_department_plan' } })
+  if (!office.director.mission.trim() || !office.director.instructions.trim()) {
+    return res.status(409).json({ error: { message: 'Configurá la misión y las instrucciones del director antes de delegar trabajo', type: 'department_director_profile_missing' } })
+  }
+
+  const specialists = db.prepare(`
+    SELECT da.agent_id
+    FROM department_agent_assignments da
+    JOIN agents a ON a.id = da.agent_id
+      AND a.user_id IS NULL AND a.source = 'builtin' AND a.enabled = 1
+    WHERE da.organization_id = ? AND da.department_id = ?
+      AND da.enabled = 1 AND da.is_department_head = 0
+      AND da.agent_id NOT IN ('coordinator', 'general_director_operativo', ?)
+    ORDER BY da.created_at, da.agent_id
+  `).all(organizationId, office.department.id, office.director.agent_id)
+  const allowedAgentIds = [...new Set(specialists.map((row) => row.agent_id))]
+  if (!allowedAgentIds.length) {
+    return res.status(409).json({ error: { message: 'Este departamento todavía no tiene especialistas habilitados para recibir tareas', type: 'no_assigned_specialists' } })
+  }
+
+  const id = randomUUID()
+  const now = Date.now()
+  const name = `Plan: ${objective.slice(0, 108)}`
+  const contextText = [
+    `ORGANIZACIÓN: ${office.organization.name}`,
+    `DEPARTAMENTO: ${office.department.name} (${office.department.code})`,
+    `DIRECTOR RESPONSABLE: ${office.director.assignment_title} [${office.director.assignment_id}]`,
+    `MISIÓN: ${office.director.mission}`,
+    'INSTRUCCIONES DEL DIRECTOR:',
+    office.director.instructions,
+    'RESPONSABILIDADES:',
+    ...office.director.responsibilities.map((item) => `- ${item}`),
+    'REGLA DE ALCANCE: usar exclusivamente especialistas habilitados asignados actualmente a este departamento.',
+    'AUTORIZACIÓN: el plan se guarda como borrador. No aprobarlo ni ejecutar tareas.',
+  ].join('\\n')
+
+  try {
+    db.exec('BEGIN IMMEDIATE')
+    db.prepare(`
+      INSERT INTO projects (
+        id, organization_id, user_id, name, objective, context_text, mode, plan_status, status,
+        default_model, default_profile, workspace_path, workspace_policy_json, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, 'auto', 'none', 'active', NULL, NULL, NULL, ?, ?, ?)
+    `).run(id, organizationId, req.user.id, name, objective, contextText, JSON.stringify({ approval_mode: 'strict' }), now, now)
+    db.prepare(`
+      INSERT INTO department_director_projects (
+        id, organization_id, department_id, director_assignment_id, project_id,
+        created_by_user_id, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(randomUUID(), organizationId, office.department.id, office.director.assignment_id, id, req.user.id, now, now)
+    db.exec('COMMIT')
+  } catch (error) {
+    try { db.exec('ROLLBACK') } catch { /* preserve original error */ }
+    return res.status(409).json({ error: { message: error.message || 'No se pudo registrar el plan departamental', type: 'department_plan_create_failed' } })
+  }
+
+  const project = db.prepare('SELECT * FROM projects WHERE id = ? AND user_id = ? AND organization_id = ?')
+    .get(id, req.user.id, organizationId)
+  try {
+    const planned = await planProject({ userId: req.user.id, project, allowedAgentIds })
+    return res.status(201).json({
+      ...planned,
+      department: { id: office.department.id, name: office.department.name },
+      director_assignment_id: office.director.assignment_id,
+      approval_required: true,
+      execution_started: false,
+    })
+  } catch (error) {
+    const currentProject = db.prepare('SELECT id, name, objective, plan_status, status, created_at, updated_at FROM projects WHERE id = ?').get(id)
+    return res.status(201).json({
+      project: currentProject,
+      tasks: [],
+      plan: null,
+      execution: null,
+      plan_error: error.message || 'No se pudo preparar el plan departamental',
+      approval_required: true,
+      execution_started: false,
     })
   }
 })
