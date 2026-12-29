@@ -132,3 +132,14 @@ test('M0 grants never reference stored procedures absent from the installer', ()
   }
   assert.doesNotMatch(sql, /GRANT EXECUTE ON PROCEDURE nexora\.sp_system_revoke_session/)
 })
+
+
+test('M0 provisions SQL accounts before applying REVOKE statements', () => {
+  const ddlPath = path.resolve(process.cwd(), 'scripts/install_nexora_m0.sql')
+  const ddl = fs.readFileSync(ddlPath, 'utf8')
+  const createApp = ddl.indexOf("CREATE USER IF NOT EXISTS 'nexora_app_m0'@'%'")
+  const revokeApp = ddl.indexOf("REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'nexora_app_m0'@'%'")
+
+  assert.ok(createApp >= 0, 'M0 must create the application SQL account')
+  assert.ok(revokeApp > createApp, 'M0 must create the account before revoking its privileges')
+})
