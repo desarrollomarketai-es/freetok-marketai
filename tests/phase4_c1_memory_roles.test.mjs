@@ -1530,15 +1530,15 @@ test('Etapa 2 auditoría 2: normalizeRole estricto y validación estricta de sco
   const unitDataDir = mkdtempSync(join(tmpdir(), 'nexora-audit2-unit-'))
   const dataDir = mkdtempSync(join(tmpdir(), 'nexora-audit2-data-'))
   const workDir = mkdtempSync(join(tmpdir(), 'nexora-audit2-work-'))
-  const prevFreetokData = process.env.NEXORA_DATA
+  const prevNexoraData = process.env.NEXORA_DATA
   let srv = null
   let unitDb = null
 
   t.after(async () => {
     if (srv?.child) await stopServer(srv.child)
     try { unitDb?.close?.() } catch { /* ignore */ }
-    if (prevFreetokData === undefined) delete process.env.NEXORA_DATA
-    else process.env.NEXORA_DATA = prevFreetokData
+    if (prevNexoraData === undefined) delete process.env.NEXORA_DATA
+    else process.env.NEXORA_DATA = prevNexoraData
     try { rmSync(unitDataDir, { recursive: true, force: true }) } catch { /* ignore */ }
     try { rmSync(dataDir, { recursive: true, force: true }) } catch { /* ignore */ }
     try { rmSync(workDir, { recursive: true, force: true }) } catch { /* ignore */ }
