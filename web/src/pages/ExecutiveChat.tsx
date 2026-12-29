@@ -287,18 +287,22 @@ export function ExecutiveChat() {
   }
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-7rem)] max-w-6xl flex-col">
-      <div className="mb-5 flex items-start justify-between gap-4">
+    <div className="mx-auto flex h-[calc(100vh-7rem)] max-w-6xl flex-col gap-1">
+      <div className="relative mb-4 overflow-hidden rounded-3xl border border-blue/20 bg-gradient-to-br from-[#10264a] via-[#111b34] to-[#211b42] p-5 shadow-[0_24px_70px_-34px_rgba(49,92,245,0.5)] sm:p-6">
+        <div className="pointer-events-none absolute -right-10 -top-24 size-72 rounded-full bg-blue/20 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-28 right-1/3 size-64 rounded-full bg-violet/20 blur-3xl" />
+        <div className="relative flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-blue">NEXORA · Centro de mando</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">Dirección General Operativa</h1>
-          <p className="mt-1 text-sm text-muted">Conversación ejecutiva conectada al organigrama vigente de la organización.</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-turquoise">NEXORA · CENTRO DE MANDO</p>
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-white sm:text-3xl">Dirección General Operativa</h1>
+          <p className="mt-1 text-sm text-blue-100/75">Conversación ejecutiva conectada al organigrama vigente de la organización.</p>
         </div>
-        <Button variant="outline" onClick={() => { setConversationId(null); setMessages([]); setError(null) }}>Nueva conversación</Button>
+        <Button variant="outline" className="relative border-white/20 bg-white/10 text-white hover:bg-white/15" onClick={() => { setConversationId(null); setMessages([]); setError(null) }}>＋ Nueva conversación</Button>
+        </div>
       </div>
 
       {departmentReports.length > 0 && (
-        <section className="mb-3 rounded-2xl border border-line/90 bg-surface/85 p-4 shadow-[0_14px_40px_-30px_rgba(0,0,0,0.55)] backdrop-blur-sm">
+        <section className="mb-3 rounded-2xl border border-white/[0.08] bg-gradient-to-br from-surface/95 to-raised/70 p-4 shadow-[0_18px_50px_-35px_rgba(49,92,245,0.3)] backdrop-blur-xl">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-ink">Informes de los departamentos</h2>
@@ -308,7 +312,7 @@ export function ExecutiveChat() {
           </div>
           <div className="mt-3 max-h-48 space-y-2 overflow-y-auto">
             {departmentReports.slice(0, 12).map((report) => (
-              <details key={report.id} className="rounded-xl border border-line bg-raised/65 p-3">
+              <details key={report.id} className="rounded-xl border border-white/[0.07] bg-surface/65 p-3 transition-colors hover:border-blue/25">
                 <summary className="cursor-pointer text-xs font-medium text-ink">
                   {report.department_name} · {report.title}
                   <span className="ml-2 text-[10px] text-muted">{report.priority}</span>
@@ -324,7 +328,7 @@ export function ExecutiveChat() {
 
 
       {collaborationRequests.length > 0 && (
-        <section className="mb-3 rounded-2xl border border-line/90 bg-surface/85 p-4 shadow-[0_14px_40px_-30px_rgba(0,0,0,0.55)] backdrop-blur-sm">
+        <section className="mb-3 rounded-2xl border border-white/[0.08] bg-gradient-to-br from-surface/95 to-raised/70 p-4 shadow-[0_18px_50px_-35px_rgba(49,92,245,0.3)] backdrop-blur-xl">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-ink">Solicitudes de colaboración interdepartamental</h2>
@@ -334,7 +338,7 @@ export function ExecutiveChat() {
           </div>
           <div className="mt-3 max-h-72 space-y-2 overflow-y-auto">
             {collaborationRequests.map((request) => (
-              <div key={request.id} className="rounded-xl border border-line bg-raised/65 p-3">
+              <div key={request.id} className="rounded-xl border border-white/[0.07] bg-surface/65 p-3 transition-colors hover:border-blue/25">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-semibold text-ink">{request.source_department_name} → {request.target_department_name}</p>
                   <span className="rounded-full border border-line px-2 py-1 text-[10px] text-muted">{request.status === 'pending' ? 'Pendiente' : request.status === 'approved' ? 'Autorizada' : request.status === 'rejected' ? 'Rechazada' : 'Cancelada'}</span>
@@ -362,7 +366,7 @@ export function ExecutiveChat() {
       )}
 
       {jointProjects.length > 0 && (
-        <section className="mb-3 rounded-2xl border border-line/90 bg-surface/85 p-4 shadow-[0_14px_40px_-30px_rgba(0,0,0,0.55)] backdrop-blur-sm">
+        <section className="mb-3 rounded-2xl border border-white/[0.08] bg-gradient-to-br from-surface/95 to-raised/70 p-4 shadow-[0_18px_50px_-35px_rgba(49,92,245,0.3)] backdrop-blur-xl">
           <div className="flex items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-ink">Proyectos conjuntos interdepartamentales</h2>
@@ -377,7 +381,7 @@ export function ExecutiveChat() {
               const canPause = Boolean(project.execution?.id && ['queued', 'planning', 'running', 'consolidating'].includes(executionStatus || ''))
               const canResume = Boolean(project.execution?.id && ['paused', 'waiting_approval', 'failed', 'cancelled'].includes(executionStatus || ''))
               return (
-                <div key={project.id} className="rounded-xl border border-line bg-raised/65 p-3">
+                <div key={project.id} className="rounded-xl border border-white/[0.07] bg-surface/65 p-3 transition-colors hover:border-blue/25">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-xs font-semibold text-ink">{project.project_name}</p>
                     <span className="rounded-full border border-line px-2 py-1 text-[10px] text-muted">{project.status === 'ready' ? 'Aprobado para ejecución' : project.status}</span>
@@ -397,7 +401,7 @@ export function ExecutiveChat() {
           </div>
         </section>
       )}
-      <div className="flex-1 space-y-4 overflow-y-auto rounded-2xl border border-line/90 bg-surface/85 p-5 shadow-[0_14px_40px_-30px_rgba(0,0,0,0.55)] backdrop-blur-sm">
+      <div className="flex-1 space-y-4 overflow-y-auto rounded-2xl border border-white/[0.08] bg-gradient-to-b from-surface/95 via-surface/90 to-raised/60 p-5 shadow-[0_22px_60px_-38px_rgba(49,92,245,0.4)] backdrop-blur-xl">
         {messages.length === 0 && (
           <div className="mx-auto mt-16 max-w-xl text-center">
             <div className="mx-auto flex size-14 items-center justify-center rounded-2xl bg-raised text-xl">✦</div>
@@ -417,7 +421,7 @@ export function ExecutiveChat() {
       </div>
 
       {plan && execution && typeof execution.failed_steps === 'number' && execution.failed_steps > 0 && ['failed', 'paused', 'cancelled', 'completed'].includes(execution.status) && (
-        <section className="mt-4 rounded-2xl border border-line/90 bg-surface/85 p-4 shadow-[0_14px_40px_-30px_rgba(0,0,0,0.55)] backdrop-blur-sm">
+        <section className="mt-4 rounded-2xl border border-white/[0.08] bg-gradient-to-br from-surface/95 to-raised/70 p-4 shadow-[0_18px_50px_-35px_rgba(49,92,245,0.3)] backdrop-blur-xl">
           <p className="text-xs font-semibold uppercase tracking-wide text-blue">Recuperación supervisada</p>
           <p className="mt-1 text-sm text-muted">Convertí el diagnóstico de Dirección en una propuesta registrada. La aprobación aplica los cambios, pero nunca inicia la ejecución.</p>
           <form className="mt-3 grid gap-3" onSubmit={(event) => { event.preventDefault(); void submitRecoveryProposal() }}>
@@ -452,7 +456,7 @@ export function ExecutiveChat() {
         </section>
       )}
       {plan && (
-        <section className="mt-4 rounded-2xl border border-line/90 bg-surface/85 p-4 shadow-[0_14px_40px_-30px_rgba(0,0,0,0.55)] backdrop-blur-sm">
+        <section className="mt-4 rounded-2xl border border-white/[0.08] bg-gradient-to-br from-surface/95 to-raised/70 p-4 shadow-[0_18px_50px_-35px_rgba(49,92,245,0.3)] backdrop-blur-xl">
           <p className="text-xs font-semibold uppercase tracking-wide text-blue">Plan de trabajo · {plan.project.name}</p>
           <h2 className="mt-1 font-semibold">{plan.plan?.summary || 'Plan preparado'}</h2>
           {plan.plan?.scope && <p className="mt-1 text-sm text-muted">{plan.plan.scope}</p>}
