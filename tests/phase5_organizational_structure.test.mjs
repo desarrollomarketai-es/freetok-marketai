@@ -35,6 +35,10 @@ test('organizational migration creates scoped departments and agent assignments 
         assert.ok(assignmentColumns.has(column), 'Missing department director profile column: ' + column)
       }
       assert.equal(db.prepare("SELECT COUNT(*) AS n FROM department_agent_assignments WHERE agent_id = 'general_director_operativo'").get().n, 2)
+      const officeColumns = new Set(db.prepare('PRAGMA table_info(department_director_conversations)').all().map((column) => column.name))
+      for (const column of ['organization_id', 'department_id', 'director_assignment_id', 'user_id', 'conversation_id']) {
+        assert.ok(officeColumns.has(column), 'Missing department director office column: ' + column)
+      }
       assert.equal(db.prepare('PRAGMA foreign_key_check').all().length, 0)
     `
     const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
