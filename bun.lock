@@ -3,13 +3,13 @@
   "configVersion": 0,
   "workspaces": {
     "": {
-      "name": "freetok",
+      "name": "nexora",
       "dependencies": {
         "mysql2": "^3.27.0",
       },
     },
     "server": {
-      "name": "@freetok/server",
+      "name": "@nexora/server",
       "version": "0.1.0",
       "dependencies": {
         "cookie-parser": "^1.4.7",
@@ -17,7 +17,7 @@
       },
     },
     "web": {
-      "name": "@freetok/web",
+      "name": "@nexora/web",
       "version": "0.1.0",
       "dependencies": {
         "react": "^19.1.0",
@@ -126,9 +126,9 @@
 
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.25.12", "", { "os": "win32", "cpu": "x64" }, "sha512-alJC0uCZpTFrSL0CCDjcgleBXPnCrEAhTBILpeAp7M/OFgoqtAetfBzX0xM00MUsVVPpVjlPuMbREqnZCXaTnA=="],
 
-    "@freetok/server": ["@freetok/server@workspace:server"],
+    "@nexora/server": ["@freetok/server@workspace:server"],
 
-    "@freetok/web": ["@freetok/web@workspace:web"],
+    "@nexora/web": ["@freetok/web@workspace:web"],
 
     "@jridgewell/gen-mapping": ["@jridgewell/gen-mapping@0.3.13", "", { "dependencies": { "@jridgewell/sourcemap-codec": "^1.5.0", "@jridgewell/trace-mapping": "^0.3.24" } }, "sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA=="],
 
