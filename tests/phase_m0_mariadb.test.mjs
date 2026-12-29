@@ -115,6 +115,10 @@ test('M0 DDL includes provider quota state used by the runtime', () => {
   const etl = fs.readFileSync(etlPath, 'utf8')
   assert.match(etl, /'provider_state'/)
   assert.match(etl, /'quota_state'/)
+  const grantsPath = path.resolve(process.cwd(), 'scripts/install_nexora_m0_programmability.sql')
+  const grants = fs.readFileSync(grantsPath, 'utf8')
+  assert.match(grants, /GRANT SELECT, INSERT, UPDATE, DELETE ON nexora\.provider_state TO 'nexora_app_m0'@'%'/)
+  assert.match(grants, /GRANT SELECT, INSERT, UPDATE, DELETE ON nexora\.quota_state TO 'nexora_app_m0'@'%'/)
 })
 
 
