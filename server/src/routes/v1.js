@@ -30,7 +30,7 @@ v1Router.get('/models', (req, res) => {
   // crédito elige `auto` y el router recorre el catálogo por él.
   res.json({
     object: 'list',
-    data: [{ id: 'auto', object: 'model', owned_by: 'freetok', provider: 'FreeTok (elige el que tenga crédito)', context_length: null }, ...models],
+    data: [{ id: 'auto', object: 'model', owned_by: 'nexora', provider: 'NEXORA (elige el que tenga crédito)', context_length: null }, ...models],
   })
 })
 
@@ -63,7 +63,7 @@ v1Router.post('/chat/completions', chatCompletionsLimiter, async (req, res) => {
       messages,
       stream,
       extra: pickExtras(req.body),
-      profile: req.body?.route_profile ?? req.get('x-freetok-profile'),
+      profile: req.body?.route_profile ?? req.get('x-nexora-profile') ?? req.get('x-freetok-profile'),
       signal: controller.signal,
       onAttempt: (a) => attempts.push(a),
     })
