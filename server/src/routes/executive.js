@@ -5,7 +5,7 @@ import { requireAuth, requireRole } from '../lib/auth.js'
 import { getAgentForUser } from '../agents/registry.js'
 import { runAgentTurn } from '../agents/runner.js'
 import { getExecutionDetails, planProject, resolveTaskRoutingDecision, serializeProject, serializeTask, startProjectExecution, pauseExecution, resumeExecution } from '../agents/coordinator.js'
-import { approveInterdepartmentalProject, getInterdepartmentalProject } from '../memory/collaboration-projects.js'
+import { approveInterdepartmentalProject, getInterdepartmentalProject, hasCurrentInterdepartmentalProjectDirectors } from '../memory/collaboration-projects.js'
 import { decideDepartmentCollaborationRequest, listDgoCollaborationRequests, listDgoDepartmentReports, listDgoSharedDirectorMemories } from '../memory/director.js'
 
 export const executiveRouter = Router()
@@ -604,6 +604,12 @@ function validateJointProjectExecution(organizationId, collaborationProjectId, u
     const error = new Error('Proyecto conjunto no encontrado')
     error.status = 404
     error.code = 'collaboration_project_not_found'
+    throw error
+  }
+  if (!hasCurrentInterdepartmentalProjectDirectors(joint)) {
+    const error = new Error('Los directores de origen y destino cambiaron o dejaron de estar activos; el proyecto requiere una nueva revisión y aprobación')
+    error.status = 409
+    error.code = 'collaboration_director_assignment_invalid'
     throw error
   }
   if (joint.status !== 'ready') {
