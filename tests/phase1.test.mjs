@@ -128,7 +128,7 @@ test('Fase 1: Chat consolidado, Router inteligente y compatibilidad /v1', async 
   })
   assert.equal(regRes.status, 201)
   const cookie = cookieFrom(regRes)
-  assert.ok(cookie.startsWith('ftk_session='))
+  assert.ok(cookie.startsWith('nexora_session='))
 
   // 2. Verify all 24 builtin providers are present
   const provRes = await fetch(`${baseUrl}/api/providers`, { headers: { cookie } })
