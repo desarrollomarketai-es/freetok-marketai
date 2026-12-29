@@ -76,13 +76,11 @@ export function createInterdepartmentalProject({ organizationId, requestId, proj
         request.source_status !== 'active' || request.target_status !== 'active') {
       throw new Error('El proyecto requiere aprobación de Dirección General y aceptación vigente del departamento receptor')
     }
-    const source = db.prepare(`
-      SELECT id FROM department_agent_assignments
-      WHERE id = ? AND organization_id = ? AND department_id = ? AND enabled = 1 AND is_department_head = 1
-    `).get(request.source_director_assignment_id, organizationId, request.source_department_id)
+    const source = currentDirector(organizationId, request.source_department_id, request.source_director_assignment_id)
     const target = db.prepare(`
-      SELECT id FROM department_agent_assignments
-      WHERE organization_id = ? AND department_id = ? AND enabled = 1 AND is_department_head = 1
+      SELECT da.id FROM department_agent_assignments da
+      JOIN agents a ON a.id = da.agent_id AND a.user_id IS NULL AND a.source = 'builtin' AND a.enabled = 1
+      WHERE da.organization_id = ? AND da.department_id = ? AND da.enabled = 1 AND da.is_department_head = 1
     `).get(organizationId, request.target_department_id)
     if (!source || !target) throw new Error('Ambos departamentos deben conservar directores activos')
     const project = db.prepare('SELECT id FROM projects WHERE id = ? AND organization_id = ?').get(projectId, organizationId)
