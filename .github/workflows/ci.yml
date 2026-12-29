@@ -24,10 +24,6 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - name: Diagnose and regenerate npm lockfile
-        run: |
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
-          git diff -- package-lock.json
       - name: Install dependencies
         run: npm ci
       - name: Run test suite
