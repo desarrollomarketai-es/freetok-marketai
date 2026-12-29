@@ -615,7 +615,7 @@ export async function planTaskOnly({ userId, project, task, model, profile }) {
   if (!coordinator || !coordinator.enabled) {
     throw new Error('El agente Coordinator no está habilitado')
   }
-  const enabledAgents = listAgentsForUser(userId, { onlyEnabled: true })
+  const enabledAgents = listAgentsForUser(userId, { onlyEnabled: true }).filter((agent) => agent.id !== 'general_director_operativo')
   const executionId = randomUUID()
   const now = Date.now()
 
