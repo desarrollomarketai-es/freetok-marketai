@@ -210,9 +210,9 @@ export function Tools() {
           <Button size="sm" variant="outline" onClick={() => void loadAll()}>Actualizar consola</Button>
         </div>
         <div className="relative mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-white/10 pt-4 text-xs text-slate-300">
-          <span className="inline-flex items-center gap-2"><span className="size-2 rounded-full bg-[#18B6A4] shadow-[0_0_12px_#18B6A4]" /> Supervisión activa</span>
+          <span className="inline-flex items-center gap-2"><span className="size-2 rounded-full bg-[#18B6A4] shadow-[0_0_12px_#18B6A4]" /> Consola de control</span>
           <span>Herramientas registradas: <strong className="font-semibold text-white">{catalog.length}</strong></span>
-          <span>Workspaces: <strong className="font-semibold text-white">{projects.length}</strong></span>
+          <span>Proyectos con workspace: <strong className="font-semibold text-white">{projects.filter((project) => Boolean(project.workspace_path)).length}</strong></span>
         </div>
       </section>
 
