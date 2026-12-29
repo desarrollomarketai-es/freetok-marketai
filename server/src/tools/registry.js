@@ -261,7 +261,7 @@ export const TOOL_CATALOG = [
     name: 'memory_search',
     category: 'memory',
     default_risk: 'safe',
-    description: 'Consulta la memoria empresarial persistente de FreeTok con búsqueda contextual, respetando alcance del agente y excluyendo memorias obsoletas o expiradas.',
+    description: 'Consulta la memoria empresarial persistente de NEXORA con búsqueda contextual, respetando alcance del agente y excluyendo memorias obsoletas o expiradas.',
     parameters: {
       type: 'object',
       properties: {
