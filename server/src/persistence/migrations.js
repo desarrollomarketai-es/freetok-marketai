@@ -489,6 +489,43 @@ export const C1_MIGRATIONS = [
       `)
     },
   },
+,
+
+  {
+    version: '010_c1_director_memory_proposals',
+    name: 'Reviewable proposals extracted from director conversations',
+    up(adapter) {
+      adapter.exec(`
+        CREATE TABLE IF NOT EXISTS department_director_memory_proposals (
+          id TEXT PRIMARY KEY,
+          organization_id TEXT NOT NULL,
+          department_id TEXT NOT NULL,
+          director_assignment_id TEXT NOT NULL,
+          conversation_id TEXT,
+          source_ref TEXT,
+          category TEXT NOT NULL CHECK (category IN ('decision','strategy','project','lesson','context','pending')),
+          visibility TEXT NOT NULL DEFAULT 'private' CHECK (visibility IN ('private','shared_dgo')),
+          title TEXT NOT NULL,
+          content TEXT NOT NULL,
+          confidence REAL NOT NULL DEFAULT 0.7 CHECK (confidence >= 0 AND confidence <= 1),
+          status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','approved','rejected')),
+          review_reason TEXT,
+          proposed_by_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+          reviewed_by_user_id INTEGER REFERENCES users(id) ON DELETE RESTRICT,
+          created_at INTEGER NOT NULL,
+          reviewed_at INTEGER,
+          applied_memory_id TEXT REFERENCES department_director_memories(id) ON DELETE RESTRICT,
+          FOREIGN KEY (organization_id, department_id)
+            REFERENCES departments(organization_id, id) ON DELETE RESTRICT,
+          FOREIGN KEY (organization_id, director_assignment_id)
+            REFERENCES department_agent_assignments(organization_id, id) ON DELETE RESTRICT
+        );
+        CREATE INDEX IF NOT EXISTS idx_director_memory_proposals_scope
+          ON department_director_memory_proposals
+            (organization_id, department_id, director_assignment_id, status, created_at DESC);
+      `)
+    },
+  },
 
 ]
 
