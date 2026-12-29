@@ -5,7 +5,7 @@ import { requireAuth, requireRole } from '../lib/auth.js'
 import { getAgentForUser } from '../agents/registry.js'
 import { runAgentTurn } from '../agents/runner.js'
 import { approveProjectPlan, planProject, startProjectExecution } from '../agents/coordinator.js'
-import { createInterdepartmentalProject, getInterdepartmentalProject, saveInterdepartmentalProjectPlan, approveInterdepartmentalProject } from '../memory/collaboration-projects.js'
+import { createInterdepartmentalProject, createInterdepartmentalProjectTask, getInterdepartmentalProject, saveInterdepartmentalProjectPlan, approveInterdepartmentalProject } from '../memory/collaboration-projects.js'
 import { archiveDirectorMemory, createDepartmentCollaborationRequest, createDepartmentReport, createDirectorMemory, createDirectorMemoryProposal, listDepartmentCollaborationRequests, listDepartmentReceivedCollaborationRequests, listDepartmentReports, listDirectorMemories, listDirectorMemoryProposals, publishDepartmentReport, respondToDepartmentCollaborationRequest, reviewDirectorMemoryProposal } from '../memory/director.js'
 
 export const organizationRouter = Router()
@@ -618,6 +618,29 @@ organizationRouter.patch('/departments/:id/collaboration-projects/:projectId/pla
     return res.json({ collaboration_project: getInterdepartmentalProject(organizationId, updated.id) })
   } catch (error) {
     return res.status(409).json({ error: { message: error.message || 'No se pudo guardar el plan', type: 'collaboration_plan_invalid' } })
+  }
+})
+
+
+organizationRouter.post('/departments/:id/collaboration-projects/:projectId/tasks', mutate, (req, res) => {
+  const organizationId = orgId(req)
+  const office = getDepartmentOffice(organizationId, req.params.id, req.user.id)
+  if (!office) return res.status(404).json({ error: { message: 'Oficina departamental no encontrada', type: 'department_director_not_found' } })
+  try {
+    const task = createInterdepartmentalProjectTask({
+      organizationId,
+      collaborationProjectId: req.params.projectId,
+      departmentId: office.department.id,
+      directorAssignmentId: office.director.assignment_id,
+      userId: req.user.id,
+      title: req.body?.title,
+      description: req.body?.description,
+      assignedAgentId: req.body?.assigned_agent_id,
+      priority: req.body?.priority,
+    })
+    return res.status(201).json({ task })
+  } catch (error) {
+    return res.status(409).json({ error: { message: error.message || 'No se pudo crear la tarea departamental', type: 'collaboration_task_scope_conflict' } })
   }
 })
 
