@@ -1118,6 +1118,62 @@ async function runOrchestratedExecution({ executionId, userId, project, task, mo
         onAttemptStart: ({ attempt }) => markStepRunning(stepId, attempt),
       })
 
+      // Revalidate the approved department scope after the model/tool turn as well.
+      // A director, specialist, department, or plan may have changed while the agent was working.
+      if (jointTaskScope) {
+        const latestScope = db.prepare(`
+          SELECT cp.status AS collaboration_status, cp.plan_version,
+            cpt.plan_version AS task_plan_version, cpt.department_id, cpt.director_assignment_id,
+            cp.source_department_id, cp.target_department_id,
+            cp.source_director_assignment_id, cp.target_director_assignment_id,
+            director.enabled AS director_enabled, director.is_department_head,
+            director_agent.id AS current_director_agent_id,
+            department.status AS department_status,
+            specialist.agent_id AS specialist_agent_id,
+            specialist_agent.id AS current_specialist_agent_id
+          FROM department_collaboration_project_tasks cpt
+          JOIN department_collaboration_projects cp
+            ON cp.id = cpt.collaboration_project_id AND cp.organization_id = cpt.organization_id
+          LEFT JOIN department_agent_assignments director
+            ON director.id = cpt.director_assignment_id
+            AND director.organization_id = cpt.organization_id AND director.department_id = cpt.department_id
+          LEFT JOIN agents director_agent
+            ON director_agent.id = director.agent_id AND director_agent.user_id IS NULL
+            AND director_agent.source = 'builtin' AND director_agent.enabled = 1
+          LEFT JOIN departments department
+            ON department.id = cpt.department_id AND department.organization_id = cpt.organization_id
+          LEFT JOIN department_agent_assignments specialist
+            ON specialist.organization_id = cpt.organization_id AND specialist.department_id = cpt.department_id
+            AND specialist.agent_id = ? AND specialist.enabled = 1 AND specialist.is_department_head = 0
+          LEFT JOIN agents specialist_agent
+            ON specialist_agent.id = specialist.agent_id AND specialist_agent.user_id IS NULL
+            AND specialist_agent.source = 'builtin' AND specialist_agent.enabled = 1
+          WHERE cpt.task_id = ? LIMIT 1
+        `).get(t.assigned_agent_id, t.id)
+        const latestApprovals = latestScope ? db.prepare(`
+          SELECT COUNT(*) AS count FROM department_collaboration_project_approvals
+          WHERE collaboration_project_id = (
+            SELECT collaboration_project_id FROM department_collaboration_project_tasks WHERE task_id = ? LIMIT 1
+          ) AND organization_id = ? AND plan_version = ? AND decision = 'approved'
+        `).get(t.id, latestScope.organization_id ?? jointTaskScope.organization_id, latestScope.plan_version).count : 0
+        const latestDirectorId = latestScope?.department_id === latestScope?.source_department_id
+          ? latestScope?.source_director_assignment_id : latestScope?.target_director_assignment_id
+        const stillApproved = latestScope &&
+          latestScope.collaboration_status === 'ready' &&
+          latestScope.task_plan_version === latestScope.plan_version &&
+          Number(latestApprovals) === 3 &&
+          [latestScope.source_department_id, latestScope.target_department_id].includes(latestScope.department_id) &&
+          latestScope.director_assignment_id === latestDirectorId &&
+          latestScope.director_enabled === 1 && latestScope.is_department_head === 1 &&
+          Boolean(latestScope.current_director_agent_id) &&
+          latestScope.department_status === 'active' &&
+          latestScope.specialist_agent_id === t.assigned_agent_id &&
+          Boolean(latestScope.current_specialist_agent_id)
+        if (!stillApproved) {
+          throw new Error('La aprobación o asignación departamental cambió mientras el especialista ejecutaba la tarea; el resultado no se publicará.')
+        }
+      }
+
       totalAttempts += result.attempt
       markStepSuccess(stepId, result)
       createArtifact({
