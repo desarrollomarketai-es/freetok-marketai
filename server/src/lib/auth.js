@@ -121,7 +121,7 @@ export function userFromApiToken(token) {
 }
 
 export function requireAuth(req, res, next) {
-  const user = userFromSession((req.cookies?.[SESSION_COOKIE] || req.cookies?.ftk_session))
+  const user = userFromSession((req.cookies?.[SESSION_COOKIE]))
   if (!user) return res.status(401).json({ error: { message: 'Authentication required', type: 'authentication_error' } })
   if (user.status === 'disabled') {
     return res.status(403).json({ error: { message: 'Tu cuenta ha sido desactivada', type: 'account_disabled' } })
@@ -187,5 +187,5 @@ export function sessionCookie(token, expires_at, secure = false) {
 
 export function clearCookie(secure = false) {
   const attributes = `; HttpOnly; ${secure ? 'SameSite=None; Secure; ' : 'SameSite=Lax; '}Path=/; Max-Age=0`
-  return [`${SESSION_COOKIE}=${attributes}`, `ftk_session=${attributes}`]
+  return [`${SESSION_COOKIE}=${attributes}`]
 }
