@@ -136,7 +136,7 @@ export function Discovery() {
     setBusyProvider(providerId)
     setError(null)
     try {
-      const r = await api.post<ProbeResult>(`/api/discovery/probe/${providerId}`)
+      const r = await api.post<ProbeResult>(`/api/discovery/probe/${encodeURIComponent(providerId)}`)
       setResults((prev) => {
         if (!prev) return [r]
         const idx = prev.findIndex((x) => x.provider_id === providerId)
@@ -231,7 +231,7 @@ export function Discovery() {
                       />
                     </td>
                     <td className="py-2 text-right">
-                      <Button variant="ghost" size="sm" loading={busyProvider === r.provider_id} onClick={() => void probeOne(r.provider_id)}>
+                      <Button variant="ghost" size="sm" disabled={probing || (busyProvider !== null && busyProvider !== r.provider_id)} loading={busyProvider === r.provider_id} onClick={() => void probeOne(r.provider_id)}>
                         Sondear
                       </Button>
                     </td>
