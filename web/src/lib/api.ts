@@ -279,6 +279,22 @@ export type OrganizationStructure = {
 
 export type DepartmentDirectorMemory = { id: string; category: 'decision' | 'strategy' | 'project' | 'lesson' | 'context' | 'pending'; visibility: 'private' | 'shared_dgo'; title: string; content: string; source_ref: string | null; confidence: number; status: 'active' | 'archived'; created_at: number; updated_at: number; archived_at: number | null }
 
+export type DepartmentDirectorMemoryProposal = {
+  id: string
+  conversation_id: string | null
+  source_ref: string | null
+  category: 'decision' | 'strategy' | 'project' | 'lesson' | 'context' | 'pending'
+  visibility: 'private' | 'shared_dgo'
+  title: string
+  content: string
+  confidence: number
+  status: 'pending' | 'approved' | 'rejected'
+  review_reason: string | null
+  created_at: number
+  reviewed_at: number | null
+  applied_memory_id: string | null
+}
+
 export type DepartmentOffice = {
   organization: { id: string; name: string }
   department: OrganizationDepartment
@@ -294,6 +310,7 @@ export type DepartmentOffice = {
   conversation_id: string | null
   messages: Array<{ id: number; role: 'user' | 'assistant'; content: string; created_at: number }>
   memories: DepartmentDirectorMemory[]
+  memory_proposals: DepartmentDirectorMemoryProposal[]
 }
 
 export type TaskRoutingDecision = {
