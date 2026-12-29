@@ -411,9 +411,9 @@ export function ExecutiveChat() {
         )}
         {messages.map((message, index) => (
           <div key={`${index}-${message.role}`} className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[85%] rounded-2xl px-4 py-3 ${message.role === 'user' ? 'bg-gradient-to-br from-blue to-[#18b6a4] text-white shadow-lg shadow-blue/15' : 'border border-line bg-raised text-ink'}`}>
+            <div className={`max-w-[85%] min-w-0 break-words rounded-2xl px-4 py-3 ${message.role === 'user' ? 'bg-gradient-to-br from-blue to-[#18b6a4] text-white shadow-lg shadow-blue/15' : 'border border-line bg-raised text-ink'}`}>
               {message.role === 'assistant' && <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-blue">Directora General Operativa</p>}
-              <p className="whitespace-pre-wrap text-sm leading-6">{message.content}</p>
+              <p className="break-words whitespace-pre-wrap text-sm leading-6">{message.content}</p>
             </div>
           </div>
         ))}
@@ -474,7 +474,7 @@ export function ExecutiveChat() {
         </section>
       )}
       {error && <p role="alert" className="mt-3 text-sm text-bad">{error}</p>}
-      <form className="mt-3 flex items-end gap-3 rounded-2xl border border-line/90 bg-surface/85 p-3 shadow-[0_14px_40px_-30px_rgba(0,0,0,0.55)] backdrop-blur-sm" onSubmit={(event) => { event.preventDefault(); void send() }}>
+      <form className="mt-3 flex flex-wrap items-end gap-3 rounded-2xl border border-line/90 bg-surface/85 p-3 shadow-[0_14px_40px_-30px_rgba(0,0,0,0.55)] backdrop-blur-sm" onSubmit={(event) => { event.preventDefault(); void send() }}>
         <textarea
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
@@ -482,7 +482,7 @@ export function ExecutiveChat() {
           placeholder="Indicá el objetivo o la decisión que querés poner en marcha…"
           rows={2}
           maxLength={12000}
-          className="min-h-12 flex-1 resize-y bg-transparent px-2 py-2 text-sm outline-none placeholder:text-muted"
+          className="min-h-12 min-w-0 flex-1 resize-y bg-transparent px-2 py-2 text-sm outline-none placeholder:text-muted"
           disabled={busy}
         />
         <div className="flex flex-col gap-2"><Button type="submit" disabled={!draft.trim() || busy}>Enviar</Button><Button type="button" variant="outline" disabled={!draft.trim() || planBusy} onClick={() => void preparePlan()}>{planBusy ? "Preparando…" : "Preparar plan"}</Button></div>
