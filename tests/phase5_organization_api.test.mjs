@@ -434,6 +434,12 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(sourceApproval.status, 200, JSON.stringify(await sourceApproval.clone().json()))
     assert.equal((await sourceApproval.json()).collaboration_project.status, 'source_approved')
 
+    const duplicateSourceDecision = await fetch(`${baseUrl}/api/organization/departments/${researchDept.id}/collaboration-projects/${jointProject.id}/approve`, {
+      method: 'POST', headers, body: JSON.stringify({ decision: 'rejected', note: 'Intento de reemplazar una decisión ya registrada.' }),
+    })
+    assert.equal(duplicateSourceDecision.status, 409)
+    assert.equal((await duplicateSourceDecision.json()).error.type, 'collaboration_approval_conflict')
+
     const targetApproval = await fetch(`${baseUrl}/api/organization/departments/${technologyDept.id}/collaboration-projects/${jointProject.id}/approve`, {
       method: 'POST', headers, body: JSON.stringify({ decision: 'approved', note: 'Capacidad técnica confirmada.' }),
     })
