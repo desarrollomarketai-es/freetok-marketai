@@ -654,7 +654,7 @@ function validateJointProjectExecution(organizationId, collaborationProjectId, u
       AND specialist.agent_id = t.assigned_agent_id AND specialist.enabled = 1 AND specialist.is_department_head = 0
     LEFT JOIN agents a
       ON a.id = t.assigned_agent_id AND a.user_id IS NULL AND a.source = 'builtin' AND a.enabled = 1
-    WHERE t.project_id = ? AND t.parent_task_id IS NULL
+    WHERE t.project_id = ?
     ORDER BY t.seq, t.created_at
   `).all(organizationId, collaborationProjectId, organizationId, collaborationProjectId, organizationId, collaborationProjectId, organizationId, organizationId, organizationId, organizationId, joint.project_id)
 
