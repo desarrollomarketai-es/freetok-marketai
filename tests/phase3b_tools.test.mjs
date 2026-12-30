@@ -734,6 +734,51 @@ test('Fase B integración completa: test_runner, web_search, web_fetch, permisos
   assert.equal(stillPendingRes.status, 200)
   assert.equal((await stillPendingRes.json()).approval.status, 'pending')
 
+  // Disabling the agent's tool access while approval is pending must also block it.
+  const disabledToolsAgentRes = await fetch(`${baseUrl}/api/agents`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({
+      name: 'QA Temporarily Disabled',
+      role: 'Agente QA con permisos revocables',
+      system_prompt: 'Sos Tester dedicado.',
+      tools_enabled: true,
+      allowed_tools: ['test_runner'],
+    }),
+  })
+  assert.equal(disabledToolsAgentRes.status, 201)
+  const { agent: disabledToolsAgent } = await disabledToolsAgentRes.json()
+  const disabledPendingRes = await fetch(`${baseUrl}/api/tools/execute`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({
+      project_id: strictProject.id,
+      agent_id: disabledToolsAgent.id,
+      tool_name: 'test_runner',
+      args: { files: ['math.test.mjs'] },
+    }),
+  })
+  assert.equal(disabledPendingRes.status, 202)
+  const disabledPending = await disabledPendingRes.json()
+  const disableToolsRes = await fetch(`${baseUrl}/api/agents/${disabledToolsAgent.id}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ tools_enabled: false }),
+  })
+  assert.equal(disableToolsRes.status, 200)
+  assert.equal((await disableToolsRes.json()).agent.tools_enabled, false)
+
+  const disabledApprovalRes = await fetch(`${baseUrl}/api/approvals/${disabledPending.approval.id}/decide`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ decision: 'approve' }),
+  })
+  assert.equal(disabledApprovalRes.status, 403)
+  assert.equal((await disabledApprovalRes.json()).error.type, 'agent_tool_permission_revoked')
+  const disabledStillPendingRes = await fetch(`${baseUrl}/api/approvals/${disabledPending.approval.id}`, { headers: { cookie } })
+  assert.equal(disabledStillPendingRes.status, 200)
+  assert.equal((await disabledStillPendingRes.json()).approval.status, 'pending')
+
   // Create custom agent with allowed_tools: [] -> must NOT receive any tools
   const emptyToolsAgentRes = await fetch(`${baseUrl}/api/agents`, {
     method: 'POST',
