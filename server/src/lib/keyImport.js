@@ -179,7 +179,7 @@ export function applyImport(userId, matched) {
           secret_tag = excluded.secret_tag, label = excluded.label
       `).run(userId, item.provider_id, secret_enc, secret_iv, secret_tag, item.label ?? item.hint ?? null, now)
       // Imported credentials replace the account behind this user's quota.
-      // Reset only this user's reading and cooldown, within the same transaction.
+      // Reset persisted quota and cooldown for this user's scope.
       clearQuota(item.provider_id, { userId, keyed: true })
       resume(item.provider_id, 'clave importada', { userId, keyed: true })
       resetProviders.push(item.provider_id)
