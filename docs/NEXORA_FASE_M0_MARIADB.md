@@ -69,3 +69,5 @@ El script ETL (`/scripts/etl_sqlite_to_mariadb.mjs`) opera bajo el siguiente pro
 2. **Desactivación Temporal Segura:** `SET FOREIGN_KEY_CHECKS = 0;` durante la inserción masiva para evitar bloqueos por orden de clave extranjera.
 3. **Restauración Obligatoria:** `SET FOREIGN_KEY_CHECKS = 1;` inmediato al concluir la migración de tablas.
 4. **Validación Post-Migración de Conteos y Huérfanos:** Compara conteos fila por fila entre SQLite y MariaDB, y ejecuta consultas de integridad referencial para detectar registros huérfanos (ej. usuarios sin organización válida). Si detecta cualquier discrepancia, la migración aborta automáticamente con `INTEGRITY_CHECK_FAILED`.
+
+**Alcance adicional del runtime pendiente:** el dominio de memoria no está concentrado en `MemoryRepository`. `MemoryEngine`/`MemoryRepository` siguen siendo síncronos y `server/src/memory/director.js` y `server/src/memory/collaboration-projects.js` también acceden directamente a `DatabaseSync` mediante `db.prepare()`/`db.exec()`. La migración a MariaDB debe portar estos tres subsistemas y sus rutas/servicios como una unidad; el guard de `NEXORA_DB_DRIVER` impide activarlos parcialmente.
