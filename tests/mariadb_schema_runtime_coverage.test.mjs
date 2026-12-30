@@ -24,3 +24,31 @@ test('MariaDB schema and ETL preserve the runtime provider discovery history tab
   const models = etl.indexOf("'models'")
   assert.ok(provider >= 0 && probes > provider && models > probes, 'ETL must migrate providers before probes and probes before models')
 })
+
+test('every persistent SQLite runtime table has a MariaDB DDL definition and ETL entry', () => {
+  const runtimeFiles = [
+    'server/src/lib/db.js',
+    'server/src/persistence/migrations.js',
+    'server/src/lib/discovery.js',
+    'server/src/lib/quota.js',
+    'server/src/lib/providerState.js',
+  ]
+  const runtimeTables = new Set()
+  for (const file of runtimeFiles) {
+    const source = read(file)
+    for (const match of source.matchAll(/CREATE TABLE IF NOT EXISTS\\s+([A-Za-z0-9_]+)/gi)) {
+      runtimeTables.add(match[1])
+    }
+  }
+
+  const ddl = read('scripts/install_nexora_m0.sql')
+  const ddlTables = new Set([...ddl.matchAll(/CREATE TABLE IF NOT EXISTS\\s+([A-Za-z0-9_]+)/gi)].map((match) => match[1]))
+  const etl = read('scripts/etl_sqlite_to_mariadb.mjs')
+  const etlTables = new Set([...etl.matchAll(/^\\s*'([a-z][a-z0-9_]*)',?$/gm)].map((match) => match[1]))
+
+  assert.ok(runtimeTables.size > 0, 'runtime table inventory must not be empty')
+  for (const table of runtimeTables) {
+    assert.ok(ddlTables.has(table), `MariaDB DDL is missing runtime table: ${table}`)
+    assert.ok(etlTables.has(table), `SQLite-to-MariaDB ETL is missing runtime table: ${table}`)
+  }
+})
