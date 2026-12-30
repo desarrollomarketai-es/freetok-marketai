@@ -2,7 +2,7 @@ import { db } from './db.js'
 import { encryptSecret } from './crypto.js'
 import { resume } from './providerState.js'
 import { clearQuota } from './quota.js'
-import { resetTransientProviderState } from '../router/engine.js'
+import { resetTransientProviderState } from '../router/transientState.js'
 
 // Turns an arbitrary "backup" JSON into provider/secret pairs. The shape is
 // unknown ahead of time — different tools export as a map, a list of accounts,
@@ -166,6 +166,7 @@ export function parseKeyBackup(raw) {
 export function applyImport(userId, matched) {
   const now = Date.now()
   let written = 0
+  const resetProviders = []
   db.exec('BEGIN')
   try {
     for (const item of matched) {
@@ -181,7 +182,7 @@ export function applyImport(userId, matched) {
       // Reset only this user's reading and cooldown, within the same transaction.
       clearQuota(item.provider_id, { userId, keyed: true })
       resume(item.provider_id, 'clave importada', { userId, keyed: true })
-      resetTransientProviderState(item.provider_id, { userId, keyed: true })
+      resetProviders.push(item.provider_id)
       written += 1
     }
     db.exec('COMMIT')
@@ -189,5 +190,6 @@ export function applyImport(userId, matched) {
     db.exec('ROLLBACK')
     throw err
   }
+  for (const providerId of resetProviders) resetTransientProviderState(providerId, { userId, keyed: true })
   return { written }
 }
