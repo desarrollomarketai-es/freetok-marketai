@@ -698,6 +698,42 @@ test('Fase B integración completa: test_runner, web_search, web_fetch, permisos
   const { agent: qaAgent } = await testOnlyAgentRes.json()
   assert.deepEqual(qaAgent.allowed_tools, ['test_runner'])
 
+  // A permission revoked after an approval request must block the later approval.
+  const revokedPendingRes = await fetch(`${baseUrl}/api/tools/execute`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({
+      project_id: strictProject.id,
+      agent_id: qaAgent.id,
+      tool_name: 'test_runner',
+      args: { files: ['math.test.mjs'] },
+    }),
+  })
+  assert.equal(revokedPendingRes.status, 202)
+  const revokedPending = await revokedPendingRes.json()
+  assert.equal(revokedPending.pending_approval, true)
+  assert.equal(revokedPending.approval.agent_id, qaAgent.id)
+
+  const revokeAgentRes = await fetch(`${baseUrl}/api/agents/${qaAgent.id}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ allowed_tools: [] }),
+  })
+  assert.equal(revokeAgentRes.status, 200)
+  assert.deepEqual((await revokeAgentRes.json()).agent.allowed_tools, [])
+
+  const staleApprovalRes = await fetch(`${baseUrl}/api/approvals/${revokedPending.approval.id}/decide`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ decision: 'approve', note: 'El permiso fue revocado durante la espera.' }),
+  })
+  assert.equal(staleApprovalRes.status, 403)
+  assert.equal((await staleApprovalRes.json()).error.type, 'agent_tool_permission_revoked')
+
+  const stillPendingRes = await fetch(`${baseUrl}/api/approvals/${revokedPending.approval.id}`, { headers: { cookie } })
+  assert.equal(stillPendingRes.status, 200)
+  assert.equal((await stillPendingRes.json()).approval.status, 'pending')
+
   // Create custom agent with allowed_tools: [] -> must NOT receive any tools
   const emptyToolsAgentRes = await fetch(`${baseUrl}/api/agents`, {
     method: 'POST',
