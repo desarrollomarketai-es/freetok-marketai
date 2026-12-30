@@ -15,7 +15,7 @@ import {
   SESSION_COOKIE,
   VALID_ROLES,
 } from '../lib/auth.js'
-import { authLoginLimiter, authRegisterLimiter, sensitiveActionLimiter } from '../lib/rateLimit.js'
+import { authLoginIpLimiter, authLoginLimiter, authRegisterLimiter, sensitiveActionLimiter } from '../lib/rateLimit.js'
 
 export const authRouter = Router()
 
@@ -94,7 +94,7 @@ authRouter.post('/register', authRegisterLimiter, (req, res) => {
   res.status(201).json({ user: { id: userId, email, role: assignedRole } })
 })
 
-authRouter.post('/login', authLoginLimiter, (req, res) => {
+authRouter.post('/login', authLoginIpLimiter, authLoginLimiter, (req, res) => {
   const email = String(req.body?.email ?? '').trim().toLowerCase()
   const password = String(req.body?.password ?? '')
   const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email)
