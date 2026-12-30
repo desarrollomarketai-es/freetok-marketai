@@ -84,3 +84,13 @@ export const sensitiveActionLimiter = createRateLimiter({
   keyFn: (req) => `sensitive:${req.user?.id ?? req.ip}`,
   message: 'Demasiadas operaciones sensibles en poco tiempo. Esperá unos segundos.',
 })
+
+
+export const authLoginIpLimiter = createRateLimiter({
+  windowMs: 5 * 60_000,
+  // Keep a second, IP-wide ceiling so rotating email addresses cannot bypass
+  // the per-account login limiter from one source.
+  max: () => envLimit('NEXORA_RATE_LIMIT_LOGIN_IP_MAX', 100),
+  keyFn: (req) => `login-ip:${req.ip || 'unknown'}`,
+  message: 'Demasiados intentos de inicio de sesión desde esta dirección. Esperá unos minutos antes de reintentar.',
+})
