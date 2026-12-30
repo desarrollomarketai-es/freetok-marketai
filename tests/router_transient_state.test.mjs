@@ -64,3 +64,15 @@ test('health snapshot mirrors the credential scope used by routing', () => {
   assert.ok(snapshot['provider-keyed::own-model'])
   assert.ok(snapshot['provider-keyless::shared-model'])
 })
+
+
+test('credential-scoped transient state fails closed without a user id', () => {
+  assert.throws(
+    () => noteHangFailure('provider-x', { keyed: true }),
+    /userId is required/,
+  )
+  assert.throws(
+    () => resetTransientProviderState('provider-x', { keyed: true }),
+    /userId is required/,
+  )
+})
