@@ -96,3 +96,24 @@ No alcanza con sustituir `db.js`, cambiar el driver o adaptar `MemoryRepository`
 3. Migrar verticalmente cada flujo completo (servicio, rutas, coordinador/router y pruebas), manteniendo SQLite operativo mientras MariaDB siga bloqueada.
 4. Añadir pruebas de integración reproducibles contra MariaDB real y validar los flujos de negocio, permisos, concurrencia, rollback y recuperación.
 5. Habilitar selección MariaDB solo cuando todo el runtime y CI demuestren compatibilidad; hasta entonces, el guard fail-closed permanece obligatorio.
+
+
+### Evidencia concreta del inventario de consumidores
+
+La revisión adicional de los archivos de la rama identificó estos consumidores y patrones:
+
+| Área | Archivos confirmados | Dependencia observada |
+|---|---|---|
+| Identidad y sesiones | `lib/auth.js`, `routes/auth.js` | Consultas síncronas y transacciones explícitas para registro, sesiones y cambios de roles/estado. |
+| Proveedores, cuotas y descubrimiento | `lib/discovery.js`, `lib/providerState.js`, `lib/quota.js`, `routes/providers.js` | `db.prepare()`, inicialización de tablas, `PRAGMA`, `BEGIN IMMEDIATE`, `INSERT OR IGNORE` y upserts. |
+| Catálogo y enrutamiento | `router/engine.js`, `routes/v1.js` | Lecturas síncronas de claves/modelos y escrituras de telemetría. |
+| Agentes y ejecución | `agents/coordinator.js`, `routes/agents.js`, `routes/approvals.js`, `routes/tools.js` | Transacciones y múltiples lecturas/escrituras acopladas al ciclo de ejecución. |
+| Proyectos y conversaciones | `routes/projects.js`, `routes/chat.js`, `routes/executive.js` | Operaciones síncronas y transacciones que agrupan varios cambios. |
+| Organización y dirección | `routes/organization.js`, `routes/executive.js`, `memory/director.js`, `memory/collaboration-projects.js` | Consultas directas, cambios coordinados y transacciones de aprobación/colaboración. |
+| Memoria | `memory/engine.js`, `memory/repository.js` | Motor/repositorio síncronos; el repositorio ya rechaza el adaptador MariaDB asíncrono. |
+| Bootstrap y mantenimiento | `lib/db.js`, `lib/seed.js`, `scripts/audit-providers.mjs`, `scripts/import-preview.mjs`, `scripts/live-test.mjs`, `scripts/consumo.mjs` | Inicialización, seeds y scripts que abren SQLite o consumen directamente su API síncrona. |
+| Migración | `scripts/etl_sqlite_to_mariadb.mjs` | Es el puente ETL SQLite→MariaDB; no sustituye al runtime ni convierte sus consumidores. |
+
+La lista anterior refleja los consumidores encontrados en la inspección dirigida de los módulos y scripts indicados. No se debe interpretar como prueba de que no existan otros consumidores: el cierre del inventario requiere una búsqueda exhaustiva de imports, aliases, acceso indirecto y SQL específico en todo el repositorio.
+
+**Implicación adicional:** la migración debe contemplar también las herramientas de operación y mantenimiento. Aunque Express llegara a usar MariaDB, dejar scripts de diagnóstico o mantenimiento acoplados al archivo SQLite podría provocar lecturas obsoletas o escrituras en una base distinta de la activa. Cada script deberá clasificarse como SQLite-only (por ejemplo, origen del ETL), portable o MariaDB-native, y fallar con un mensaje explícito si se ejecuta contra un backend no compatible.
