@@ -526,7 +526,7 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(jointTask.assigned_agent_id, technologySpecialist.agent_id)
 
     // Deterministic concurrency regression: hold the real specialist response,
-    // revoke its department assignment, then ensure the coordinator rejects the
+    // revoke one of the three approvals, then ensure the coordinator rejects the
     // response before persisting an artifact or completing the task.
     mockUpstream = await startHeldMockUpstream()
     approvalDb.exec(`
@@ -547,11 +547,12 @@ test('organization API initializes and protects the executive reporting hierarch
     const jointMapping = approvalDb.prepare(
       'SELECT organization_id FROM department_collaboration_project_tasks WHERE task_id = ?',
     ).get(jointTask.id)
-    const revoked = approvalDb.prepare(`
-      UPDATE department_agent_assignments SET enabled = 0
-      WHERE organization_id = ? AND department_id = ? AND agent_id = ? AND enabled = 1
-    `).run(jointMapping.organization_id, technologyDept.id, technologySpecialist.agent_id)
-    assert.equal(revoked.changes, 1, 'the specialist assignment must be revoked while its response is held')
+    const revokedApproval = approvalDb.prepare(`
+      UPDATE department_collaboration_project_approvals SET decision = 'rejected'
+      WHERE organization_id = ? AND collaboration_project_id = ? AND stage = 'source'
+        AND plan_version = ? AND decision = 'approved'
+    `).run(jointMapping.organization_id, jointProject.id, dgoApprovedProject.plan_version)
+    assert.equal(revokedApproval.changes, 1, 'a required approval must be revoked while the specialist response is held')
     heldResponse.release()
 
     let concurrentExecution
@@ -578,11 +579,6 @@ test('organization API initializes and protects the executive reporting hierarch
     ).get(concurrentRun.id, jointTask.id)
     assert.equal(rejectedStep.status, 'failed')
     assert.match(rejectedStep.error, /La aprobación o asignación departamental cambió mientras el especialista ejecutaba la tarea; el resultado no se publicará\./)
-    approvalDb.prepare(`
-      UPDATE department_agent_assignments SET enabled = 1
-      WHERE organization_id = ? AND department_id = ? AND agent_id = ?
-    `).run(jointMapping.organization_id, technologyDept.id, technologySpecialist.agent_id)
-
     const genericJointProjectMutation = await fetch(`${baseUrl}/api/projects/${jointProject.project_id}`, {
       method: 'PATCH', headers, body: JSON.stringify({ name: 'Intento de bypass del proyecto conjunto' }),
     })
