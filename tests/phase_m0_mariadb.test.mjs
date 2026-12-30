@@ -19,6 +19,11 @@ test('MariaDbAdapter construction and methods validation', () => {
   assert.strictEqual(adapter.ownsConnection, true)
 })
 
+test('MariaDbAdapter explicitly reports SQLite FTS5 as unsupported', () => {
+  const adapter = new MariaDbAdapter({ query: async () => [[], []], execute: async () => [{}, []] })
+  assert.strictEqual(adapter.supportsFts5(), false)
+})
+
 test('MariaDbAdapter placeholder query and run methods', async () => {
   let executedSql = ''
   let executedParams = []
