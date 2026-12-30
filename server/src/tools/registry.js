@@ -670,6 +670,9 @@ export async function executeToolWithAudit({
   existingToolExecutionId = null,
   signal = null,
 }) {
+  if (agent && agent.enabled === false) {
+    throw new WorkspaceSecurityError(`El agente "${agent.name}" está deshabilitado y no puede ejecutar herramientas`, 'agent_disabled', 403)
+  }
   if (agent && agent.tools_enabled === false) {
     throw new WorkspaceSecurityError(`El agente "${agent.name}" tiene las herramientas deshabilitadas`, 'tools_disabled', 403)
   }
