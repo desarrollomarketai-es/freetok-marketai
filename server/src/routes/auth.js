@@ -80,8 +80,8 @@ authRouter.post('/register', authRegisterLimiter, (req, res) => {
       return res.status(409).json({ error: { message: 'Ese correo ya está registrado', type: 'invalid_request_error' } })
     }
     assignedRole = count === 0 ? 'owner' : config.defaultRegistrationRole
-    const info = db.prepare('INSERT INTO users (email, password_hash, role, created_at) VALUES (?, ?, ?, ?)')
-      .run(email, hashPassword(password), assignedRole, Date.now())
+    const info = db.prepare('INSERT INTO users (email, password_hash, role, organization_id, created_at) VALUES (?, ?, ?, ?, ?)')
+      .run(email, hashPassword(password), assignedRole, config.defaultOrganizationId, Date.now())
     userId = Number(info.lastInsertRowid)
     db.exec('COMMIT')
   } catch (err) {
