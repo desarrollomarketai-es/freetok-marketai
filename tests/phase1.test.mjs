@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
@@ -141,6 +142,15 @@ test('Fase 1: Chat consolidado, Router inteligente y compatibilidad /v1', async 
   assert.equal(regRes.status, 201)
   const cookie = cookieFrom(regRes)
   assert.ok(cookie.startsWith('nexora_session='))
+
+  // Session cookies remain usable, but only a one-way digest is persisted.
+  const sessionToken = cookie.slice('nexora_session='.length)
+  const { DatabaseSync: SessionDatabase } = await import('node:sqlite')
+  const sessionDb = new SessionDatabase(join(dataDir, 'nexora.db'))
+  const storedSession = sessionDb.prepare('SELECT id FROM sessions').get()
+  assert.equal(storedSession.id, createHash('sha256').update(sessionToken).digest('hex'))
+  assert.notEqual(storedSession.id, sessionToken)
+  sessionDb.close()
 
   // Unknown accounts and incorrect passwords share the same public response.
   const unknownLogin = await fetch(`${baseUrl}/api/auth/login`, {
