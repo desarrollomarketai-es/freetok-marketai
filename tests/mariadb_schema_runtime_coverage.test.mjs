@@ -76,6 +76,6 @@ test('MariaDB DDL and ETL preserve all current memory-domain tables', () => {
   for (const table of requiredTables) {
     assert.match(runtime, new RegExp('\\b' + table + '\\b'), `runtime must reference ${table}`)
     assert.match(ddl, new RegExp('CREATE TABLE IF NOT EXISTS\\s+' + table + '\\b'), `MariaDB DDL must define ${table}`)
-    assert.match(etl, new RegExp("['\\\\"]" + table + "['\\\\"]"), `ETL must migrate ${table}`)
+    assert.ok(etl.includes("'" + table + "'"), `ETL must migrate ${table}`)
   }
 })
