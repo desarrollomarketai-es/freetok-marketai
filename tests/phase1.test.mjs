@@ -142,6 +142,19 @@ test('Fase 1: Chat consolidado, Router inteligente y compatibilidad /v1', async 
   const cookie = cookieFrom(regRes)
   assert.ok(cookie.startsWith('nexora_session='))
 
+  // Unknown accounts and incorrect passwords share the same public response.
+  const unknownLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'missing-account@example.com', password: 'wrong-password' }),
+  })
+  const wrongPasswordLogin = await fetch(`${baseUrl}/api/auth/login`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'marketai-test@example.com', password: 'wrong-password' }),
+  })
+  assert.equal(unknownLogin.status, 401)
+  assert.equal(wrongPasswordLogin.status, 401)
+  assert.deepEqual(await unknownLogin.json(), await wrongPasswordLogin.json())
+
   // 2. Verify all 24 builtin providers are present
   const provRes = await fetch(`${baseUrl}/api/providers`, { headers: { cookie } })
   assert.equal(provRes.status, 200)
