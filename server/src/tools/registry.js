@@ -903,7 +903,7 @@ export async function executeToolWithAudit({
   }
 }
 
-export async function executeApprovedOperation({ userId, approvalId, signal = null }) {
+export async function executeApprovedOperation({ userId, approvalId, agent = null, signal = null }) {
   const approval = db.prepare('SELECT * FROM approvals WHERE id = ? AND user_id = ?').get(approvalId, userId)
   if (!approval) return null
   if (approval.status !== 'approved' || approval.consumed_at !== null) {
@@ -937,7 +937,7 @@ export async function executeApprovedOperation({ userId, approvalId, signal = nu
     taskId: approval.task_id,
     executionId: approval.execution_id,
     stepId: approval.step_id,
-    agent: null,
+    agent,
     sourceAgentId: approval.agent_id ?? payload.agent_id ?? null,
     toolName: approval.tool_name,
     args: payload.args ?? {},
