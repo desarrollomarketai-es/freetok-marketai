@@ -621,8 +621,20 @@ test('organization API initializes and protects the executive reporting hierarch
       method: 'POST', headers,
     })
     assert.equal(jointResumeResponse.status, 202, JSON.stringify(await jointResumeResponse.clone().json()))
-    assert.ok((await jointResumeResponse.json()).execution)
-
+    const resumedExecution = (await jointResumeResponse.json()).execution
+    assert.ok(resumedExecution)
+    // Resume is asynchronous: wait until its worker releases the project before fixture mutations.
+    let resumedState
+    const resumeDeadline = Date.now() + 15000
+    while (Date.now() < resumeDeadline) {
+      const statusResponse = await fetch(`${baseUrl}/api/executions/${resumedExecution.id}`, { headers })
+      assert.equal(statusResponse.status, 200)
+      resumedState = (await statusResponse.json()).execution
+      if (!['queued', 'planning', 'running', 'consolidating', 'paused'].includes(resumedState.status)) break
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+    assert.ok(resumedState && !['queued', 'planning', 'running', 'consolidating', 'paused'].includes(resumedState.status),
+      'resumed execution must reach a terminal state before mutating its project')
 
     const projectStatusBeforePlanLock = approvalDb.prepare('SELECT status FROM projects WHERE id = ?').get(jointProject.project_id).status
     approvalDb.prepare("UPDATE projects SET status = 'running' WHERE id = ?").run(jointProject.project_id)
