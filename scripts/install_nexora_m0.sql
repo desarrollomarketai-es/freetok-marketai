@@ -199,6 +199,24 @@ CREATE TABLE IF NOT EXISTS quota_state (
     REFERENCES providers(id) ON DELETE CASCADE ON UPDATE RESTRICT
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Historial de comprobaciones del descubrimiento de proveedores/modelos.
+-- La tabla se crea en server/src/lib/discovery.js en el runtime SQLite.
+CREATE TABLE IF NOT EXISTS probes (
+  id           BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  provider_id  VARCHAR(64) NOT NULL,
+  ok           TINYINT(1) NOT NULL,
+  http_status  SMALLINT UNSIGNED NULL,
+  latency_ms   INT UNSIGNED NULL,
+  models_seen  INT UNSIGNED NULL,
+  new_models   LONGTEXT NULL,
+  error        TEXT NULL,
+  checked_at   BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (id),
+  KEY idx_probe_provider (provider_id, checked_at),
+  CONSTRAINT fk_probes_provider FOREIGN KEY (provider_id)
+    REFERENCES providers(id) ON DELETE CASCADE ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS models (
   id                  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   provider_id         VARCHAR(64) NOT NULL,
