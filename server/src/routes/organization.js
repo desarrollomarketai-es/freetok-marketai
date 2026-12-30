@@ -1186,7 +1186,7 @@ organizationRouter.post('/departments/:id/plans/:projectId/run', mutate, (req, r
   }
 })
 
-organizationRouter.get('/departments/:id/plans', (req, res) => {
+organizationRouter.get('/departments/:id/plans', requireRole('owner', 'operator'), (req, res) => {
   const organizationId = orgId(req)
   const office = getDepartmentOffice(organizationId, req.params.id, req.user.id)
   if (!office) return res.status(404).json({ error: { message: 'No existe un director departamental activo para esta oficina', type: 'department_director_not_found' } })
