@@ -567,7 +567,7 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.ok(!['queued', 'planning', 'running', 'consolidating'].includes(concurrentExecution.status), 'concurrent execution must reach a terminal state')
     const rejectedTask = approvalDb.prepare('SELECT status, error FROM tasks WHERE id = ?').get(jointTask.id)
     assert.equal(rejectedTask.status, 'failed')
-    assert.match(rejectedTask.error, /asignación departamental o la versión aprobada del plan cambió durante la ejecución/)
+    assert.match(rejectedTask.error, /La aprobación o asignación departamental cambió mientras el especialista ejecutaba la tarea; el resultado no se publicará\./)
     assert.equal(
       approvalDb.prepare('SELECT COUNT(*) AS count FROM artifacts WHERE task_id = ?').get(jointTask.id).count,
       0,
@@ -577,7 +577,7 @@ test('organization API initializes and protects the executive reporting hierarch
       'SELECT status, error FROM execution_steps WHERE execution_id = ? AND task_id = ?',
     ).get(concurrentRun.id, jointTask.id)
     assert.equal(rejectedStep.status, 'failed')
-    assert.match(rejectedStep.error, /asignación departamental o la versión aprobada del plan cambió durante la ejecución/)
+    assert.match(rejectedStep.error, /La aprobación o asignación departamental cambió mientras el especialista ejecutaba la tarea; el resultado no se publicará\./)
     approvalDb.prepare(`
       UPDATE department_agent_assignments SET enabled = 1
       WHERE organization_id = ? AND department_id = ? AND agent_id = ?
