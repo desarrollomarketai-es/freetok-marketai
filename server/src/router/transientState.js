@@ -40,9 +40,16 @@ export function isModelBlocked(providerId, modelId, options = {}) {
   return true
 }
 
-export function getBlockedModelSnapshot(userId = null, now = Date.now()) {
+export function getBlockedModelSnapshot(userId = null, now = Date.now(), keyedProviderIds = []) {
   const modelPrefix = userId == null ? 'shared::' : `user:${userId}::`
+  const keyedProviders = new Set(keyedProviderIds)
   return Object.fromEntries([...modelBlocked.entries()]
-    .filter(([key, until]) => until > now && (key.startsWith(modelPrefix) || (userId != null && key.startsWith('shared::'))))
+    .filter(([key, until]) => {
+      if (until <= now) return false
+      if (key.startsWith(modelPrefix)) return true
+      if (userId == null || !key.startsWith('shared::')) return false
+      const providerId = key.slice('shared::'.length).split('::')[0]
+      return !keyedProviders.has(providerId)
+    })
     .map(([key, until]) => [key.slice(key.indexOf('::') + 2), { retry_in_ms: until - now }]))
 }
