@@ -220,6 +220,18 @@ test('NEXORA enterprise simulation: department plans, executes a specialist, con
     assert.ok(steps.some((step) => step.phase === 'delegate' && step.status === 'completed'))
     assert.ok(steps.some((step) => step.phase === 'consolidate' && step.status === 'completed'))
 
+    const progressResponse = await fetch(`${baseUrl}/api/organization/departments/${research.id}/plans`, { headers })
+    assert.equal(progressResponse.status, 200)
+    const monitoredPlan = (await progressResponse.json()).plans.find((item) => item.id === plan.project.id)
+    assert.ok(monitoredPlan?.latest_execution)
+    assert.equal(monitoredPlan.latest_execution.id, execution.id)
+    assert.ok(monitoredPlan.latest_execution.final_output)
+    assert.ok(Array.isArray(monitoredPlan.latest_execution.steps))
+    assert.ok(monitoredPlan.latest_execution.steps.some((step) => step.phase === 'delegate' && step.output_text))
+    assert.ok(Array.isArray(monitoredPlan.artifacts))
+    assert.ok(monitoredPlan.artifacts.some((artifact) => artifact.agent_id === specialist.agent_id))
+    assert.ok(monitoredPlan.tasks.every((task) => Object.hasOwn(task, 'result_summary')))
+
     const reportDraftResponse = await fetch(`${baseUrl}/api/organization/departments/${research.id}/reports/generate`, {
       method: 'POST', headers,
     })
