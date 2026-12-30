@@ -1,6 +1,7 @@
 import { db } from './db.js'
 import { encryptSecret } from './crypto.js'
 import { resume } from './providerState.js'
+import { clearQuota } from './quota.js'
 
 // Turns an arbitrary "backup" JSON into provider/secret pairs. The shape is
 // unknown ahead of time — different tools export as a map, a list of accounts,
@@ -175,6 +176,10 @@ export function applyImport(userId, matched) {
           secret_enc = excluded.secret_enc, secret_iv = excluded.secret_iv,
           secret_tag = excluded.secret_tag, label = excluded.label
       `).run(userId, item.provider_id, secret_enc, secret_iv, secret_tag, item.label ?? item.hint ?? null, now)
+      // Imported credentials replace the account behind this user's quota.
+      // Reset only this user's reading and cooldown, within the same transaction.
+      clearQuota(item.provider_id, { userId, keyed: true })
+      resume(item.provider_id, 'clave importada', { userId, keyed: true })
       written += 1
     }
     db.exec('COMMIT')
@@ -182,8 +187,5 @@ export function applyImport(userId, matched) {
     db.exec('ROLLBACK')
     throw err
   }
-  // A real key is a different account than the anonymous one that got parked,
-  // so the router should stop skipping these providers right away.
-  for (const item of matched) resume(item.provider_id, 'clave importada')
   return { written }
 }
