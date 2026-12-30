@@ -18,36 +18,13 @@ const UPSTREAM_TIMEOUT_MS = Number(process.env.NEXORA_UPSTREAM_TIMEOUT_MS ?? 90_
 // A tier that started demanding credentials will not change its mind in a minute,
 // but blocking it forever would hide it if the provider ever opens it back up.
 const AUTH_BLOCK_MS = 30 * 60_000
-// A 400/404 usually means "this model is not served", not "this provider is down".
-// Blocking the provider for that would take dozens of working models offline with it.
-const modelBlocked = new Map()
+import {
+  blockModel, clearHangFailure, getBlockedModelSnapshot, isModelBlocked,
+  noteHangFailure, resetTransientProviderState,
+} from './transientState.js'
 
-// Un proveedor que no manda ni las cabeceras cuesta los 90 s del plazo completo,
-// y con un enfriamiento fijo de 1 minuto el siguiente pedido volvía a pagarlos:
-// septor acumuló 0 respuestas en 3 intentos y frenaba el agente entero. La
-// espera se duplica por cada cuelgue seguido y vuelve a cero con la primera
-// respuesta buena, así que un muerto queda fuera sin tocar la base de datos.
-const colgadas = new Map()
 function stateOptions(candidate) {
   return { userId: candidate.user_id, keyed: Boolean(candidate.key_row) }
-}
-
-export function resetTransientProviderState(providerId, { userId = null, keyed = false } = {}) {
-  const scope = keyed && userId != null ? `user:${userId}` : 'shared'
-  const hangKey = `${scope}::${providerId}`
-  colgadas.delete(hangKey)
-  const modelPrefix = `${scope}::${providerId}::`
-  for (const key of modelBlocked.keys()) {
-    if (key.startsWith(modelPrefix)) modelBlocked.delete(key)
-  }
-}
-
-function castigoPorCuelgue(providerId, options = {}) {
-  const scope = options.keyed ? `user:${options.userId}` : 'shared'
-  const key = `${scope}::${providerId}`
-  const n = (colgadas.get(key) ?? 0) + 1
-  colgadas.set(key, n)
-  return Math.min(COOLDOWN_MS * 2 ** (n - 1), 30 * 60_000)
 }
 
 export function healthSnapshot(userId = null) {
@@ -64,24 +41,8 @@ export function healthSnapshot(userId = null) {
         parked_until: row.parked_until,
       },
     ])),
-    models: Object.fromEntries([...modelBlocked.entries()]
-      .filter(([key, until]) => until > now && (key.startsWith(modelPrefix) || (userId != null && key.startsWith('shared::'))))
-      .map(([key, until]) => [key.slice(key.indexOf('::') + 2), { retry_in_ms: until - now }])),
+    models: getBlockedModelSnapshot(userId, now),
   }
-}
-
-function blockModel(providerId, modelId, ms = COOLDOWN_MS, options = {}) {
-  const scope = options.keyed ? `user:${options.userId}` : 'shared'
-  modelBlocked.set(`${scope}::${providerId}::${modelId}`, Date.now() + ms)
-}
-
-function isModelBlocked(providerId, modelId, options = {}) {
-  const scope = options.keyed ? `user:${options.userId}` : 'shared'
-  const key = `${scope}::${providerId}::${modelId}`
-  const until = modelBlocked.get(key)
-  if (!until) return false
-  if (until <= Date.now()) { modelBlocked.delete(key); return false }
-  return true
 }
 
 // A model is routable only when the upstream is reachable without a key, or the
@@ -421,7 +382,7 @@ export async function routeChatCompletion({
     } catch (err) {
       if (err?.name === 'AbortError' && signal?.aborted) throw err
       if (err?.name === 'AbortError') {
-        const castigo = castigoPorCuelgue(candidate.provider_id, state)
+        const castigo = noteHangFailure(candidate.provider_id, state, COOLDOWN_MS)
         noteTransientFailure(candidate.provider_id, castigo, 'sin respuesta', state)
         failures.push({ provider: candidate.provider_id, model: candidate.model_id, reason: `sin respuesta en ${Math.round(UPSTREAM_TIMEOUT_MS / 1000)}s, fuera ${Math.round(castigo / 1000)}s` })
         onAttempt?.({ candidate, status: 0, latency_ms: Date.now() - started, ok: false, error: 'timeout' })
@@ -443,7 +404,7 @@ export async function routeChatCompletion({
     if (response.ok) {
       clearBackoff(candidate.provider_id, state)
       noteSuccess(candidate.provider_id, state)
-      colgadas.delete(`${state.keyed ? `user:${state.userId}` : 'shared'}::${candidate.provider_id}`)
+      clearHangFailure(candidate.provider_id, state)
       onAttempt?.({ candidate, status: response.status, latency_ms: latency, ok: true })
       return { response, candidate, latency_ms: latency, decision: { profile: profile.id, ...candidate._route } }
     }
