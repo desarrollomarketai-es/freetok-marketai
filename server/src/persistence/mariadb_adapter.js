@@ -45,6 +45,19 @@ export class MariaDbAdapter {
     if (typeof fn !== 'function') {
       throw new TypeError('transaction(fn) requires a callback function')
     }
+
+    // mysql2 pools do not expose beginTransaction/commit/rollback. A transaction
+    // must pin one physical connection for its full lifetime.
+    if (typeof this.conn.getConnection === 'function' && typeof this.conn.beginTransaction !== 'function') {
+      const connection = await this.conn.getConnection()
+      const transactionAdapter = new MariaDbAdapter(connection)
+      try {
+        return await transactionAdapter.transaction(fn)
+      } finally {
+        connection.release()
+      }
+    }
+
     const isTopLevel = this._txDepth === 0
     const spName = isTopLevel ? null : `nexora_sp_${++this._savepointSeq}`
 
