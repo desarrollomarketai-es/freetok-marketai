@@ -356,11 +356,18 @@ export async function routeChatCompletion({
 
   const failures = []
   const backoffFallbacks = []
+  // Capture the credential generation together with the candidate snapshot.
+  // candidatesFor() has already loaded key_row; capturing lazily inside
+  // tryCandidate would let a later fallback reuse a key rotated mid-request.
+  const candidateGenerations = new Map(candidates.map((candidate) => {
+    const state = stateOptions({ ...candidate, user_id: userId })
+    return [candidate, getTransientProviderGeneration(candidate.provider_id, state)]
+  }))
 
   async function tryCandidate(candidate) {
     const secret = secretFor(candidate.key_row)
     const state = stateOptions({ ...candidate, user_id: userId })
-    const transientGeneration = getTransientProviderGeneration(candidate.provider_id, state)
+    const transientGeneration = candidateGenerations.get(candidate)
     const generationIsCurrent = () => isTransientProviderGenerationCurrent(candidate.provider_id, transientGeneration, state)
     const payload = {
       model: candidate.model_id,
@@ -412,12 +419,18 @@ export async function routeChatCompletion({
     const headerQuota = parseRateLimitHeaders(response.headers)
 
     if (response.ok) {
-      if (generationIsCurrent()) {
-        recordQuota(candidate.provider_id, headerQuota, state)
-        clearBackoff(candidate.provider_id, state)
-        noteSuccess(candidate.provider_id, state)
-        clearHangFailure(candidate.provider_id, state)
+      if (!generationIsCurrent()) {
+        // The response belongs to a credential snapshot that has since been
+        // replaced. Do not return it or let its body keep consuming resources.
+        await response.body?.cancel().catch(() => {})
+        failures.push({ provider: candidate.provider_id, model: candidate.model_id, reason: 'credencial actualizada durante el intento' })
+        onAttempt?.({ candidate, status: response.status, latency_ms: latency, ok: false, error: 'credential_rotated' })
+        return null
       }
+      recordQuota(candidate.provider_id, headerQuota, state)
+      clearBackoff(candidate.provider_id, state)
+      noteSuccess(candidate.provider_id, state)
+      clearHangFailure(candidate.provider_id, state)
       onAttempt?.({ candidate, status: response.status, latency_ms: latency, ok: true })
       return { response, candidate, latency_ms: latency, decision: { profile: profile.id, ...candidate._route } }
     }
