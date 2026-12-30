@@ -424,6 +424,34 @@ test('Fase 2: Sistema multiagente real (agentes, proyectos, planificación, dele
   assert.equal(stateDb.prepare('SELECT status FROM provider_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userA}`, 'mock_vault').status, 'active')
   assert.equal(stateDb.prepare('SELECT status FROM provider_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userB}`, 'mock_vault').status, 'parked')
 
+  // A provider that requires a key must never fall back to shared quota/state
+  // when this user removes their credential. Deletion also resets their own scope.
+  stateDb.prepare(`
+    INSERT INTO quota_state (scope_id, provider_id, requests_remaining, source, detail, observed_at)
+    VALUES ('shared', 'mock_vault', 2, 'test', 'must not leak to keyless user', ?)
+    ON CONFLICT (scope_id, provider_id) DO UPDATE SET
+      requests_remaining = excluded.requests_remaining, source = excluded.source,
+      detail = excluded.detail, observed_at = excluded.observed_at
+  `).run(Date.now())
+  stateDb.prepare(`
+    INSERT INTO provider_state (scope_id, provider_id, status, parked_until, reason, strikes, parked_at, updated_at)
+    VALUES ('shared', 'mock_vault', 'parked', ?, 'shared legacy state', 1, ?, ?)
+    ON CONFLICT (scope_id, provider_id) DO UPDATE SET
+      status = 'parked', parked_until = excluded.parked_until, reason = excluded.reason,
+      strikes = excluded.strikes, parked_at = excluded.parked_at, updated_at = excluded.updated_at
+  `).run(cooldownUntil, Date.now(), Date.now())
+  const deleteKeyB = await fetch(`${baseUrl}/api/providers/mock_vault/key`, {
+    method: 'DELETE', headers: { cookie: cookie2 },
+  })
+  assert.equal(deleteKeyB.status, 200)
+  assert.equal(stateDb.prepare('SELECT 1 FROM quota_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userB}`, 'mock_vault'), undefined)
+  assert.equal(stateDb.prepare('SELECT status FROM provider_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userB}`, 'mock_vault').status, 'active')
+  const quotaWithoutKey = await fetch(`${baseUrl}/api/usage/quota`, { headers: { cookie: cookie2 } }).then((res) => res.json())
+  const keyedProviderWithoutKey = quotaWithoutKey.providers.find((row) => row.provider_id === 'mock_vault')
+  assert.equal(keyedProviderWithoutKey.reported, null)
+  assert.equal(keyedProviderWithoutKey.parked, null)
+  assert.equal(stateDb.prepare('SELECT detail FROM quota_state WHERE scope_id = ? AND provider_id = ?').get('shared', 'mock_vault').detail, 'must not leak to keyless user')
+
   // Keyless providers intentionally retain one shared cooldown for every user.
   stateDb.exec(`
     INSERT INTO providers (id, name, base_url, needs_key, keyless_chat, enabled, source, cost_tier)
