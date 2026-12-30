@@ -8,7 +8,7 @@ discoveryRouter.use(requireApiAuth)
 discoveryRouter.use((req, res, next) => (req.method === 'GET' ? next() : requireRole('owner', 'operator')(req, res, next)))
 
 discoveryRouter.get('/history', (req, res) => {
-  res.json({ probes: probeHistory(Number(req.query.limit) || 200) })
+  res.json({ probes: probeHistory(req.user.id, Number(req.query.limit) || 200) })
 })
 
 discoveryRouter.get('/sources', async (req, res) => {
