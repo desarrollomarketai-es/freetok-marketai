@@ -29,7 +29,6 @@ function stateOptions(candidate) {
 
 export function healthSnapshot(userId = null) {
   const now = Date.now()
-  const modelPrefix = userId == null ? 'shared::' : `user:${userId}::`
   return {
     providers: Object.fromEntries(activeParked(userId).map((row) => [
       row.provider_id,
