@@ -382,6 +382,10 @@ test('Fase 2: Sistema multiagente real (agentes, proyectos, planificación, dele
     WHERE scope_id = ? AND provider_id = 'mock_vault'
   `).run(cooldownUntil, `user:${userB}`)
   assert.ok(stateDb.prepare('SELECT 1 FROM quota_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userA}`, 'mock_vault'))
+  stateDb.prepare(`
+    INSERT INTO quota_state (scope_id, provider_id, requests_remaining, source, detail, observed_at)
+    VALUES (?, 'mock_vault', 9, 'test', 'quota B remains', ?)
+  `).run(`user:${userB}`, Date.now())
   const refreshKeyA = await fetch(`${baseUrl}/api/providers/mock_vault/key`, {
     method: 'PUT',
     headers: { cookie, 'content-type': 'application/json' },
@@ -391,7 +395,7 @@ test('Fase 2: Sistema multiagente real (agentes, proyectos, planificación, dele
   assert.equal(stateDb.prepare('SELECT status FROM provider_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userA}`, 'mock_vault').status, 'active')
   assert.equal(stateDb.prepare('SELECT status FROM provider_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userB}`, 'mock_vault').status, 'parked')
   assert.equal(stateDb.prepare('SELECT 1 FROM quota_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userA}`, 'mock_vault'), undefined)
-  assert.ok(stateDb.prepare('SELECT 1 FROM quota_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userB}`, 'mock_vault') === undefined)
+  assert.equal(stateDb.prepare('SELECT detail FROM quota_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userB}`, 'mock_vault').detail, 'quota B remains')
 
   // Keyless providers intentionally retain one shared cooldown for every user.
   stateDb.exec(`
