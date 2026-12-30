@@ -10,7 +10,7 @@
 
 | Componente / Subsistema | Nivel de Validación | Entorno de Pruebas | Observaciones |
 | :--- | :--- | :--- | :--- |
-| **Esquema DDL (44 Tablas)** | Implementado y Probado Estructuralmente | Análisis DDL / Motor de pruebas | Sintaxis diseñada para MariaDB 10.11+ / InnoDB / `utf8mb4_unicode_ci`; aún requiere ejecución contra un daemon real. |
+| **Esquema DDL (45 Tablas)** | Implementado y Probado Estructuralmente | Análisis DDL / Motor de pruebas | Sintaxis diseñada para MariaDB 10.11+ / InnoDB / `utf8mb4_unicode_ci`; aún requiere ejecución contra un daemon real. |
 | **Triggers y Procedimientos (16 Triggers, 10 SPs)** | Implementado y Probado Estructuralmente | Análisis estricto SQL | Lógica transaccional, inmutabilidad y control presupuestario definidos. |
 | **Adaptador Node.js (`MariaDbAdapter`)** | Implementado y Probado con Mocks | Node.js Test Runner (`node --test`) | Adaptador asíncrono aislado; no está conectado al runtime Express actual. |
 | **Script ETL (`etl_sqlite_to_mariadb.mjs`)** | Implementado con Validación de Integridad | Script Node.js | Incluye migración en orden topológico, conteo de filas y comprobación de huérfanos post-migración. |
