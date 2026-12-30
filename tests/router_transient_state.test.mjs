@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  blockModel, clearHangFailure, isModelBlocked, noteHangFailure,
+  blockModel, clearHangFailure, getBlockedModelSnapshot, isModelBlocked, noteHangFailure,
   resetTransientProviderState,
 } from '../server/src/router/transientState.js'
 
@@ -48,4 +48,19 @@ test('resetting one provider does not clear another provider for the same user',
 
   assert.equal(isModelBlocked('provider-x', 'model-a', user), false)
   assert.equal(isModelBlocked('provider-y', 'model-b', user), true)
+})
+
+test('health snapshot mirrors the credential scope used by routing', () => {
+  const user = { userId: 404, keyed: true }
+  const shared = { keyed: false }
+
+  blockModel('provider-keyed', 'shared-model', 60_000, shared)
+  blockModel('provider-keyed', 'own-model', 60_000, user)
+  blockModel('provider-keyless', 'shared-model', 60_000, shared)
+
+  const snapshot = getBlockedModelSnapshot(404, Date.now(), ['provider-keyed'])
+
+  assert.equal(snapshot['provider-keyed::shared-model'], undefined)
+  assert.ok(snapshot['provider-keyed::own-model'])
+  assert.ok(snapshot['provider-keyless::shared-model'])
 })
