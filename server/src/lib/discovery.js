@@ -18,6 +18,12 @@ CREATE TABLE IF NOT EXISTS probes (
 CREATE INDEX IF NOT EXISTS idx_probe_provider ON probes (provider_id, checked_at);
 `)
 
+// Probe history is private to the account that initiated each check.
+const probeColumns = db.prepare('PRAGMA table_info(probes)').all()
+if (!probeColumns.some((column) => column.name === 'user_id')) {
+  db.exec('ALTER TABLE probes ADD COLUMN user_id INTEGER REFERENCES users(id) ON DELETE CASCADE')
+}
+
 // Aggregators that document which providers still hand out free credits. These are
 // metadata sources only: the feature reports what changed and links you to the
 // signup page. It never creates accounts or harvests keys, which would breach the
@@ -341,8 +347,8 @@ export async function checkSources() {
   }))
 }
 
-export function probeHistory(limit = 200) {
-  return db.prepare('SELECT * FROM probes ORDER BY checked_at DESC LIMIT ?').all(limit)
+export function probeHistory(userId, limit = 200) {
+  return db.prepare('SELECT * FROM probes WHERE user_id = ? ORDER BY checked_at DESC LIMIT ?').all(userId, limit)
     .map((r) => ({ ...r, ok: Boolean(r.ok), new_models: safeParse(r.new_models) }))
 }
 
