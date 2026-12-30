@@ -365,10 +365,15 @@ export async function routeChatCompletion({
   }))
 
   async function tryCandidate(candidate) {
-    const secret = secretFor(candidate.key_row)
     const state = stateOptions({ ...candidate, user_id: userId })
     const transientGeneration = candidateGenerations.get(candidate)
     const generationIsCurrent = () => isTransientProviderGenerationCurrent(candidate.provider_id, transientGeneration, state)
+    if (!generationIsCurrent()) {
+      failures.push({ provider: candidate.provider_id, model: candidate.model_id, reason: 'credencial actualizada antes del intento' })
+      onAttempt?.({ candidate, status: 0, latency_ms: 0, ok: false, error: 'credential_rotated' })
+      return null
+    }
+    const secret = secretFor(candidate.key_row)
     const payload = {
       model: candidate.model_id,
       messages,
