@@ -24,6 +24,11 @@ export const UPDATABLE_ENTRY_COLUMNS = new Set([
 
 export class MemoryRepository {
   constructor(adapter) {
+    if (adapter?.dialect === 'mariadb') {
+      throw new Error(
+        'MemoryRepository currently requires the synchronous SQLite adapter; MariaDB runtime integration is not implemented',
+      )
+    }
     this.adapter = adapter
     this.hasFts5 = adapter.supportsFts5()
   }
