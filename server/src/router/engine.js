@@ -6,6 +6,10 @@ import {
 } from '../lib/providerState.js'
 import { resolveRouteProfile } from './profiles.js'
 import { classifyCost, scoreCandidates } from './scorer.js'
+import {
+  blockModel, clearHangFailure, getBlockedModelSnapshot, isModelBlocked,
+  noteHangFailure, resetTransientProviderState,
+} from './transientState.js'
 
 const COOLDOWN_MS = 60_000
 // Cuanto máximo que dejamos que un rebote por velocidad saque a un proveedor de
@@ -18,10 +22,6 @@ const UPSTREAM_TIMEOUT_MS = Number(process.env.NEXORA_UPSTREAM_TIMEOUT_MS ?? 90_
 // A tier that started demanding credentials will not change its mind in a minute,
 // but blocking it forever would hide it if the provider ever opens it back up.
 const AUTH_BLOCK_MS = 30 * 60_000
-import {
-  blockModel, clearHangFailure, getBlockedModelSnapshot, isModelBlocked,
-  noteHangFailure, resetTransientProviderState,
-} from './transientState.js'
 
 function stateOptions(candidate) {
   return { userId: candidate.user_id, keyed: Boolean(candidate.key_row) }
