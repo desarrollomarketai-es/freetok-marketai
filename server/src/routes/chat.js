@@ -13,13 +13,16 @@ function parseMetadata(raw) {
 }
 
 chatRouter.get('/conversations', (req, res) => {
-  res.json({
-    conversations: db.prepare(`
+  const conversations = db.prepare(`
       SELECT c.id, c.title, c.model, c.system_prompt, c.route_profile, c.max_tokens,
              c.created_at, c.updated_at, COUNT(m.id) AS message_count
       FROM conversations c LEFT JOIN messages m ON m.conversation_id = c.id
       WHERE c.user_id = ? GROUP BY c.id ORDER BY c.updated_at DESC LIMIT 100
-    `).all(req.user.id),
+    `).all(req.user.id)
+  res.json({
+    conversations: req.user.role === 'viewer'
+      ? conversations.map(({ system_prompt, ...conversation }) => conversation)
+      : conversations,
   })
 })
 
@@ -51,13 +54,15 @@ chatRouter.get('/conversations/:id', (req, res) => {
     SELECT id, role, content, reasoning, provider_id, model_id, metadata_json, created_at
     FROM messages WHERE conversation_id = ? ORDER BY id
   `).all(conv.id)
+  const visibleRows = req.user.role === 'viewer' ? rows.filter((r) => r.role !== 'system') : rows
+  const { system_prompt, ...viewerConversation } = conv
   res.json({
-    conversation: conv,
-    messages: rows.map((r) => ({
+    conversation: req.user.role === 'viewer' ? viewerConversation : conv,
+    messages: visibleRows.map((r) => ({
       id: r.id,
       role: r.role,
       content: r.content,
-      reasoning: r.reasoning ?? undefined,
+      ...(req.user.role === 'viewer' ? {} : { reasoning: r.reasoning ?? undefined }),
       provider_id: r.provider_id ?? undefined,
       model_id: r.model_id ?? undefined,
       metadata: parseMetadata(r.metadata_json),
