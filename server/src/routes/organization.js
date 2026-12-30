@@ -1199,17 +1199,39 @@ organizationRouter.get('/departments/:id/plans', (req, res) => {
       AND dp.director_assignment_id = ?
     ORDER BY p.created_at DESC
   `).all(organizationId, office.department.id, office.director.assignment_id)
-  const plans = projects.map((project) => ({
-    ...project,
-    tasks: db.prepare(`
-      SELECT id, title, description, assigned_agent_id, status, priority, seq
-      FROM tasks WHERE project_id = ? ORDER BY seq, created_at
-    `).all(project.id),
-    latest_execution: db.prepare(`
-      SELECT id, status, started_at, finished_at, error, created_at
+  const plans = projects.map((project) => {
+    const latestExecution = db.prepare(`
+      SELECT id, status, started_at, finished_at, error, final_output,
+             total_steps, completed_steps, failed_steps, created_at
       FROM executions WHERE project_id = ? ORDER BY created_at DESC LIMIT 1
-    `).get(project.id) ?? null,
-  }))
+    `).get(project.id) ?? null
+    return {
+      ...project,
+      tasks: db.prepare(`
+        SELECT id, title, description, assigned_agent_id, status, priority, seq,
+               result_summary, error
+        FROM tasks WHERE project_id = ? ORDER BY seq, created_at
+      `).all(project.id),
+      latest_execution: latestExecution ? {
+        ...latestExecution,
+        final_output: latestExecution.final_output?.slice(0, 12000) ?? null,
+        steps: db.prepare(`
+          SELECT id, task_id, step_index, phase, agent_id, status,
+                 substr(output_text, 1, 4000) AS output_text,
+                 substr(error, 1, 1600) AS error,
+                 provider_id, model_id, latency_ms, started_at, finished_at
+          FROM execution_steps WHERE execution_id = ?
+          ORDER BY step_index, created_at
+        `).all(latestExecution.id),
+      } : null,
+      artifacts: db.prepare(`
+        SELECT id, task_id, agent_id, kind, title, mime_type,
+               substr(content, 1, 12000) AS content, created_at
+        FROM artifacts WHERE project_id = ?
+        ORDER BY created_at DESC LIMIT 30
+      `).all(project.id),
+    }
+  })
   return res.json({ plans })
 })
 
