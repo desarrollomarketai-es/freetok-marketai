@@ -114,7 +114,16 @@ function createsReportingCycle(organizationId, assignmentId, reportsToId) {
 }
 
 function respondWithStructure(req, res, status = 200) {
-  return res.status(status).json(getStructure(orgId(req), req.user.id))
+  const structure = getStructure(orgId(req), req.user.id)
+  // Read-only viewers may inspect the organizational chart, but must not
+  // receive internal agent instructions or delegation controls.
+  if (req.user.role === 'viewer') {
+    structure.departments = structure.departments.map((department) => ({
+      ...department,
+      assignments: department.assignments.map(({ instructions, delegation_policy_json, delegation_policy, ...assignment }) => assignment),
+    }))
+  }
+  return res.status(status).json(structure)
 }
 
 organizationRouter.get('/structure', (req, res) => {
