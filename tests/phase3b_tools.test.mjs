@@ -734,6 +734,25 @@ test('Fase B integración completa: test_runner, web_search, web_fetch, permisos
   assert.equal(stillPendingRes.status, 200)
   assert.equal((await stillPendingRes.json()).approval.status, 'pending')
 
+  // Once the permission is explicitly restored, the still-pending approval can proceed.
+  const restoreAgentRes = await fetch(`${baseUrl}/api/agents/${qaAgent.id}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ allowed_tools: ['test_runner'] }),
+  })
+  assert.equal(restoreAgentRes.status, 200)
+  const restoredAgent = (await restoreAgentRes.json()).agent
+  assert.deepEqual(restoredAgent.allowed_tools, ['test_runner'])
+  const restoredApprovalRes = await fetch(`${baseUrl}/api/approvals/${revokedPending.approval.id}/decide`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ decision: 'approve', note: 'Permiso restaurado expresamente.' }),
+  })
+  assert.equal(restoredApprovalRes.status, 200)
+  const restoredApproval = await restoredApprovalRes.json()
+  assert.equal(restoredApproval.approval.status, 'consumed')
+  assert.equal(restoredApproval.tool_execution.status, 'completed')
+
   // Disabling the agent's tool access while approval is pending must also block it.
   const disabledToolsAgentRes = await fetch(`${baseUrl}/api/agents`, {
     method: 'POST',
