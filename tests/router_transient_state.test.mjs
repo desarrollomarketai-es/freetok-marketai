@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   blockModel, clearHangFailure, getBlockedModelSnapshot, isModelBlocked, noteHangFailure,
-  resetTransientProviderState,
+  getTransientProviderGeneration, isTransientProviderGenerationCurrent, resetTransientProviderState,
 } from '../server/src/router/transientState.js'
 
 test('credential reset clears only that user provider hang penalty and model blocks', () => {
@@ -75,4 +75,16 @@ test('credential-scoped transient state fails closed without a user id', () => {
     () => resetTransientProviderState('provider-x', { keyed: true }),
     /userId is required/,
   )
+})
+
+
+test('credential rotation invalidates transient results from in-flight requests', () => {
+  const user = { userId: 505, keyed: true }
+  const other = { userId: 606, keyed: true }
+  const generation = getTransientProviderGeneration('provider-x', user)
+
+  assert.equal(isTransientProviderGenerationCurrent('provider-x', generation, user), true)
+  resetTransientProviderState('provider-x', user)
+  assert.equal(isTransientProviderGenerationCurrent('provider-x', generation, user), false)
+  assert.equal(isTransientProviderGenerationCurrent('provider-x', generation, other), true)
 })
