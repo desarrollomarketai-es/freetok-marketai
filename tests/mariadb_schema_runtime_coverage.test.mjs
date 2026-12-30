@@ -36,15 +36,15 @@ test('every persistent SQLite runtime table has a MariaDB DDL definition and ETL
   const runtimeTables = new Set()
   for (const file of runtimeFiles) {
     const source = read(file)
-    for (const match of source.matchAll(/CREATE TABLE IF NOT EXISTS\\s+([A-Za-z0-9_]+)/gi)) {
+    for (const match of source.matchAll(/CREATE TABLE IF NOT EXISTS\s+([A-Za-z0-9_]+)/gi)) {
       runtimeTables.add(match[1])
     }
   }
 
   const ddl = read('scripts/install_nexora_m0.sql')
-  const ddlTables = new Set([...ddl.matchAll(/CREATE TABLE IF NOT EXISTS\\s+([A-Za-z0-9_]+)/gi)].map((match) => match[1]))
+  const ddlTables = new Set([...ddl.matchAll(/CREATE TABLE IF NOT EXISTS\s+([A-Za-z0-9_]+)/gi)].map((match) => match[1]))
   const etl = read('scripts/etl_sqlite_to_mariadb.mjs')
-  const etlTables = new Set([...etl.matchAll(/^\\s*'([a-z][a-z0-9_]*)',?$/gm)].map((match) => match[1]))
+  const etlTables = new Set([...etl.matchAll(/^\s*'([a-z][a-z0-9_]*)',?$/gm)].map((match) => match[1]))
 
   assert.ok(runtimeTables.size > 0, 'runtime table inventory must not be empty')
   for (const table of runtimeTables) {
