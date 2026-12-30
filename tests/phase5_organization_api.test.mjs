@@ -579,6 +579,13 @@ test('organization API initializes and protects the executive reporting hierarch
     ).get(concurrentRun.id, jointTask.id)
     assert.equal(rejectedStep.status, 'failed')
     assert.match(rejectedStep.error, /La aprobación o asignación departamental cambió mientras el especialista ejecutaba la tarea; el resultado no se publicará\./)
+    // Restore the fixture after proving revocation; later scenarios require all approvals.
+    approvalDb.prepare(`
+      UPDATE department_collaboration_project_approvals SET decision = 'approved'
+      WHERE organization_id = ? AND collaboration_project_id = ? AND stage = 'source'
+        AND plan_version = ? AND decision = 'rejected'
+    `).run(jointMapping.organization_id, jointProject.id, dgoApprovedProject.plan_version)
+    
     const genericJointProjectMutation = await fetch(`${baseUrl}/api/projects/${jointProject.project_id}`, {
       method: 'PATCH', headers, body: JSON.stringify({ name: 'Intento de bypass del proyecto conjunto' }),
     })
