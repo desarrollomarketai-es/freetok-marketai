@@ -326,8 +326,10 @@ test('Fase 2: Sistema multiagente real (agentes, proyectos, planificación, dele
   })
   assert.notEqual(exhaustedA.status, 200)
   const quotaDb = new DatabaseSync(join(dataDir, 'nexora.db'))
-  assert.ok(quotaDb.prepare("SELECT 1 FROM quota_state WHERE scope_id = ? AND provider_id = 'mock_vault'").get(`user:${userA}`))
-  assert.equal(quotaDb.prepare("SELECT 1 FROM quota_state WHERE scope_id = ? AND provider_id = 'mock_vault'").get(`user:${userB}`), undefined)
+  const quotaUserA = quotaDb.prepare('SELECT id FROM users WHERE email = ?').get('ops@marketai.test').id
+  const quotaUserB = quotaDb.prepare('SELECT id FROM users WHERE email = ?').get('other@marketai.test').id
+  assert.ok(quotaDb.prepare("SELECT 1 FROM quota_state WHERE scope_id = ? AND provider_id = 'mock_vault'").get(`user:${quotaUserA}`))
+  assert.equal(quotaDb.prepare("SELECT 1 FROM quota_state WHERE scope_id = ? AND provider_id = 'mock_vault'").get(`user:${quotaUserB}`), undefined)
   assert.equal(quotaDb.prepare("SELECT 1 FROM quota_state WHERE scope_id = 'shared' AND provider_id = 'mock_vault'").get(), undefined)
   quotaDb.close()
   mock.setBehavior('success')
