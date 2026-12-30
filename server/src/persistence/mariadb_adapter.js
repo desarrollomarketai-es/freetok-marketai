@@ -14,6 +14,13 @@ export class MariaDbAdapter {
     this._savepointSeq = 0
   }
 
+  // MariaDB does not provide SQLite FTS5. MemoryRepository uses this capability
+  // flag to select its non-FTS search path; this does not make its sync callers
+  // compatible with this async adapter.
+  supportsFts5() {
+    return false
+  }
+
   async query(sql, params = []) {
     const [rows] = await this.conn.query(sql, params)
     return rows
