@@ -18,11 +18,18 @@ async function freePort() {
 
 async function waitForHealth(url, child, getLogs) {
   for (let i = 0; i < 80; i++) {
+    const startupLogs = getLogs()
+    if (child.exitCode !== null) throw new Error(`NEXORA exited during startup:\n${startupLogs}`)
+    // Do not accept a health response from another test's server if its port
+    // was allocated in the small gap between freePort() and child.listen().
+    if (!startupLogs.includes('NEXORA API  http://0.0.0.0:')) {
+      await new Promise((resolve) => setTimeout(resolve, 100))
+      continue
+    }
     try {
       const response = await fetch(url)
       if (response.ok) return response.json()
-    } catch { /* server is starting */ }
-    if (child.exitCode !== null) throw new Error(`NEXORA exited during startup:\n${getLogs()}`)
+    } catch { /* wait for this child process to finish binding */ }
     await new Promise((resolve) => setTimeout(resolve, 100))
   }
   throw new Error(`NEXORA startup timeout:\n${getLogs()}`)
