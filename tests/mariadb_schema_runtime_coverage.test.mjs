@@ -52,3 +52,30 @@ test('every persistent SQLite runtime table has a MariaDB DDL definition and ETL
     assert.ok(etlTables.has(table), `SQLite-to-MariaDB ETL is missing runtime table: ${table}`)
   }
 })
+
+test('MariaDB DDL and ETL preserve all current memory-domain tables', () => {
+  const ddl = read('scripts/install_nexora_m0.sql')
+  const etl = read('scripts/etl_sqlite_to_mariadb.mjs')
+  const runtimeFiles = [
+    'server/src/memory/repository.js',
+    'server/src/memory/director.js',
+    'server/src/memory/collaboration-projects.js',
+  ]
+  const runtime = runtimeFiles.map(read).join('\n')
+  const requiredTables = [
+    'memory_entries',
+    'memory_history',
+    'department_director_memories',
+    'department_director_memory_proposals',
+    'department_collaboration_requests',
+    'department_collaboration_responses',
+    'department_collaboration_projects',
+    'department_collaboration_project_approvals',
+    'department_collaboration_project_tasks',
+  ]
+  for (const table of requiredTables) {
+    assert.match(runtime, new RegExp('\\b' + table + '\\b'), `runtime must reference ${table}`)
+    assert.match(ddl, new RegExp('CREATE TABLE IF NOT EXISTS\\s+' + table + '\\b'), `MariaDB DDL must define ${table}`)
+    assert.match(etl, new RegExp("['\\\\"]" + table + "['\\\\"]"), `ETL must migrate ${table}`)
+  }
+})
