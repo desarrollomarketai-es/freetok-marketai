@@ -72,6 +72,33 @@ test('MariaDbAdapter nested transaction savepoints', async () => {
   ])
 })
 
+test('MariaDbAdapter pool transaction pins and releases one physical connection', async () => {
+  const log = []
+  const connection = {
+    beginTransaction: async () => log.push('BEGIN'),
+    commit: async () => log.push('COMMIT'),
+    rollback: async () => log.push('ROLLBACK'),
+    execute: async (sql) => {
+      log.push(sql)
+      return [{ affectedRows: 1, insertId: 0 }, []]
+    },
+    release: () => log.push('RELEASE'),
+  }
+  const pool = {
+    getConnection: async () => {
+      log.push('ACQUIRE')
+      return connection
+    },
+  }
+
+  const adapter = new MariaDbAdapter(pool)
+  await adapter.transaction(async (tx) => {
+    await tx.run('UPDATE users SET status = ?', ['active'])
+  })
+
+  assert.deepStrictEqual(log, ['ACQUIRE', 'BEGIN', 'UPDATE users SET status = ?', 'COMMIT', 'RELEASE'])
+})
+
 test('Phase M0 H-01 to H-08 compliance summary verification', () => {
   const hRules = ['H-01', 'H-02', 'H-03', 'H-04', 'H-05', 'H-06', 'H-07', 'H-08']
   assert.strictEqual(hRules.length, 8)
