@@ -4,6 +4,7 @@ import { encryptSecret, randomToken, sha256, tokenPrefix } from '../lib/crypto.j
 import { requireAuth, requireRole, resolveTokenScope, VALID_TOKEN_SCOPES } from '../lib/auth.js'
 import { sensitiveActionLimiter } from '../lib/rateLimit.js'
 import { resume } from '../lib/providerState.js'
+import { clearQuota } from '../lib/quota.js'
 import { applyImport, parseKeyBackup } from '../lib/keyImport.js'
 
 const requireMutateRole = (req, res, next) => (req.method === 'GET' ? next() : requireRole('owner', 'operator')(req, res, next))
@@ -67,16 +68,24 @@ providerRouter.put('/:id/key', sensitiveActionLimiter, (req, res) => {
   const secret = String(req.body?.secret ?? '').trim()
   if (!secret) return res.status(400).json({ error: { message: 'Falta la API key', type: 'invalid_request_error' } })
   const { secret_enc, secret_iv, secret_tag } = encryptSecret(secret)
-  db.prepare(`
-    INSERT INTO provider_keys (user_id, provider_id, secret_enc, secret_iv, secret_tag, label, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT (user_id, provider_id) DO UPDATE SET
-      secret_enc = excluded.secret_enc, secret_iv = excluded.secret_iv,
-      secret_tag = excluded.secret_tag, label = excluded.label
-  `).run(req.user.id, provider.id, secret_enc, secret_iv, secret_tag, req.body?.label ?? null, Date.now())
-  // A fresh key is a new account with fresh budget: drop any pause inherited
-  // from the old one, otherwise the router keeps ignoring a provider it can use.
-  resume(provider.id, 'clave actualizada', { userId: req.user.id, keyed: true })
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    db.prepare(`
+      INSERT INTO provider_keys (user_id, provider_id, secret_enc, secret_iv, secret_tag, label, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT (user_id, provider_id) DO UPDATE SET
+        secret_enc = excluded.secret_enc, secret_iv = excluded.secret_iv,
+        secret_tag = excluded.secret_tag, label = excluded.label
+    `).run(req.user.id, provider.id, secret_enc, secret_iv, secret_tag, req.body?.label ?? null, Date.now())
+    // A rotated credential has a different quota. Never carry the old key's
+    // provider-reported balance into the new credential's dashboard.
+    clearQuota(provider.id, { userId: req.user.id, keyed: true })
+    resume(provider.id, 'clave actualizada', { userId: req.user.id, keyed: true })
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
   res.json({ ok: true })
 })
 
