@@ -2367,7 +2367,7 @@ async function runProjectExecution({ executionId, userId, project, allRootTasks,
         const latestApprovals = latestScope ? db.prepare(`
           SELECT COUNT(DISTINCT stage) AS count FROM department_collaboration_project_approvals
           WHERE collaboration_project_id = ? AND organization_id = ?
-            AND plan_version = ? AND decision = 'approved' AND decision = 'approved'
+            AND plan_version = ? AND decision = 'approved'
         `).get(latestScope.collaboration_project_id, latestScope.organization_id, latestScope.plan_version).count : 0
         const latestDirectorId = latestScope?.department_id === latestScope?.source_department_id
           ? latestScope?.source_director_assignment_id : latestScope?.target_director_assignment_id
