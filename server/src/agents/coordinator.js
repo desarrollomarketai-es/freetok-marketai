@@ -1971,6 +1971,18 @@ export async function handleApprovalDecision({ userId, approvalId, decision, not
 
   const normalizedDecision = decision === 'approve' || decision === 'approved' ? 'approved' : 'rejected'
   const cleanNote = typeof note === 'string' && note.trim() ? note.trim().slice(0, 500) : null
+  // Agent permissions are mutable. Revalidate them at approval time, not only
+  // when the approval was requested, so revoked tools cannot run from stale approval.
+  const approvalAgent = existing.agent_id ? getAgentForUser(existing.agent_id, userId) : null
+  if (normalizedDecision === 'approved' && existing.agent_id) {
+    if (!approvalAgent || !approvalAgent.enabled || !approvalAgent.tools_enabled ||
+        !Array.isArray(approvalAgent.allowed_tools) || !approvalAgent.allowed_tools.includes(existing.tool_name)) {
+      throw new AgentStepError('Los permisos actuales del agente ya no autorizan esta herramienta; la aprobación sigue pendiente.', {
+        code: 'agent_tool_permission_revoked',
+        status: 403,
+      })
+    }
+  }
   const now = Date.now()
 
   if (normalizedDecision === 'rejected') {
@@ -2040,7 +2052,7 @@ export async function handleApprovalDecision({ userId, approvalId, decision, not
     })
   }
 
-  const toolResult = await executeApprovedOperation({ userId, approvalId })
+  const toolResult = await executeApprovedOperation({ userId, approvalId, agent: approvalAgent })
 
   let resumed = null
   if (existing.execution_id) {
