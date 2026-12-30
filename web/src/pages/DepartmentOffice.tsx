@@ -5,7 +5,29 @@ import { useAuth } from '../lib/auth'
 import { Button, Card, Spinner } from '../components/ui'
 
 type DirectorTurn = { conversation_id: string; message: ChatMessage }
-type DepartmentPlan = { id: string; name: string; objective: string; plan_status: string; status: string; plan_summary?: string | null; created_at: number; tasks: Array<{ id: string; title: string; description: string; assigned_agent_id: string | null; status: string; priority: string; seq: number }>; latest_execution?: { id: string; status: string; started_at: number | null; finished_at: number | null; error: string | null } | null }
+type DepartmentPlan = {
+  id: string
+  name: string
+  objective: string
+  plan_status: string
+  status: string
+  plan_summary?: string | null
+  created_at: number
+  tasks: Array<{ id: string; title: string; description: string; assigned_agent_id: string | null; status: string; priority: string; seq: number; result_summary?: string | null; error?: string | null }>
+  latest_execution?: {
+    id: string
+    status: string
+    started_at: number | null
+    finished_at: number | null
+    error: string | null
+    final_output: string | null
+    total_steps: number
+    completed_steps: number
+    failed_steps: number
+    steps: Array<{ id: string; task_id: string | null; step_index: number; phase: string; agent_id: string; status: string; output_text: string | null; error: string | null; provider_id: string | null; model_id: string | null; latency_ms: number | null }>
+  } | null
+  artifacts: Array<{ id: string; task_id: string | null; agent_id: string | null; kind: string; title: string; mime_type: string; content: string; created_at: number }>
+}
 
 export function DepartmentOffice() {
   const { departmentId = '' } = useParams()
@@ -494,6 +516,8 @@ export function DepartmentOffice() {
                       <div className="min-w-0">
                         <p className="text-xs font-medium text-ink">{task.title}</p>
                         <p className="text-[10px] text-muted">Especialista: {task.assigned_agent_id || 'Sin asignar'}</p>
+                        {task.result_summary && <p className="mt-1 text-[11px] text-muted">{task.result_summary}</p>}
+                        {task.error && <p className="mt-1 text-[11px] text-bad">{task.error}</p>}
                       </div>
                       <span className="text-[10px] text-muted">{task.status}</span>
                     </div>
@@ -504,9 +528,48 @@ export function DepartmentOffice() {
               ) : <p className="text-xs text-muted">Plan todavía sin tareas.</p>}
               {plan.latest_execution && (
                 <div className="rounded-lg border border-line px-3 py-2 text-[11px] text-muted">
-                  Ejecución: <span className="font-medium text-ink">{plan.latest_execution.status}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span>Ejecución: <span className="font-medium text-ink">{plan.latest_execution.status}</span></span>
+                    <span>{plan.latest_execution.completed_steps}/{plan.latest_execution.total_steps} pasos · {plan.latest_execution.failed_steps} fallidos</span>
+                  </div>
                   {plan.latest_execution.error && <p className="mt-1 text-bad">{plan.latest_execution.error}</p>}
+                  {plan.latest_execution.final_output && (
+                    <details className="mt-2">
+                      <summary className="cursor-pointer font-medium text-ink">Resultado general</summary>
+                      <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap text-[11px] leading-5">{plan.latest_execution.final_output}</pre>
+                    </details>
+                  )}
+                  {plan.latest_execution.steps.length > 0 && (
+                    <details className="mt-2">
+                      <summary className="cursor-pointer font-medium text-ink">Actividad de agentes ({plan.latest_execution.steps.length})</summary>
+                      <div className="mt-2 space-y-2">
+                        {plan.latest_execution.steps.map((step) => (
+                          <div key={step.id} className="rounded-md bg-raised/50 p-2">
+                            <div className="flex flex-wrap justify-between gap-2 text-[10px]">
+                              <span className="font-medium text-ink">{step.agent_id} · {step.phase}</span>
+                              <span className="text-muted">{step.status}{step.latency_ms ? ` · ${step.latency_ms} ms` : ''}</span>
+                            </div>
+                            {step.error && <p className="mt-1 text-[11px] text-bad">{step.error}</p>}
+                            {step.output_text && <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap text-[10px] leading-4 text-muted">{step.output_text}</pre>}
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                  )}
                 </div>
+              )}
+              {plan.artifacts.length > 0 && (
+                <details className="rounded-lg border border-line px-3 py-2">
+                  <summary className="cursor-pointer text-xs font-medium text-ink">Entregables ({plan.artifacts.length})</summary>
+                  <div className="mt-2 space-y-2">
+                    {plan.artifacts.map((artifact) => (
+                      <details key={artifact.id} className="rounded-md bg-raised/50 p-2">
+                        <summary className="cursor-pointer text-[11px] font-medium text-ink">{artifact.title} · {artifact.kind} · {artifact.agent_id || 'Agente'}</summary>
+                        <pre className="mt-2 max-h-72 overflow-auto whitespace-pre-wrap text-[10px] leading-4 text-muted">{artifact.content}</pre>
+                      </details>
+                    ))}
+                  </div>
+                </details>
               )}
               {!isViewer && (
                 <div className="flex flex-wrap gap-2">
