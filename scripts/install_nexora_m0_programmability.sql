@@ -400,8 +400,8 @@ BEGIN
 
   SET v_now_ms = FLOOR(UNIX_TIMESTAMP(NOW(3)) * 1000);
 
-  IF SUBSTRING_INDEX(USER(), '@', 1) = 'nexora_app' THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El usuario de aplicacion nexora_app no puede autenticar identidades system';
+  IF SUBSTRING_INDEX(USER(), '@', 1) = 'nexora_app_m0' THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'El usuario de aplicacion nexora_app_m0 no puede autenticar identidades system';
   END IF;
 
   SELECT VARIABLE_VALUE INTO v_ssl_cipher
@@ -483,8 +483,8 @@ BEGIN
 
   SET p_server_now_ms = FLOOR(UNIX_TIMESTAMP(NOW(3)) * 1000);
 
-  IF SUBSTRING_INDEX(USER(), '@', 1) = 'nexora_app' THEN
-    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'nexora_app no puede operar bajo sesion system';
+  IF SUBSTRING_INDEX(USER(), '@', 1) = 'nexora_app_m0' THEN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'nexora_app_m0 no puede operar bajo sesion system';
   END IF;
 
   SELECT s.status, s.expires_at, s.revoked_at,
@@ -1312,46 +1312,47 @@ END$$
 -- 3. GRANTS Y PRIVILEGIOS EXPLÍCITOS (M0 AISLADA)
 -- ----------------------------------------------------------------------------
 
--- nexora_app_m0: privilegios acotados exclusivamente a nexora_m0_test (sin acceso a procedures SYSTEM)
-GRANT SELECT, INSERT, UPDATE, DELETE ON nexora_m0_test.users TO 'nexora_app_m0'@'%';
-GRANT SELECT, INSERT, UPDATE, DELETE ON nexora_m0_test.sessions TO 'nexora_app_m0'@'%';
-GRANT SELECT, INSERT, UPDATE, DELETE ON nexora_m0_test.api_tokens TO 'nexora_app_m0'@'%';
-GRANT SELECT, INSERT, UPDATE, DELETE ON nexora_m0_test.provider_keys TO 'nexora_app_m0'@'%';
-GRANT SELECT, INSERT, UPDATE, DELETE ON nexora_m0_test.conversations TO 'nexora_app_m0'@'%';
-GRANT SELECT, INSERT, UPDATE, DELETE ON nexora_m0_test.messages TO 'nexora_app_m0'@'%';
-GRANT SELECT, INSERT, UPDATE ON nexora_m0_test.providers TO 'nexora_app_m0'@'%';
-GRANT SELECT, INSERT, UPDATE ON nexora_m0_test.models TO 'nexora_app_m0'@'%';
-GRANT SELECT, INSERT ON nexora_m0_test.request_log TO 'nexora_app_m0'@'%';
-GRANT SELECT, INSERT, UPDATE, DELETE ON nexora_m0_test.agents TO 'nexora_app_m0'@'%';
-GRANT SELECT, INSERT, UPDATE, DELETE ON nexora_m0_test.projects TO 'nexora_app_m0'@'%';
-GRANT SELECT, INSERT, UPDATE, DELETE ON nexora_m0_test.tasks TO 'nexora_app_m0'@'%';
-GRANT SELECT, INSERT, UPDATE ON nexora_m0_test.executions TO 'nexora_app_m0'@'%';
-GRANT SELECT, INSERT, UPDATE ON nexora_m0_test.execution_steps TO 'nexora_app_m0'@'%';
-GRANT SELECT, INSERT ON nexora_m0_test.artifacts TO 'nexora_app_m0'@'%';
-GRANT SELECT, INSERT, UPDATE ON nexora_m0_test.tool_executions TO 'nexora_app_m0'@'%';
-GRANT SELECT, INSERT, UPDATE ON nexora_m0_test.approvals TO 'nexora_app_m0'@'%';
-GRANT SELECT, INSERT, UPDATE, DELETE ON nexora_m0_test.integrations_state TO 'nexora_app_m0'@'%';
-GRANT SELECT, INSERT, UPDATE ON nexora_m0_test.memory_entries TO 'nexora_app_m0'@'%';
-GRANT SELECT, INSERT ON nexora_m0_test.memory_history TO 'nexora_app_m0'@'%';
-GRANT SELECT ON nexora_m0_test.execution_budgets TO 'nexora_app_m0'@'%';
-GRANT SELECT ON nexora_m0_test.budget_reservations TO 'nexora_m0_test'@'%';
-GRANT SELECT ON nexora_m0_test.budget_ledger TO 'nexora_app_m0'@'%';
-GRANT SELECT, INSERT ON nexora_m0_test.security_audit_log TO 'nexora_app_m0'@'%';
+-- nexora_app_m0: privilegios acotados exclusivamente a nexora (sin acceso a procedures SYSTEM)
+GRANT SELECT, INSERT, UPDATE, DELETE ON nexora.users TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON nexora.sessions TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON nexora.api_tokens TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON nexora.provider_keys TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON nexora.conversations TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON nexora.messages TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT, UPDATE ON nexora.providers TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT, UPDATE ON nexora.models TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT ON nexora.request_log TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON nexora.agents TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON nexora.projects TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON nexora.tasks TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT, UPDATE ON nexora.executions TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT, UPDATE ON nexora.execution_steps TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT ON nexora.artifacts TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT, UPDATE ON nexora.tool_executions TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT, UPDATE ON nexora.approvals TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT, UPDATE, DELETE ON nexora.integrations_state TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT, UPDATE ON nexora.memory_entries TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT ON nexora.memory_history TO 'nexora_app_m0'@'%';
+GRANT SELECT ON nexora.execution_budgets TO 'nexora_app_m0'@'%';
+GRANT SELECT ON nexora.budget_reservations TO 'nexora_app_m0'@'%';
+GRANT SELECT ON nexora.budget_ledger TO 'nexora_app_m0'@'%';
+GRANT SELECT, INSERT ON nexora.security_audit_log TO 'nexora_app_m0'@'%';
 
-GRANT EXECUTE ON PROCEDURE nexora_m0_test.sp_approval_decide TO 'nexora_app_m0'@'%';
-GRANT EXECUTE ON PROCEDURE nexora_m0_test.sp_approval_consume TO 'nexora_app_m0'@'%';
-GRANT EXECUTE ON PROCEDURE nexora_m0_test.sp_budget_plan_initialize TO 'nexora_app_m0'@'%';
-GRANT EXECUTE ON PROCEDURE nexora_m0_test.sp_budget_reserve TO 'nexora_app_m0'@'%';
-GRANT EXECUTE ON PROCEDURE nexora_m0_test.sp_budget_reservation_expand TO 'nexora_app_m0'@'%';
-GRANT EXECUTE ON PROCEDURE nexora_m0_test.sp_budget_consume TO 'nexora_app_m0'@'%';
-GRANT EXECUTE ON PROCEDURE nexora_m0_test.sp_budget_release TO 'nexora_app_m0'@'%';
+GRANT EXECUTE ON PROCEDURE nexora.sp_approval_decide TO 'nexora_app_m0'@'%';
+GRANT EXECUTE ON PROCEDURE nexora.sp_approval_consume TO 'nexora_app_m0'@'%';
+GRANT EXECUTE ON PROCEDURE nexora.sp_budget_plan_initialize TO 'nexora_app_m0'@'%';
+GRANT EXECUTE ON PROCEDURE nexora.sp_budget_reserve TO 'nexora_app_m0'@'%';
+GRANT EXECUTE ON PROCEDURE nexora.sp_budget_reservation_expand TO 'nexora_app_m0'@'%';
+GRANT EXECUTE ON PROCEDURE nexora.sp_budget_consume TO 'nexora_app_m0'@'%';
+GRANT EXECUTE ON PROCEDURE nexora.sp_budget_release TO 'nexora_app_m0'@'%';
 
--- nexora_sys_worker_m0: privilegios para daemons system en nexora_m0_test
-GRANT EXECUTE ON PROCEDURE nexora_m0_test.sp_system_authenticate TO 'nexora_sys_worker_m0'@'%';
-GRANT EXECUTE ON PROCEDURE nexora_m0_test.sp_system_revoke_session TO 'nexora_sys_worker_m0'@'%';
-GRANT EXECUTE ON PROCEDURE nexora_m0_test.sp_budget_sweep_expired TO 'nexora_sys_worker_m0'@'%';
-GRANT SELECT ON nexora_m0_test.budget_reservations TO 'nexora_sys_worker_m0'@'%';
-GRANT SELECT, INSERT ON nexora_m0_test.security_audit_log TO 'nexora_sys_worker_m0'@'%';
-GRANT SELECT, INSERT ON nexora_m0_test.memory_history TO 'nexora_sys_worker_m0'@'%';
+-- nexora_sys_worker_m0: privilegios para daemons system en nexora
+GRANT EXECUTE ON PROCEDURE nexora.sp_system_authenticate TO 'nexora_sys_worker_m0'@'%';
+-- sp_system_revoke_session no está implementado todavía; no otorgar EXECUTE a un objeto inexistente.
+
+GRANT EXECUTE ON PROCEDURE nexora.sp_budget_sweep_expired TO 'nexora_sys_worker_m0'@'%';
+GRANT SELECT ON nexora.budget_reservations TO 'nexora_sys_worker_m0'@'%';
+GRANT SELECT, INSERT ON nexora.security_audit_log TO 'nexora_sys_worker_m0'@'%';
+GRANT SELECT, INSERT ON nexora.memory_history TO 'nexora_sys_worker_m0'@'%';
 
 DELIMITER ;

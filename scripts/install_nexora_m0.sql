@@ -165,6 +165,23 @@ CREATE TABLE IF NOT EXISTS providers (
   PRIMARY KEY (id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Estado de cuotas observado desde cabeceras de proveedores LLM.
+-- Necesario para mantener la persistencia que hoy implementa server/src/lib/quota.js.
+CREATE TABLE IF NOT EXISTS quota_state (
+  provider_id        VARCHAR(64) NOT NULL,
+  requests_remaining BIGINT NULL,
+  requests_total     BIGINT NULL,
+  tokens_remaining   BIGINT NULL,
+  tokens_total       BIGINT NULL,
+  resets_at          BIGINT UNSIGNED NULL,
+  source             VARCHAR(64) NULL,
+  detail             TEXT NULL,
+  observed_at        BIGINT UNSIGNED NOT NULL,
+  PRIMARY KEY (provider_id),
+  CONSTRAINT fk_quota_state_provider FOREIGN KEY (provider_id)
+    REFERENCES providers(id) ON DELETE CASCADE ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 CREATE TABLE IF NOT EXISTS models (
   id                  BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
   provider_id         VARCHAR(64) NOT NULL,
@@ -760,12 +777,7 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 -- 6. PROVISIONAMIENTO DE CUENTAS MARIADB CON EXIGENCIA M_TLS / X.509 (H-01 / H-08)
 -- ============================================================================
 
--- Revocar privilegios globales por defecto y crear cuentas con restricciones criptográficas
-REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'nexora_app_m0'@'%';
-REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'nexora_sys_worker_m0'@'%';
-REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'nexora_etl_migrator_m0'@'LOCALHOST';
-REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'nexora_sec_admin_m0'@'LOCALHOST';
-
+-- Provisionamiento de cuentas y saneamiento de privilegios.
 -- 1. nexora_app_m0: Aplicación web Express (sin acceso a procedimientos SYSTEM)
 CREATE USER IF NOT EXISTS 'nexora_app_m0'@'%' IDENTIFIED BY 'CHANGE_ME_SECURE_APP_PASSWORD'
   REQUIRE SSL;
@@ -782,6 +794,13 @@ CREATE USER IF NOT EXISTS 'nexora_etl_migrator_m0'@'LOCALHOST' IDENTIFIED BY 'CH
 -- 4. nexora_sec_admin_m0: Administración de seguridad y auditoría
 CREATE USER IF NOT EXISTS 'nexora_sec_admin_m0'@'LOCALHOST' IDENTIFIED BY 'CHANGE_ME_SEC_ADMIN_PASSWORD'
   REQUIRE SSL;
+
+
+-- Revocar privilegios globales después de garantizar que las cuentas existan.
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'nexora_app_m0'@'%';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'nexora_sys_worker_m0'@'%';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'nexora_etl_migrator_m0'@'LOCALHOST';
+REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'nexora_sec_admin_m0'@'LOCALHOST';
 
 -- Consultas de verificación de privilegios efectivos (SHOW GRANTS)
 -- SHOW GRANTS FOR 'nexora_app_m0'@'%';

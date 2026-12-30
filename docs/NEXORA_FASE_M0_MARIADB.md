@@ -31,7 +31,7 @@ CREATE USER IF NOT EXISTS 'nexora_sys_worker_m0'@'%' IDENTIFIED BY 'CHANGE_ME_SY
 ```
 
 - **Validación del Servidor MariaDB:** El servidor MariaDB configurado con CA raíz (`ssl-ca`, `ssl-cert`, `ssl-key`) rechaza automáticamente cualquier intento de conexión por parte de `nexora_sys_worker_m0` que no presente un certificado de cliente válido firmado por la autoridad `NexoraEnterpriseCA` y con el `SUBJECT` exacto.
-- **Aislamiento de la Aplicación:** La cuenta `nexora_app_m0` (usada por Express) solo exige `REQUIRE SSL` y tiene estrictamente prohibido ejecutar procedimientos almacenados de control SYSTEM gracias a la guarda `SUBSTRING_INDEX(USER(), '@', 1) = 'nexora_app'` dentro de dichos procedimientos.
+- **Aislamiento de la Aplicación:** La cuenta `nexora_app_m0` (usada por Express) solo exige `REQUIRE SSL` y tiene estrictamente prohibido ejecutar procedimientos almacenados de control SYSTEM gracias a la guarda `SUBSTRING_INDEX(USER(), '@', 1) = 'nexora_app_m0'` dentro de dichos procedimientos.
 
 ---
 
@@ -40,7 +40,7 @@ CREATE USER IF NOT EXISTS 'nexora_sys_worker_m0'@'%' IDENTIFIED BY 'CHANGE_ME_SY
 | Cuenta SQL | Ámbito / Host | Privilegios sobre Tablas | Permisos de Procedimientos Almacenados |
 | :--- | :--- | :--- | :--- |
 | `nexora_app_m0` | `%` | SELECT, INSERT, UPDATE, DELETE (tablas de dominio y usuario) | `sp_approval_decide`, `sp_approval_consume`, `sp_budget_plan_initialize`, `sp_budget_reserve`, `sp_budget_reservation_expand`, `sp_budget_consume`, `sp_budget_release` |
-| `nexora_sys_worker_m0` | `%` | SELECT (`budget_reservations`), SELECT, INSERT (`security_audit_log`, `memory_history`) | `sp_system_authenticate`, `sp_system_revoke_session`, `sp_budget_sweep_expired` |
+| `nexora_sys_worker_m0` | `%` | SELECT (`budget_reservations`), SELECT, INSERT (`security_audit_log`, `memory_history`) | `sp_system_authenticate`, `sp_budget_sweep_expired` (la revocación dedicada de sesiones queda pendiente de implementar) |
 | `nexora_etl_migrator_m0` | `LOCALHOST` | ALL PRIVILEGES (durante ETL sobre `nexora`) | Ninguno (migración de datos puros) |
 | `nexora_sec_admin_m0` | `LOCALHOST` | SELECT, UPDATE (tablas de seguridad y principales) | Gestión de principales de seguridad |
 

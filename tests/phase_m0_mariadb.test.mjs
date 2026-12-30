@@ -88,3 +88,68 @@ test('Verify DDL contains X.509 mTLS user provisioning for H-01 and H-08', () =>
   assert.ok(content.includes('SUBJECT'), 'Must enforce X.509 mTLS subject for system principal')
   assert.ok(content.includes("CREATE USER IF NOT EXISTS 'nexora_app_m0'"), 'Must provision nexora_app_m0')
 })
+
+
+test('M0 DDL includes provider quota state used by the runtime', () => {
+  const ddlPath = path.resolve(process.cwd(), 'scripts/install_nexora_m0.sql')
+  const ddl = fs.readFileSync(ddlPath, 'utf8')
+  const quotaRuntimePath = path.resolve(process.cwd(), 'server/src/lib/quota.js')
+  const quotaRuntime = fs.readFileSync(quotaRuntimePath, 'utf8')
+
+  assert.match(quotaRuntime, /CREATE TABLE IF NOT EXISTS quota_state/)
+  const quotaTable = ddl.match(/CREATE TABLE IF NOT EXISTS quota_state \(([\s\S]*?)\) ENGINE=InnoDB/)
+  assert.ok(quotaTable, 'M0 DDL must define quota_state')
+  assert.match(quotaTable[1], /FOREIGN KEY \(provider_id\)/)
+  assert.match(quotaTable[1], /REFERENCES providers\(id\) ON DELETE CASCADE/)
+  for (const column of ['provider_id', 'requests_remaining', 'requests_total', 'tokens_remaining', 'tokens_total', 'resets_at', 'source', 'detail', 'observed_at']) {
+    assert.ok(new RegExp('\\b' + column + '\\b').test(quotaTable[1]), `quota_state must define ${column}`)
+  }
+})
+
+
+test('M0 programmability targets the production schema and exact app SQL identity', () => {
+  const sqlPath = path.resolve(process.cwd(), 'scripts/install_nexora_m0_programmability.sql')
+  const sql = fs.readFileSync(sqlPath, 'utf8')
+
+  assert.match(sql, /^USE nexora;/m)
+  assert.doesNotMatch(sql, /nexora_m0_test/)
+  assert.match(sql, /CREATE USER IF NOT EXISTS 'nexora_app_m0'/)
+  assert.equal(sql.split("SUBSTRING_INDEX(USER(), '@', 1) = 'nexora_app_m0'").length - 1, 2)
+  assert.ok(sql.includes("GRANT SELECT ON nexora.budget_reservations TO 'nexora_app_m0'@'%';"))
+  assert.doesNotMatch(sql, /TO 'nexora'@'%'/)
+})
+
+
+test('M0 grants never reference stored procedures absent from the installer', () => {
+  const sqlPath = path.resolve(process.cwd(), 'scripts/install_nexora_m0_programmability.sql')
+  const sql = fs.readFileSync(sqlPath, 'utf8')
+  const created = new Set([...sql.matchAll(/CREATE PROCEDURE\s+([A-Za-z0-9_]+)/gi)].map(match => match[1]))
+  const granted = [...sql.matchAll(/GRANT EXECUTE ON PROCEDURE\s+nexora\.([A-Za-z0-9_]+)/gi)].map(match => match[1])
+
+  assert.ok(granted.length > 0, 'M0 must declare stored-procedure grants')
+  for (const procedure of granted) {
+    assert.ok(created.has(procedure), `GRANT references undefined procedure: ${procedure}`)
+  }
+  assert.doesNotMatch(sql, /GRANT EXECUTE ON PROCEDURE nexora\.sp_system_revoke_session/)
+})
+
+
+test('M0 provisions SQL accounts before applying REVOKE statements', () => {
+  const ddlPath = path.resolve(process.cwd(), 'scripts/install_nexora_m0.sql')
+  const ddl = fs.readFileSync(ddlPath, 'utf8')
+  const createApp = ddl.indexOf("CREATE USER IF NOT EXISTS 'nexora_app_m0'@'%'")
+  const revokeApp = ddl.indexOf("REVOKE ALL PRIVILEGES, GRANT OPTION FROM 'nexora_app_m0'@'%'")
+
+  assert.ok(createApp >= 0, 'M0 must create the application SQL account')
+  assert.ok(revokeApp > createApp, 'M0 must create the account before revoking its privileges')
+})
+
+
+test('ETL resolves the same default SQLite database as the current runtime', () => {
+  const etlPath = path.resolve(process.cwd(), 'scripts/etl_sqlite_to_mariadb.mjs')
+  const etl = fs.readFileSync(etlPath, 'utf8')
+  assert.match(etl, /process\.env\.FREETOK_DATA\s*\|\|\s*path\.resolve\(process\.cwd\(\),\s*'data'\)/)
+  assert.match(etl, /process\.env\.SQLITE_DB_PATH\s*\|\|\s*path\.resolve\(sqliteDataDir,\s*'freetok\.db'\)/)
+  assert.match(etl, /ETL_SOURCE_NOT_FOUND/)
+  assert.doesNotMatch(etl, /Initializing empty migration dry-run or skipping/)
+})
