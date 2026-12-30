@@ -36,6 +36,11 @@ function startMockAgentUpstream() {
     const isPlan = sys.includes('INSTRUCCIONES DE PLANIFICACIÓN ESTRICTA')
     const isConsolidate = user.includes('CONSOLIDÁ TODOS LOS RESULTADOS')
 
+    if (behavior === 'quota_exhausted') {
+      res.writeHead(429, { 'content-type': 'application/json' })
+      return res.end(JSON.stringify({ error: { message: 'Daily usage limit exhausted', retry_after: 86400 } }))
+    }
+
     if (behavior === 'plan_always_fail' && isPlan) {
       res.writeHead(502, { 'content-type': 'application/json' })
       return res.end(JSON.stringify({ error: { message: 'Mock coordinator upstream down' } }))
@@ -310,6 +315,22 @@ test('Fase 2: Sistema multiagente real (agentes, proyectos, planificación, dele
     body: JSON.stringify({ secret: 'sk-vault-test-secret-user-two', label: 'Mock Vault Key B' }),
   })
   assert.equal(saveKeyUser2Res.status, 200)
+
+  // A quota exhaustion reported in the error body must be stored under the
+  // credential that received it, never in the shared scope or another user's row.
+  mock.setBehavior('quota_exhausted')
+  const exhaustedA = await fetch(`${baseUrl}/v1/chat/completions`, {
+    method: 'POST',
+    headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ model: 'mock-agent-model', messages: [{ role: 'user', content: 'probá cuota' }] }),
+  })
+  assert.notEqual(exhaustedA.status, 200)
+  const quotaDb = new DatabaseSync(join(dataDir, 'nexora.db'))
+  assert.ok(quotaDb.prepare("SELECT 1 FROM quota_state WHERE scope_id = ? AND provider_id = 'mock_vault'").get(`user:${userA}`))
+  assert.equal(quotaDb.prepare("SELECT 1 FROM quota_state WHERE scope_id = ? AND provider_id = 'mock_vault'").get(`user:${userB}`), undefined)
+  assert.equal(quotaDb.prepare("SELECT 1 FROM quota_state WHERE scope_id = 'shared' AND provider_id = 'mock_vault'").get(), undefined)
+  quotaDb.close()
+  mock.setBehavior('success')
 
   // Provider cooldowns must follow the credential owner, not the provider id.
   const stateDb = new DatabaseSync(join(dataDir, 'nexora.db'))
