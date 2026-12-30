@@ -49,7 +49,10 @@ if (quotaColumns.length && !quotaColumns.some((column) => column.name === 'scope
 }
 
 function quotaScope(userId = null, keyed = false) {
-  return keyed && userId != null ? `user:${userId}` : 'shared'
+  if (keyed && userId == null) {
+    throw new TypeError('userId is required for credential-scoped quota state')
+  }
+  return keyed ? `user:${userId}` : 'shared'
 }
 
 const NUM = (v) => {
