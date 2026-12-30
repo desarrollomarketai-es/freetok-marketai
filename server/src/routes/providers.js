@@ -98,7 +98,20 @@ providerRouter.post('/:id/resume', (req, res) => {
 })
 
 providerRouter.delete('/:id/key', (req, res) => {
-  db.prepare('DELETE FROM provider_keys WHERE user_id = ? AND provider_id = ?').run(req.user.id, req.params.id)
+  const provider = db.prepare('SELECT id FROM providers WHERE id = ?').get(req.params.id)
+  if (!provider) return res.status(404).json({ error: { message: 'Proveedor desconocido', type: 'invalid_request_error' } })
+  db.exec('BEGIN IMMEDIATE')
+  try {
+    db.prepare('DELETE FROM provider_keys WHERE user_id = ? AND provider_id = ?').run(req.user.id, provider.id)
+    // Removing a credential invalidates its provider-reported balance and cooldown.
+    // Keep keyless/shared state untouched; only reset this user's credential scope.
+    clearQuota(provider.id, { userId: req.user.id, keyed: true })
+    resume(provider.id, 'clave eliminada', { userId: req.user.id, keyed: true })
+    db.exec('COMMIT')
+  } catch (error) {
+    db.exec('ROLLBACK')
+    throw error
+  }
   res.json({ ok: true })
 })
 
