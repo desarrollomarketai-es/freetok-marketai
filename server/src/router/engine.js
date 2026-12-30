@@ -446,7 +446,7 @@ export async function routeChatCompletion({
     const exhausted = response.status === 429 || Boolean(quota?.exhausted)
 
     if (exhausted) {
-      if (quota) recordQuota(candidate.provider_id, quota)
+      if (quota) recordQuota(candidate.provider_id, quota, stateOptions({ ...candidate, user_id: userId }))
       const limits = publishedLimits(candidate.provider_id)
       const resetsAt = quota?.resets_at ?? headerQuota?.resets_at
         ?? (retryAfterMs !== null ? Date.now() + retryAfterMs : null)
