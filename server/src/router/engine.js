@@ -8,6 +8,7 @@ import { resolveRouteProfile } from './profiles.js'
 import { classifyCost, scoreCandidates } from './scorer.js'
 import {
   blockModel, clearHangFailure, getBlockedModelSnapshot, isModelBlocked,
+  getTransientProviderGeneration, isTransientProviderGenerationCurrent,
   noteHangFailure, resetTransientProviderState,
 } from './transientState.js'
 
@@ -359,6 +360,8 @@ export async function routeChatCompletion({
   async function tryCandidate(candidate) {
     const secret = secretFor(candidate.key_row)
     const state = stateOptions({ ...candidate, user_id: userId })
+    const transientGeneration = getTransientProviderGeneration(candidate.provider_id, state)
+    const generationIsCurrent = () => isTransientProviderGenerationCurrent(candidate.provider_id, transientGeneration, state)
     const payload = {
       model: candidate.model_id,
       messages,
@@ -384,6 +387,11 @@ export async function routeChatCompletion({
       })
     } catch (err) {
       if (err?.name === 'AbortError' && signal?.aborted) throw err
+      if (!generationIsCurrent()) {
+        failures.push({ provider: candidate.provider_id, model: candidate.model_id, reason: 'credencial actualizada durante el intento' })
+        onAttempt?.({ candidate, status: 0, latency_ms: Date.now() - started, ok: false, error: 'credential_rotated' })
+        return null
+      }
       if (err?.name === 'AbortError') {
         const castigo = noteHangFailure(candidate.provider_id, state, COOLDOWN_MS)
         noteTransientFailure(candidate.provider_id, castigo, 'sin respuesta', state)
@@ -402,9 +410,11 @@ export async function routeChatCompletion({
 
     const latency = Date.now() - started
     const headerQuota = parseRateLimitHeaders(response.headers)
-    recordQuota(candidate.provider_id, headerQuota, stateOptions({ ...candidate, user_id: userId }))
 
     if (response.ok) {
+      if (generationIsCurrent()) {
+        recordQuota(candidate.provider_id, headerQuota, state)
+      }
       clearBackoff(candidate.provider_id, state)
       noteSuccess(candidate.provider_id, state)
       clearHangFailure(candidate.provider_id, state)
@@ -413,6 +423,12 @@ export async function routeChatCompletion({
     }
 
     const detail = await safeErrorBody(response)
+    if (!generationIsCurrent()) {
+      failures.push({ provider: candidate.provider_id, model: candidate.model_id, reason: 'credencial actualizada durante el intento' })
+      onAttempt?.({ candidate, status: response.status, latency_ms: latency, ok: false, error: detail })
+      return null
+    }
+    recordQuota(candidate.provider_id, headerQuota, state)
     const quota = parseQuotaError(response.status, detail)
     const retryAfterMs = parseRetryAfter(response.headers)
     // A 429 is itself the exhaustion signal; waiting for the body to say so
@@ -420,7 +436,7 @@ export async function routeChatCompletion({
     const exhausted = response.status === 429 || Boolean(quota?.exhausted)
 
     if (exhausted) {
-      if (quota) recordQuota(candidate.provider_id, quota, stateOptions({ ...candidate, user_id: userId }))
+      if (quota) recordQuota(candidate.provider_id, quota, state)
       const limits = publishedLimits(candidate.provider_id)
       const resetsAt = quota?.resets_at ?? headerQuota?.resets_at
         ?? (retryAfterMs !== null ? Date.now() + retryAfterMs : null)
