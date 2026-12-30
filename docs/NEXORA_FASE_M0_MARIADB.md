@@ -71,3 +71,28 @@ El script ETL (`/scripts/etl_sqlite_to_mariadb.mjs`) opera bajo el siguiente pro
 4. **Validación Post-Migración de Conteos y Huérfanos:** Compara conteos fila por fila entre SQLite y MariaDB, y ejecuta consultas de integridad referencial para detectar registros huérfanos (ej. usuarios sin organización válida). Si detecta cualquier discrepancia, la migración aborta automáticamente con `INTEGRITY_CHECK_FAILED`.
 
 **Alcance adicional del runtime pendiente:** el dominio de memoria no está concentrado en `MemoryRepository`. `MemoryEngine`/`MemoryRepository` siguen siendo síncronos y `server/src/memory/director.js` y `server/src/memory/collaboration-projects.js` también acceden directamente a `DatabaseSync` mediante `db.prepare()`/`db.exec()`. La migración a MariaDB debe portar estos tres subsistemas y sus rutas/servicios como una unidad; el guard de `NEXORA_DB_DRIVER` impide activarlos parcialmente.
+
+
+## 1.2 Inventario ampliado: la migración es de runtime completo, no solo de memoria
+
+La inspección de los módulos ejecutables amplió el alcance. Los accesos síncronos a SQLite no están aislados en el dominio de memoria:
+
+- **Bootstrap y datos iniciales:** `server/src/lib/db.js` instancia `DatabaseSync`, crea/actualiza tablas con SQL SQLite y ejecuta PRAGMA; `server/src/lib/seed.js` realiza upserts, lecturas y transacciones síncronas.
+- **Orquestación y ejecución:** `server/src/agents/coordinator.js` contiene operaciones `db.prepare()`/`db.exec()` a lo largo del ciclo de ejecución, planificación, aprobaciones y recuperación.
+- **Ruteo de modelos y proveedores:** `server/src/router/engine.js` consulta claves, modelos y estado de proveedores directamente mediante SQLite.
+- **API y operaciones de negocio:** `server/src/routes/agents.js`, `approvals.js`, `chat.js`, `executive.js`, `organization.js`, `projects.js`, `providers.js`, `tools.js` y `v1.js` contienen consultas síncronas y, en varios casos, transacciones explícitas.
+- **Memoria y colaboración:** `memory/engine.js` usa el repositorio síncrono; `memory/director.js` y `memory/collaboration-projects.js` importan la base SQLite directamente. Las rutas de memoria y organización consumen esos servicios.
+
+Este inventario es evidencia de dependencias directas, no una declaración de que cada archivo esté completamente auditado línea por línea. La búsqueda debe continuar sobre todos los módulos del servidor y los scripts de mantenimiento antes de cerrar el alcance.
+
+### Consecuencia técnica
+
+No alcanza con sustituir `db.js`, cambiar el driver o adaptar `MemoryRepository`. El contrato de persistencia actual está distribuido por rutas, servicios, coordinador, router, bootstrap y seeds. Además, las transacciones síncronas actuales no pueden envolverse mecánicamente en promesas: hay que preservar atomicidad y orden de ejecución al portar cada flujo.
+
+### Orden de migración exigido
+
+1. Completar el inventario de consumidores directos e indirectos de SQLite, sentencias específicas del dialecto, migraciones, seeds y tareas auxiliares.
+2. Definir un contrato asíncrono de persistencia y una estrategia transaccional explícita para SQLite y MariaDB; no fingir compatibilidad síncrona.
+3. Migrar verticalmente cada flujo completo (servicio, rutas, coordinador/router y pruebas), manteniendo SQLite operativo mientras MariaDB siga bloqueada.
+4. Añadir pruebas de integración reproducibles contra MariaDB real y validar los flujos de negocio, permisos, concurrencia, rollback y recuperación.
+5. Habilitar selección MariaDB solo cuando todo el runtime y CI demuestren compatibilidad; hasta entonces, el guard fail-closed permanece obligatorio.
