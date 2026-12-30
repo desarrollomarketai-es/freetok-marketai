@@ -43,6 +43,7 @@ async function runEtl() {
     'providers',
     'provider_state',
     'quota_state',
+    'probes',
     'models',
     'provider_keys',
     'request_log',
