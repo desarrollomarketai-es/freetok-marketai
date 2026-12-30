@@ -32,6 +32,16 @@ function stateOptions(candidate) {
   return { userId: candidate.user_id, keyed: Boolean(candidate.key_row) }
 }
 
+export function resetTransientProviderState(providerId, { userId = null, keyed = false } = {}) {
+  const scope = keyed && userId != null ? `user:${userId}` : 'shared'
+  const hangKey = `${scope}::${providerId}`
+  colgadas.delete(hangKey)
+  const modelPrefix = `${scope}::${providerId}::`
+  for (const key of modelBlocked.keys()) {
+    if (key.startsWith(modelPrefix)) modelBlocked.delete(key)
+  }
+}
+
 function castigoPorCuelgue(providerId, options = {}) {
   const scope = options.keyed ? `user:${options.userId}` : 'shared'
   const key = `${scope}::${providerId}`
