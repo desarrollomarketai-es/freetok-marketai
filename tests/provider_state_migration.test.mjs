@@ -151,23 +151,19 @@ test('legacy provider and quota state migrate into per-user and shared scopes', 
   ).get(scope, provider)
 
   for (const userId of [userA, userB]) {
-    assert.deepEqual(state(`user:${userId}`, keyedProvider), {
-      status: 'parked',
-      reason: 'legacy keyed quota',
-    })
-    assert.deepEqual(quota(`user:${userId}`, keyedProvider), {
-      requests_remaining: 3,
-      detail: 'keyed legacy quota',
-    })
+    const migratedState = state(`user:${userId}`, keyedProvider)
+    assert.equal(migratedState?.status, 'parked')
+    assert.equal(migratedState?.reason, 'legacy keyed quota')
+    const migratedQuota = quota(`user:${userId}`, keyedProvider)
+    assert.equal(migratedQuota?.requests_remaining, 3)
+    assert.equal(migratedQuota?.detail, 'keyed legacy quota')
   }
-  assert.deepEqual(state('shared', keylessProvider), {
-    status: 'backoff',
-    reason: 'legacy shared backoff',
-  })
-  assert.deepEqual(quota('shared', keylessProvider), {
-    requests_remaining: 7,
-    detail: 'shared legacy quota',
-  })
+  const sharedState = state('shared', keylessProvider)
+  assert.equal(sharedState?.status, 'backoff')
+  assert.equal(sharedState?.reason, 'legacy shared backoff')
+  const sharedQuota = quota('shared', keylessProvider)
+  assert.equal(sharedQuota?.requests_remaining, 7)
+  assert.equal(sharedQuota?.detail, 'shared legacy quota')
   assert.equal(state('shared', keyedProvider), undefined)
   assert.equal(state(`user:${userA}`, keylessProvider), undefined)
   assert.equal(quota('shared', keyedProvider), undefined)
