@@ -533,7 +533,7 @@ function getDepartmentOffice(organizationId, departmentId, userId) {
   }
 }
 
-organizationRouter.get('/departments/:id/office', (req, res) => {
+organizationRouter.get('/departments/:id/office', requireRole('owner', 'operator'), (req, res) => {
   const office = getDepartmentOffice(orgId(req), req.params.id, req.user.id)
   if (!office) return res.status(404).json({ error: { message: 'No existe un director departamental activo para esta oficina', type: 'department_director_not_found' } })
   office.memories = listDirectorMemories({
@@ -644,7 +644,7 @@ organizationRouter.post('/departments/:id/collaboration-requests/:requestId/proj
   }
 })
 
-organizationRouter.get('/departments/:id/collaboration-projects/:projectId', (req, res) => {
+organizationRouter.get('/departments/:id/collaboration-projects/:projectId', requireRole('owner', 'operator'), (req, res) => {
   const office = getDepartmentOffice(orgId(req), req.params.id, req.user.id)
   if (!office) return res.status(404).json({ error: { message: 'Oficina departamental no encontrada', type: 'department_director_not_found' } })
   const project = getInterdepartmentalProject(orgId(req), req.params.projectId)
