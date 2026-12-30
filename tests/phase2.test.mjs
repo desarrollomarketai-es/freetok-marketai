@@ -520,7 +520,7 @@ test('Fase 2: Sistema multiagente real (agentes, proyectos, planificación, dele
   assert.match(archStep.reasoning, /separación de capas/)
 
   // Verify vault decrypted secret actually reached upstream
-  assert.ok(mock.hits.some((h) => h.auth === 'Bearer sk-vault-test-secret-phase2-refreshed'))
+  assert.ok(mock.hits.some((h) => h.auth === 'Bearer sk-imported-vault-key-phase2'))
 
   // Verify artifacts were persisted for plan, 3 specialists, and consolidation
   assert.equal(finishedExec.artifacts.length, 5)
