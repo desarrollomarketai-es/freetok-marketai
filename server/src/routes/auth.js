@@ -20,6 +20,8 @@ import { authLoginLimiter, authRegisterLimiter, sensitiveActionLimiter } from '.
 export const authRouter = Router()
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+// A valid dummy hash keeps unknown-account login attempts on the same expensive path.
+const DUMMY_PASSWORD_HASH = hashPassword('nexora-invalid-login-timing-sentinel')
 
 function safeInviteMatch(provided, expected) {
   if (!expected || typeof provided !== 'string' || !provided) return false
@@ -96,8 +98,9 @@ authRouter.post('/login', authLoginLimiter, (req, res) => {
   const email = String(req.body?.email ?? '').trim().toLowerCase()
   const password = String(req.body?.password ?? '')
   const user = db.prepare('SELECT * FROM users WHERE email = ?').get(email)
-  // Same message and same timing shape whether or not the account exists.
-  if (!user || !verifyPassword(password, user.password_hash)) {
+  // Always perform scrypt verification, including when the email is unknown.
+  const passwordValid = verifyPassword(password, user?.password_hash ?? DUMMY_PASSWORD_HASH)
+  if (!user || !passwordValid) {
     return res.status(401).json({ error: { message: 'Credenciales incorrectas', type: 'authentication_error' } })
   }
   if (user.status === 'disabled') {
