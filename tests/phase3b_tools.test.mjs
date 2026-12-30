@@ -637,6 +637,39 @@ test('Fase B integración completa: test_runner, web_search, web_fetch, permisos
   })
   assert.equal(strictSearchPending.status, 202)
 
+  // Rejection must close the approval without executing the protected tool.
+  const strictSearchPayload = await strictSearchPending.json()
+  assert.equal(strictSearchPayload.pending_approval, true)
+  assert.ok(strictSearchPayload.approval?.id)
+
+  const rejectSearch = await fetch(`${baseUrl}/api/approvals/${strictSearchPayload.approval.id}/decide`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ decision: 'reject', note: 'La búsqueda requiere revisión adicional.' }),
+  })
+  assert.equal(rejectSearch.status, 200)
+  const rejectedSearch = await rejectSearch.json()
+  assert.equal(rejectedSearch.approval.status, 'rejected')
+  assert.equal(rejectedSearch.approval.decision_note, 'La búsqueda requiere revisión adicional.')
+  assert.equal(rejectedSearch.tool_execution?.status, 'rejected')
+
+  // A rejected approval is terminal: it cannot be approved or replayed later.
+  const approveRejectedSearch = await fetch(`${baseUrl}/api/approvals/${strictSearchPayload.approval.id}/decide`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({ decision: 'approve', note: 'Intento de reactivar' }),
+  })
+  assert.equal(approveRejectedSearch.status, 409)
+
+  const rejectedAudit = await fetch(`${baseUrl}/api/tools/executions?project_id=${strictProject.id}`, {
+    headers: { cookie },
+  })
+  assert.equal(rejectedAudit.status, 200)
+  const rejectedAuditBody = await rejectedAudit.json()
+  assert.ok(rejectedAuditBody.executions.some((item) =>
+    item.tool_name === 'web_search' && item.status === 'rejected' && item.approval_id === strictSearchPayload.approval.id,
+  ))
+
   // 6) Seed mock LLM provider and verify Coordinator + Runner + allowed_tools end-to-end
   const { DatabaseSync } = await import('node:sqlite')
   const testDb = new DatabaseSync(join(dataDir, 'nexora.db'))
