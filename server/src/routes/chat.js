@@ -55,7 +55,8 @@ chatRouter.get('/conversations/:id', (req, res) => {
     FROM messages WHERE conversation_id = ? ORDER BY id
   `).all(conv.id)
   const visibleRows = req.user.role === 'viewer' ? rows.filter((r) => r.role !== 'system') : rows
-  const { system_prompt, ...viewerConversation } = conv
+  const viewerConversation = { ...conv }
+  delete viewerConversation.system_prompt
   res.json({
     conversation: req.user.role === 'viewer' ? viewerConversation : conv,
     messages: visibleRows.map((r) => ({
