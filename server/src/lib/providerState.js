@@ -65,7 +65,10 @@ function nextUtcMidnight(now = Date.now()) {
 }
 
 function scopeFor(userId = null, keyed = false) {
-  return keyed && userId != null ? `user:${userId}` : 'shared'
+  if (keyed && userId == null) {
+    throw new TypeError('userId is required for credential-scoped provider state')
+  }
+  return keyed ? `user:${userId}` : 'shared'
 }
 
 export function getState(providerId, { userId = null, keyed = false } = {}) {
