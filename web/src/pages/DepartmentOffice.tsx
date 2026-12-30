@@ -302,6 +302,7 @@ export function DepartmentOffice() {
         setPlans((current) => [{
           ...result.project!,
           tasks: result.tasks ?? [],
+          artifacts: [],
         }, ...current.filter((item) => item.id !== result.project!.id)])
       }
       if (result.plan_error) setError(`El plan quedó registrado, pero no pudo generarse: ${result.plan_error}`)
