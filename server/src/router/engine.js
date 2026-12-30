@@ -414,10 +414,10 @@ export async function routeChatCompletion({
     if (response.ok) {
       if (generationIsCurrent()) {
         recordQuota(candidate.provider_id, headerQuota, state)
+        clearBackoff(candidate.provider_id, state)
+        noteSuccess(candidate.provider_id, state)
+        clearHangFailure(candidate.provider_id, state)
       }
-      clearBackoff(candidate.provider_id, state)
-      noteSuccess(candidate.provider_id, state)
-      clearHangFailure(candidate.provider_id, state)
       onAttempt?.({ candidate, status: response.status, latency_ms: latency, ok: true })
       return { response, candidate, latency_ms: latency, decision: { profile: profile.id, ...candidate._route } }
     }
