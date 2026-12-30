@@ -2,7 +2,10 @@ const modelBlocked = new Map()
 const colgadas = new Map()
 
 function scopeFor({ userId = null, keyed = false } = {}) {
-  return keyed && userId != null ? `user:${userId}` : 'shared'
+  if (keyed && userId == null) {
+    throw new TypeError('userId is required for credential-scoped transient provider state')
+  }
+  return keyed ? `user:${userId}` : 'shared'
 }
 
 export function resetTransientProviderState(providerId, options = {}) {
