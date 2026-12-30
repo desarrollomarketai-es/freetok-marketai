@@ -2,9 +2,21 @@ import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { createServer } from 'node:http'
+import { createServer as createNetServer } from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import test from 'node:test'
+
+async function freePort() {
+  const server = createNetServer()
+  await new Promise((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', resolve)
+  })
+  const { port } = server.address()
+  await new Promise((resolve) => server.close(resolve))
+  return port
+}
 
 const EXPECTED_BUILTIN_IDS = [
   'agnes', 'ainative', 'aionlabs', 'cerebras', 'cohere', 'electronhub',
@@ -79,7 +91,7 @@ function startMockUpstream() {
 }
 
 async function waitForHealth(baseUrl) {
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 100; i++) {
     try {
       const res = await fetch(`${baseUrl}/api/health`)
       if (res.ok) return await res.json()
@@ -97,7 +109,7 @@ function cookieFrom(res) {
 test('Fase 1: Chat consolidado, Router inteligente y compatibilidad /v1', async (t) => {
   const dataDir = mkdtempSync(join(tmpdir(), 'nexora-phase1-'))
   const mock = await startMockUpstream()
-  const serverPort = 3200 + Math.floor(Math.random() * 500)
+  const serverPort = await freePort()
   const baseUrl = `http://127.0.0.1:${serverPort}`
 
   const child = spawn(process.execPath, ['server/src/index.js'], {
