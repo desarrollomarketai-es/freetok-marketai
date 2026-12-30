@@ -397,6 +397,33 @@ test('Fase 2: Sistema multiagente real (agentes, proyectos, planificación, dele
   assert.equal(stateDb.prepare('SELECT 1 FROM quota_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userA}`, 'mock_vault'), undefined)
   assert.equal(stateDb.prepare('SELECT detail FROM quota_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userB}`, 'mock_vault').detail, 'quota B remains')
 
+  // Importing a replacement key must apply the same per-user quota/state reset
+  // as the single-key endpoint, without touching another user's account.
+  stateDb.prepare(`
+    INSERT INTO quota_state (scope_id, provider_id, requests_remaining, source, detail, observed_at)
+    VALUES (?, 'mock_vault', 4, 'test', 'old imported account', ?)
+    ON CONFLICT (scope_id, provider_id) DO UPDATE SET
+      requests_remaining = excluded.requests_remaining, source = excluded.source,
+      detail = excluded.detail, observed_at = excluded.observed_at
+  `).run(`user:${userA}`, Date.now())
+  stateDb.prepare(`
+    UPDATE provider_state SET status = 'parked', parked_until = ?, reason = 'old imported account'
+    WHERE scope_id = ? AND provider_id = 'mock_vault'
+  `).run(cooldownUntil, `user:${userA}`)
+  const importKeys = await fetch(`${baseUrl}/api/providers/import`, {
+    method: 'POST',
+    headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      raw: JSON.stringify([{ provider: 'mock_vault', api_key: 'sk-imported-vault-key-phase2' }]),
+      apply: true,
+    }),
+  })
+  assert.equal(importKeys.status, 200)
+  assert.equal(stateDb.prepare('SELECT 1 FROM quota_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userA}`, 'mock_vault'), undefined)
+  assert.equal(stateDb.prepare('SELECT detail FROM quota_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userB}`, 'mock_vault').detail, 'quota B remains')
+  assert.equal(stateDb.prepare('SELECT status FROM provider_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userA}`, 'mock_vault').status, 'active')
+  assert.equal(stateDb.prepare('SELECT status FROM provider_state WHERE scope_id = ? AND provider_id = ?').get(`user:${userB}`, 'mock_vault').status, 'parked')
+
   // Keyless providers intentionally retain one shared cooldown for every user.
   stateDb.exec(`
     INSERT INTO providers (id, name, base_url, needs_key, keyless_chat, enabled, source, cost_tier)
