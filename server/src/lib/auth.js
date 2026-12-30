@@ -2,10 +2,18 @@ import { db } from './db.js'
 import { config } from '../config.js'
 import { randomToken, sha256 } from './crypto.js'
 
+// One-time, backward-compatible migration: legacy session IDs were stored raw.
+// New rows store only SHA-256 digests; 43-char base64url tokens are the legacy format.
+for (const row of db.prepare('SELECT id FROM sessions').all()) {
+  if (!/^[a-f0-9]{64}$/i.test(row.id)) {
+    db.prepare('UPDATE sessions SET id = ? WHERE id = ?').run(sha256(row.id), row.id)
+  }
+}
+
 export function createSession(userId) {
   const id = randomToken(32)
   const expires_at = Date.now() + config.sessionDays * 86400_000
-  db.prepare('INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)').run(id, userId, expires_at)
+  db.prepare('INSERT INTO sessions (id, user_id, expires_at) VALUES (?, ?, ?)').run(sha256(id), userId, expires_at)
   return { token: id, expires_at }
 }
 
@@ -85,12 +93,12 @@ export function userFromSession(token) {
   const row = db.prepare(`
     SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id
     WHERE s.id = ? AND s.expires_at > ? AND (u.status IS NULL OR u.status = 'active')
-  `).get(token, Date.now())
+  `).get(sha256(token), Date.now())
   return withNormalizedRole(row)
 }
 
 export function destroySession(token) {
-  if (token) db.prepare('DELETE FROM sessions WHERE id = ?').run(token)
+  if (token) db.prepare('DELETE FROM sessions WHERE id = ?').run(sha256(token))
 }
 
 export function userFromApiToken(token) {
