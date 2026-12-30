@@ -40,7 +40,11 @@ export function healthSnapshot(userId = null) {
         parked_until: row.parked_until,
       },
     ])),
-    models: getBlockedModelSnapshot(userId, now),
+    models: getBlockedModelSnapshot(
+      userId,
+      now,
+      userId == null ? [] : db.prepare('SELECT provider_id FROM provider_keys WHERE user_id = ?').all(userId).map((row) => row.provider_id),
+    ),
   }
 }
 
