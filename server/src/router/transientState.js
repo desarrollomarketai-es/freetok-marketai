@@ -1,5 +1,6 @@
 const modelBlocked = new Map()
 const colgadas = new Map()
+const generations = new Map()
 
 function scopeFor({ userId = null, keyed = false } = {}) {
   if (keyed && userId == null) {
@@ -8,8 +9,22 @@ function scopeFor({ userId = null, keyed = false } = {}) {
   return keyed ? `user:${userId}` : 'shared'
 }
 
+function stateKey(providerId, options = {}) {
+  return `${scopeFor(options)}::${providerId}`
+}
+
+export function getTransientProviderGeneration(providerId, options = {}) {
+  return generations.get(stateKey(providerId, options)) ?? 0
+}
+
+export function isTransientProviderGenerationCurrent(providerId, generation, options = {}) {
+  return getTransientProviderGeneration(providerId, options) === generation
+}
+
 export function resetTransientProviderState(providerId, options = {}) {
   const scope = scopeFor(options)
+  const key = stateKey(providerId, options)
+  generations.set(key, (generations.get(key) ?? 0) + 1)
   colgadas.delete(`${scope}::${providerId}`)
   const modelPrefix = `${scope}::${providerId}::`
   for (const key of modelBlocked.keys()) {
