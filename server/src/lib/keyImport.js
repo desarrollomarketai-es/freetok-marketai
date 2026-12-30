@@ -2,6 +2,7 @@ import { db } from './db.js'
 import { encryptSecret } from './crypto.js'
 import { resume } from './providerState.js'
 import { clearQuota } from './quota.js'
+import { resetTransientProviderState } from '../router/engine.js'
 
 // Turns an arbitrary "backup" JSON into provider/secret pairs. The shape is
 // unknown ahead of time — different tools export as a map, a list of accounts,
@@ -180,6 +181,7 @@ export function applyImport(userId, matched) {
       // Reset only this user's reading and cooldown, within the same transaction.
       clearQuota(item.provider_id, { userId, keyed: true })
       resume(item.provider_id, 'clave importada', { userId, keyed: true })
+      resetTransientProviderState(item.provider_id, { userId, keyed: true })
       written += 1
     }
     db.exec('COMMIT')
