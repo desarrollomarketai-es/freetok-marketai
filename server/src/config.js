@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { resolveDatabaseDriver } from './persistence/driver.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 export const ROOT = join(here, '..', '..')
@@ -11,6 +12,7 @@ function env(name, fallback = '') {
   return value !== undefined && value !== '' ? value : fallback
 }
 
+export const DB_DRIVER = resolveDatabaseDriver(env('NEXORA_DB_DRIVER', 'sqlite'))
 export const DATA_DIR = env('NEXORA_DATA', join(ROOT, 'data'))
 export const WORKSPACES_DIR = join(DATA_DIR, 'workspaces')
 
@@ -58,6 +60,7 @@ export const config = {
   defaultOrganizationId: env('NEXORA_DEFAULT_ORGANIZATION_ID', 'marketai').trim().toLowerCase() || 'marketai',
   inviteCode: env('NEXORA_INVITE_CODE').trim(),
   masterKey: loadMasterKey(),
+  dbDriver: DB_DRIVER,
   dbFile: DB_FILE,
   workspacesDir: WORKSPACES_DIR,
   workspaceRoot: env('NEXORA_WORKSPACE_ROOT'),
