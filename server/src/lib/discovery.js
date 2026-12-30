@@ -319,9 +319,9 @@ export async function probeProvider(providerId, userId) {
     )
   }
 
-  db.prepare(`INSERT INTO probes (provider_id, ok, http_status, latency_ms, models_seen, new_models, error, checked_at)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`)
-    .run(providerId, record.ok ? 1 : 0, record.http_status, record.latency_ms, record.models_seen,
+  db.prepare(`INSERT INTO probes (provider_id, user_id, ok, http_status, latency_ms, models_seen, new_models, error, checked_at)
+              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+    .run(providerId, userId ?? null, record.ok ? 1 : 0, record.http_status, record.latency_ms, record.models_seen,
       JSON.stringify(discovered.slice(0, 50)), record.error, now)
 
   return { provider_id: providerId, ok: record.ok, http_status: record.http_status, latency_ms: record.latency_ms, models_seen: record.models_seen, new_models: discovered, error: record.error }
