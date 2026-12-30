@@ -4,6 +4,7 @@ import { spawn } from 'node:child_process'
 import { DatabaseSync } from 'node:sqlite'
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
 import { createServer } from 'node:net'
+import { createServer as createHttpServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -13,6 +14,49 @@ async function freePort() {
   const port = server.address().port
   await new Promise((resolve) => server.close(resolve))
   return port
+}
+
+
+function startHeldMockUpstream() {
+  let nextHold = null
+  const server = createHttpServer(async (req, res) => {
+    const chunks = []
+    for await (const chunk of req) chunks.push(chunk)
+    const request = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}')
+    const hold = nextHold
+    if (hold) {
+      nextHold = null
+      hold.enteredResolve()
+      await hold.released
+    }
+    res.writeHead(200, { 'content-type': 'application/json' })
+    res.end(JSON.stringify({
+      id: 'chatcmpl-joint-concurrency',
+      object: 'chat.completion',
+      model: request.model || 'mock-joint-model',
+      choices: [{
+        index: 0,
+        message: { role: 'assistant', content: 'Resultado controlado para la prueba de concurrencia.' },
+        finish_reason: 'stop',
+      }],
+      usage: { prompt_tokens: 20, completion_tokens: 12, total_tokens: 32 },
+    }))
+  })
+
+  return new Promise((resolve) => {
+    server.listen(0, '127.0.0.1', () => resolve({
+      server,
+      port: server.address().port,
+      holdNext() {
+        let enteredResolve
+        let releaseResolve
+        const entered = new Promise((r) => { enteredResolve = r })
+        const released = new Promise((r) => { releaseResolve = r })
+        nextHold = { enteredResolve, released }
+        return { entered, release: releaseResolve }
+      },
+    }))
+  })
 }
 
 async function waitForHealth(url, child, getLogs) {
@@ -54,6 +98,7 @@ test('organization API initializes and protects the executive reporting hierarch
   child.stdout.on('data', (chunk) => { logs += chunk.toString() })
   child.stderr.on('data', (chunk) => { logs += chunk.toString() })
   const baseUrl = `http://127.0.0.1:${port}`
+  let mockUpstream = null
 
   try {
     const health = await waitForHealth(`${baseUrl}/api/health`, child, () => logs)
@@ -479,6 +524,64 @@ test('organization API initializes and protects the executive reporting hierarch
     assert.equal(jointTaskResponse.status, 201)
     const jointTask = (await jointTaskResponse.json()).task
     assert.equal(jointTask.assigned_agent_id, technologySpecialist.agent_id)
+
+    // Deterministic concurrency regression: hold the real specialist response,
+    // revoke its department assignment, then ensure the coordinator rejects the
+    // response before persisting an artifact or completing the task.
+    mockUpstream = await startHeldMockUpstream()
+    approvalDb.exec(`
+      UPDATE providers SET enabled = 0 WHERE source = 'builtin';
+      INSERT INTO providers (id, name, base_url, needs_key, keyless_chat, enabled, source, cost_tier, rpm)
+      VALUES ('mock-joint-free', 'Mock Joint Concurrency', 'http://127.0.0.1:${mockUpstream.port}/v1', 0, 1, 1, 'custom', 'free', 120);
+      INSERT INTO models (provider_id, model_id, label, context_length, supports_tools, supports_reasoning, supports_json, cost_tier)
+      VALUES ('mock-joint-free', 'mock-joint-model', 'Mock Joint Model', 64000, 1, 1, 1, 'free');
+    `)
+    const heldResponse = mockUpstream.holdNext()
+    const concurrentRunResponse = await fetch(`${baseUrl}/api/executive/collaboration-projects/${jointProject.id}/run`, {
+      method: 'POST', headers,
+    })
+    assert.equal(concurrentRunResponse.status, 202, JSON.stringify(await concurrentRunResponse.clone().json()))
+    const concurrentRun = (await concurrentRunResponse.json()).execution
+    await heldResponse.entered
+
+    const jointMapping = approvalDb.prepare(
+      'SELECT organization_id FROM department_collaboration_project_tasks WHERE task_id = ?',
+    ).get(jointTask.id)
+    const revoked = approvalDb.prepare(`
+      UPDATE department_agent_assignments SET enabled = 0
+      WHERE organization_id = ? AND department_id = ? AND agent_id = ? AND enabled = 1
+    `).run(jointMapping.organization_id, technologyDept.id, technologySpecialist.agent_id)
+    assert.equal(revoked.changes, 1, 'the specialist assignment must be revoked while its response is held')
+    heldResponse.release()
+
+    let concurrentExecution
+    const concurrentDeadline = Date.now() + 15000
+    while (Date.now() < concurrentDeadline) {
+      const statusResponse = await fetch(`${baseUrl}/api/executions/${concurrentRun.id}`, { headers })
+      assert.equal(statusResponse.status, 200)
+      concurrentExecution = (await statusResponse.json()).execution
+      if (!['queued', 'planning', 'running', 'consolidating'].includes(concurrentExecution.status)) break
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
+    assert.ok(concurrentExecution)
+    assert.ok(!['queued', 'planning', 'running', 'consolidating'].includes(concurrentExecution.status), 'concurrent execution must reach a terminal state')
+    const rejectedTask = approvalDb.prepare('SELECT status, error FROM tasks WHERE id = ?').get(jointTask.id)
+    assert.equal(rejectedTask.status, 'failed')
+    assert.match(rejectedTask.error, /asignación departamental o la versión aprobada del plan cambió durante la ejecución/)
+    assert.equal(
+      approvalDb.prepare('SELECT COUNT(*) AS count FROM artifacts WHERE task_id = ?').get(jointTask.id).count,
+      0,
+      'a response produced under revoked authorization must not be published as an artifact',
+    )
+    const rejectedStep = approvalDb.prepare(
+      'SELECT status, error FROM execution_steps WHERE execution_id = ? AND task_id = ?',
+    ).get(concurrentRun.id, jointTask.id)
+    assert.equal(rejectedStep.status, 'failed')
+    assert.match(rejectedStep.error, /asignación departamental o la versión aprobada del plan cambió durante la ejecución/)
+    approvalDb.prepare(`
+      UPDATE department_agent_assignments SET enabled = 1
+      WHERE organization_id = ? AND department_id = ? AND agent_id = ?
+    `).run(jointMapping.organization_id, technologyDept.id, technologySpecialist.agent_id)
 
     const genericJointProjectMutation = await fetch(`${baseUrl}/api/projects/${jointProject.project_id}`, {
       method: 'PATCH', headers, body: JSON.stringify({ name: 'Intento de bypass del proyecto conjunto' }),
@@ -933,6 +1036,7 @@ test('organization API initializes and protects the executive reporting hierarch
     })
     assert.equal(directorDelete.status, 409)
   } finally {
+    if (mockUpstream?.server) await new Promise((resolve) => mockUpstream.server.close(resolve))
     await stopServer(child)
     rmSync(dataDir, { recursive: true, force: true })
   }
