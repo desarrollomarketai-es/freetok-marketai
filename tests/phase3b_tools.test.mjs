@@ -832,6 +832,20 @@ test('Fase B integración completa: test_runner, web_search, web_fetch, permisos
   assert.equal(deactivateAgentRes.status, 200)
   assert.equal((await deactivateAgentRes.json()).agent.enabled, false)
 
+  // A disabled agent must not start a new direct tool execution either.
+  const disabledDirectExecutionRes = await fetch(`${baseUrl}/api/tools/execute`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', cookie },
+    body: JSON.stringify({
+      project_id: strictProject.id,
+      agent_id: inactiveAgent.id,
+      tool_name: 'test_runner',
+      args: { files: ['math.test.mjs'] },
+    }),
+  })
+  assert.equal(disabledDirectExecutionRes.status, 403)
+  assert.equal((await disabledDirectExecutionRes.json()).error.type, 'agent_disabled')
+
   const inactiveApprovalRes = await fetch(`${baseUrl}/api/approvals/${inactivePending.approval.id}/decide`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', cookie },
