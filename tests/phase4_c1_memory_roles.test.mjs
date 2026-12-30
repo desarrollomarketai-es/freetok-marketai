@@ -9,15 +9,19 @@ import test from 'node:test'
 import { openSqliteAdapter, translatePlaceholders } from '../server/src/persistence/adapter.js'
 import { listAppliedMigrations, runMigrations } from '../server/src/persistence/migrations.js'
 
-async function waitForHealth(baseUrl) {
-  for (let i = 0; i < 120; i++) {
+async function waitForHealth(baseUrl, child, getLogs) {
+  const deadline = Date.now() + 30_000
+  while (Date.now() < deadline) {
+    if (child.exitCode !== null) {
+      throw new Error(`Server exited before health check for ${baseUrl}. Exit code: ${child.exitCode}`)
+    }
     try {
-      const res = await fetch(`${baseUrl}/api/health`)
+      const res = await fetch(`${baseUrl}/api/health`, { signal: AbortSignal.timeout(1_500) })
       if (res.ok) return await res.json()
-    } catch { /* wait */ }
+    } catch { /* wait for this child process to finish startup and bind */ }
     await new Promise((r) => setTimeout(r, 100))
   }
-  throw new Error(`Server timeout for ${baseUrl}`)
+  throw new Error(`Server timeout for ${baseUrl}. Logs:\\n${getLogs()}`)
 }
 
 function cookieFrom(res) {
@@ -42,7 +46,7 @@ async function startServer({ port, dataDir, extraEnv = {} }) {
 
   const baseUrl = `http://127.0.0.1:${port}`
   try {
-    const health = await waitForHealth(baseUrl)
+    const health = await waitForHealth(baseUrl, child, () => logs)
     return { child, baseUrl, health, getLogs: () => logs }
   } catch (err) {
     child.kill('SIGKILL')
