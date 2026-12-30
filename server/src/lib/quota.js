@@ -347,8 +347,9 @@ export function budgetStatus(userId) {
         resets_at: nextUtcMidnight(now),
       })
     }
-    const reported = getQuota(row.id, { userId, keyed: Boolean(userKey) })
-    const state = getState(row.id, { userId, keyed: Boolean(userKey) })
+    const keyedScope = Boolean(row.needs_key || userKey)
+    const reported = getQuota(row.id, { userId, keyed: keyedScope })
+    const state = getState(row.id, { userId, keyed: keyedScope })
     const parkedUntil = state?.parked_until ?? null
     const tightest = dimensions.length
       ? dimensions.reduce((a, b) => (b.remaining / b.limit < a.remaining / a.limit ? b : a))
