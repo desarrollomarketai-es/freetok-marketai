@@ -254,6 +254,12 @@ export function recordQuota(providerId, info, { userId = null, keyed = false } =
   return db.prepare('SELECT * FROM quota_state WHERE scope_id = ? AND provider_id = ?').get(scopeId, providerId) ?? existing
 }
 
+export function clearQuota(providerId, options = {}) {
+  const scopeId = quotaScope(options.userId, options.keyed)
+  return db.prepare('DELETE FROM quota_state WHERE scope_id = ? AND provider_id = ?')
+    .run(scopeId, providerId)
+}
+
 export function getQuota(providerId, options = {}) {
   const scopeId = quotaScope(options.userId, options.keyed)
   return db.prepare('SELECT * FROM quota_state WHERE scope_id = ? AND provider_id = ?').get(scopeId, providerId) ?? null
