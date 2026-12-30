@@ -109,7 +109,6 @@ providerRouter.delete('/:id/key', (req, res) => {
     // Keep keyless/shared state untouched; only reset this user's credential scope.
     clearQuota(provider.id, { userId: req.user.id, keyed: true })
     resume(provider.id, 'clave eliminada', { userId: req.user.id, keyed: true })
-    resetTransientProviderState(provider.id, { userId: req.user.id, keyed: true })
     db.exec('COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')
