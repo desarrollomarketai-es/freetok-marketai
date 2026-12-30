@@ -3,6 +3,7 @@ import assert from 'node:assert'
 import fs from 'node:fs'
 import path from 'node:path'
 import { MariaDbAdapter } from '../server/src/persistence/mariadb_adapter.js'
+import { MemoryRepository } from '../server/src/memory/repository.js'
 
 test('MariaDbAdapter construction and methods validation', () => {
   const mockConn = {
@@ -17,6 +18,15 @@ test('MariaDbAdapter construction and methods validation', () => {
   const adapter = new MariaDbAdapter(mockConn, { ownsConnection: true })
   assert.strictEqual(adapter.dialect, 'mariadb')
   assert.strictEqual(adapter.ownsConnection, true)
+})
+
+
+test('MemoryRepository rejects the asynchronous MariaDB adapter until its async migration is complete', () => {
+  const adapter = new MariaDbAdapter({ query: async () => [[], []], execute: async () => [{}, []] })
+  assert.throws(
+    () => new MemoryRepository(adapter),
+    /requires the synchronous SQLite adapter; MariaDB runtime integration is not implemented/,
+  )
 })
 
 test('MariaDbAdapter explicitly reports SQLite FTS5 as unsupported', () => {
