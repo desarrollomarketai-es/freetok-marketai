@@ -2,7 +2,7 @@
 
 **Versión:** 4.0-audit-remediated  
 **Fecha:** Diciembre de 2026  
-**Estado de Validación:** TERMINADO CON LIMITACIONES OPERATIVAS (Implementado, probado mediante mocks y análisis estático; pendiente de validación física en VPS con daemon MariaDB 10.11+ real).
+**Estado de Validación:** M0 (DDL, seguridad, adaptador y ETL) implementada con pruebas estructurales/mocks. **Integración del runtime Express: PENDIENTE; MariaDB no es todavía un backend operativo de NEXORA.** La validación física en un VPS también está pendiente.
 
 ---
 
@@ -10,15 +10,31 @@
 
 | Componente / Subsistema | Nivel de Validación | Entorno de Pruebas | Observaciones |
 | :--- | :--- | :--- | :--- |
-| **Esquema DDL (29 Tablas)** | Implementado y Probado Estructuralmente | Análisis DDL / Motor de pruebas | Sintaxis compatible con MariaDB 10.11+ / InnoDB / `utf8mb4_unicode_ci`. |
+| **Esquema DDL (44 Tablas)** | Implementado y Probado Estructuralmente | Análisis DDL / Motor de pruebas | Sintaxis diseñada para MariaDB 10.11+ / InnoDB / `utf8mb4_unicode_ci`; aún requiere ejecución contra un daemon real. |
 | **Triggers y Procedimientos (16 Triggers, 10 SPs)** | Implementado y Probado Estructuralmente | Análisis estricto SQL | Lógica transaccional, inmutabilidad y control presupuestario definidos. |
-| **Adaptador Node.js (`MariaDbAdapter`)** | Implementado y Probado con Mocks | Node.js Test Runner (`node --test`) | Pruebas unitarias de query, run y transacciones anidadas con savepoints pasadas al 100%. |
+| **Adaptador Node.js (`MariaDbAdapter`)** | Implementado y Probado con Mocks | Node.js Test Runner (`node --test`) | Adaptador asíncrono aislado; no está conectado al runtime Express actual. |
 | **Script ETL (`etl_sqlite_to_mariadb.mjs`)** | Implementado con Validación de Integridad | Script Node.js | Incluye migración en orden topológico, conteo de filas y comprobación de huérfanos post-migración. |
 | **Seguridad H-01 (mTLS X.509 SYSTEM)** | Implementado en DDL / Documentado | Definición de usuarios SQL | Exigencia de certificado, emisor (`ISSUER`) y sujeto (`SUBJECT`) en DDL de creación de usuarios. |
 | **Seguridad H-08 (Privilegios efi.)** | Implementado en DDL / Documentado | Matriz de GRANTs / REVOKE | Separación estricta de cuentas y prohibición de procedimientos SYSTEM para `nexora_app_m0`. |
 | **Instancia MariaDB Real / VPS** | **Pendiente de Despliegue** | Futuro VPS / Antigravity | Requiere aprovisionamiento físico del servidor en la etapa posterior a M0. |
 
 ---
+
+## 1.1 Bloqueo explícito de integración del runtime
+
+La auditoría del código ejecutable en la rama confirmó que **el servidor sigue usando SQLite**:
+
+- `server/src/config.js` configura `NEXORA_DB_FILE`, pero no activa un backend MariaDB.
+- `server/src/lib/db.js` crea directamente una conexión `DatabaseSync` de `node:sqlite` y ejecuta DDL/PRAGMA SQLite durante el arranque.
+- Las rutas y servicios operativos (`auth`, `providers`, `projects`, `executive`, `organization`, `coordinator`, entre otros) siguen realizando consultas síncronas mediante `db.prepare(...)` y `db.exec(...)`.
+- `MariaDbAdapter` expone métodos asíncronos (`query/get/run/exec/transaction`). No es intercambiable con el contrato síncrono que hoy consumen esas rutas.
+- `server/src/persistence/migrations.js` también contiene operaciones específicas de SQLite, como `PRAGMA table_info` y comprobaciones FTS5.
+
+Por lo tanto, el DDL de M0, el adaptador probado con mocks y el ETL **no demuestran que el servidor pueda operar sobre MariaDB**. No se debe configurar producción con MariaDB ni afirmar que la migración de runtime está terminada.
+
+Como protección, el arranque ahora rechaza explícitamente `NEXORA_DB_DRIVER=mariadb` hasta que la portabilidad completa esté implementada y probada. El backend operativo sigue siendo SQLite mientras no se cierre esa migración.
+
+**Criterio para declarar MariaDB operativo:** repositorios/servicios y rutas portados al contrato asíncrono; bootstrap, seeds y migraciones compatibles con MariaDB; pruebas de integración contra MariaDB real; ETL verificado con conteos, claves foráneas y datos de negocio; y CI completo.
 
 ## 2. Autenticación Criptográfica SYSTEM (H-01) y mTLS X.509
 
