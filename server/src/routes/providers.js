@@ -5,7 +5,7 @@ import { requireAuth, requireRole, resolveTokenScope, VALID_TOKEN_SCOPES } from 
 import { sensitiveActionLimiter } from '../lib/rateLimit.js'
 import { resume } from '../lib/providerState.js'
 import { clearQuota } from '../lib/quota.js'
-import { resetTransientProviderState } from '../router/engine.js'
+import { resetTransientProviderState } from '../router/transientState.js'
 import { applyImport, parseKeyBackup } from '../lib/keyImport.js'
 
 const requireMutateRole = (req, res, next) => (req.method === 'GET' ? next() : requireRole('owner', 'operator')(req, res, next))
@@ -82,12 +82,12 @@ providerRouter.put('/:id/key', sensitiveActionLimiter, (req, res) => {
     // provider-reported balance into the new credential's dashboard.
     clearQuota(provider.id, { userId: req.user.id, keyed: true })
     resume(provider.id, 'clave actualizada', { userId: req.user.id, keyed: true })
-    resetTransientProviderState(provider.id, { userId: req.user.id, keyed: true })
     db.exec('COMMIT')
   } catch (error) {
     db.exec('ROLLBACK')
     throw error
   }
+  resetTransientProviderState(provider.id, { userId: req.user.id, keyed: true })
   res.json({ ok: true })
 })
 
@@ -115,6 +115,7 @@ providerRouter.delete('/:id/key', (req, res) => {
     db.exec('ROLLBACK')
     throw error
   }
+  resetTransientProviderState(provider.id, { userId: req.user.id, keyed: true })
   res.json({ ok: true })
 })
 
